@@ -155,11 +155,13 @@ namespace EbiHakoniwa.Simulation
                     {
                         t.ResourceRegenTimer += dt;
                         float interval = t.Terrain == TerrainType.Water ? 4.0f : 12.0f;
-                        if (t.ResourceRegenTimer >= interval)
+                        while (t.ResourceRegenTimer >= interval && t.ResourceRemaining < cap)
                         {
                             t.ResourceRegenTimer -= interval;
                             t.ResourceRemaining++;
                         }
+                        if (t.ResourceRemaining >= cap)
+                            t.ResourceRegenTimer = 0f;
                     }
                 }
             }

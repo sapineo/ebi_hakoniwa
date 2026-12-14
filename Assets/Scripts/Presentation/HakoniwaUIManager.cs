@@ -96,6 +96,7 @@ namespace EbiHakoniwa.Presentation
         private GameObject _shrimpListModal;
         private Transform _shrimpListContent;
         private GameObject _helpModal;
+        private Text _helpBodyText;
         private GameObject _inspectorPanel;
         private Text _inspectorTitle;
         private Text _inspectorBody;
@@ -552,7 +553,11 @@ namespace EbiHakoniwa.Presentation
                 RefreshShrimpList();
                 ToggleModal(_shrimpListModal);
             });
-            CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () => ToggleModal(_helpModal));
+            CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () =>
+            {
+                RefreshHelpModal();
+                ToggleModal(_helpModal);
+            });
         }
 
         private void BuildWaterwayBar()
@@ -943,14 +948,28 @@ namespace EbiHakoniwa.Presentation
             for (int i = _factoryContent.childCount - 1; i >= 0; i--)
                 Destroy(_factoryContent.GetChild(i).gameObject);
 
-            BuildingInstance factory = null;
-            for (int i = 0; i < _sim.Buildings.Count; i++)
+            BuildingInstance factory = _sim.Factory.FindBestActiveFactory(_sim);
+
+            // Beginner guidance banner when housing capacity is full so players aren't stuck on specialist order
+            int cap = _sim.GetTotalHousingCapacity();
+            if (_sim.Shrimp.Count + _sim.Factory.Queue.Count >= cap)
             {
-                if (_sim.Buildings[i].DefId == "factory" && _sim.Buildings[i].State == BuildingState.Active)
+                var hintRow = CreatePanel(_factoryContent, "HousingFullHint", new Color(0.40f, 0.25f, 0.16f, 0.96f));
+                hintRow.AddComponent<LayoutElement>().preferredHeight = 62f;
+                var hh = hintRow.AddComponent<HorizontalLayoutGroup>();
+                hh.padding = new RectOffset(8, 8, 6, 6);
+                hh.spacing = 8;
+                hh.childControlWidth = false;
+                hh.childControlHeight = true;
+                CreateText(hintRow.transform, "HintTxt", $"住居定員がいっぱいです ({_sim.Shrimp.Count + _sim.Factory.Queue.Count}/{cap})\n「えびの家」を建てるとさらに生産できます。", 13, new Color(1f, 0.92f, 0.68f), 410);
+                CreateButton(hintRow.transform, "家を建てる", new Color(0.76f, 0.44f, 0.22f), 120, () =>
                 {
-                    factory = _sim.Buildings[i];
-                    break;
-                }
+                    CloseAllModals();
+                    _cameraCtrl.EnterBuildMode("house");
+                    _buildConfirmBar.SetActive(true);
+                    RefreshBuildConfirmLabel();
+                    ShowToast("えびの家の配置位置をタップして確定してください");
+                });
             }
 
             foreach (var recipe in _sim.Config.RecipeOrder)
@@ -977,10 +996,10 @@ namespace EbiHakoniwa.Presentation
 
                 var info = CreateText(row.transform, "Info", $"{spName} ({recipe.productionTimeSec:F0}秒)\n{ingStr}", 13, Color.white, 430);
                 string targetSpecies = recipe.speciesId;
-                int fid = factory != null ? factory.InstanceId : -1;
-                CreateButton(row.transform, "生産指示", canAfford ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), 110, () =>
+                bool hasFactory = factory != null;
+                CreateButton(row.transform, "生産指示", canAfford && hasFactory ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), 110, () =>
                 {
-                    if (_sim.Factory.TryEnqueueShrimp(_sim, fid, targetSpecies, out string reason))
+                    if (_sim.Factory.TryEnqueueShrimpAutoFactory(_sim, targetSpecies, out string reason))
                     {
                         ShowToast($"{spName}の生産を予約しました！");
                         RefreshFactoryContent();
@@ -999,15 +1018,19 @@ namespace EbiHakoniwa.Presentation
         private void RefreshFactoryQueue()
         {
             if (_factoryQueueText == null) return;
+            int activeFactories = 0;
+            for (int i = 0; i < _sim.Buildings.Count; i++)
+                if (_sim.Buildings[i].DefId == "factory" && _sim.Buildings[i].State == BuildingState.Active) activeFactories++;
+
             if (_sim.Factory.Queue.Count == 0)
             {
-                _factoryQueueText.text = $"生産予約: なし  |  累計生産数: {_sim.Factory.TotalProducedCount}体";
+                _factoryQueueText.text = $"稼働工場:{activeFactories}基 | 生産予約: なし | 累計生産数: {_sim.Factory.TotalProducedCount}体";
                 return;
             }
             var cur = _sim.Factory.Queue[0];
             string spName = _sim.Config.Species.TryGetValue(cur.SpeciesId, out var sp) ? sp.name : cur.SpeciesId;
             float pct = Mathf.Clamp01(cur.ProgressSec / Mathf.Max(0.1f, cur.DurationSec)) * 100f;
-            _factoryQueueText.text = $"生産中: {spName} ({pct:F0}%)  |  待機列: {_sim.Factory.Queue.Count}件  |  累計: {_sim.Factory.TotalProducedCount}体";
+            _factoryQueueText.text = $"稼働工場:{activeFactories}基 | 先頭: {spName} ({pct:F0}%) | 待機列: {_sim.Factory.Queue.Count}件 | 累計: {_sim.Factory.TotalProducedCount}体";
         }
 
         private void BuildResourceModal()
@@ -1092,23 +1115,43 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildHelpModal()
         {
-            _helpModal = CreateCenteredModal("HelpModal", "えび箱庭 — 遊び方・操作ガイド", 560f, 380f, out Transform body);
-            var txt = CreateText(
-                body,
-                "HelpBody",
-                "1. えびたちは自律的に採集・運搬・加工・建築・食事・睡眠を行います。\n" +
-                "2. 下部の「建築メニュー」から木材加工所・農地・粉ひき小屋・水加工施設・結晶精製所などを配置すると、\n" +
-                "   えびたちが倉庫から資材を運び、建物を完成させます。\n" +
-                "3. 資材が揃ったら「えび生産工場」から4体目以降のえびを生産できます。\n\n" +
-                "【PC操作】ドラッグ/WASDでカメラ移動、ホイールで拡大縮小、左クリックで選択・配置指定\n" +
-                "【スマホ操作】1本指ドラッグで移動、2本指ピンチで拡大縮小、タップで選択\n" +
-                "【検証機能】上部の「開発」ボタンからキャラクター/素材ビューアー・負荷検証が可能です。",
-                14,
-                Color.white,
-                520,
-                290);
-            txt.alignment = TextAnchor.UpperLeft;
+            _helpModal = CreateCenteredModal("HelpModal", "えび箱庭 — 村の出来事ログ・遊び方ガイド", 600f, 450f, out Transform body);
+            _helpBodyText = CreateText(body, "HelpBody", "", 13, Color.white, 560, 380);
+            _helpBodyText.alignment = TextAnchor.UpperLeft;
+            RefreshHelpModal();
             _helpModal.SetActive(false);
+        }
+
+        private void RefreshHelpModal()
+        {
+            if (_helpBodyText == null || _sim == null) return;
+            var sb = new System.Text.StringBuilder();
+            string hint = _sim.GetColonyGuidanceHint();
+            if (!string.IsNullOrEmpty(hint))
+            {
+                sb.AppendLine($"★ ヒント: {hint}");
+                sb.AppendLine();
+            }
+
+            sb.AppendLine("【最近の出来事ログ】");
+            int start = Mathf.Max(0, _sim.EventLog.Count - 6);
+            if (_sim.EventLog.Count == 0)
+            {
+                sb.AppendLine("・まだ記録はありません。");
+            }
+            else
+            {
+                for (int i = _sim.EventLog.Count - 1; i >= start; i--)
+                    sb.AppendLine($"・{_sim.EventLog[i]}");
+            }
+
+            sb.AppendLine();
+            sb.AppendLine("【遊び方・操作】");
+            sb.AppendLine("1. 工場で「指揮官えび」「ままえび」を生産すると自動で建築・増産を行います。");
+            sb.AppendLine("2. 水路の上は高速移動！水路敷設や交通えびで渋滞を解消できます。");
+            sb.AppendLine("3. ころも粉・食事/休憩/娯楽施設が整うほどえびの満足度が上がります。");
+            sb.AppendLine("操作: ドラッグ/WASDで移動、ホイール/ピンチで拡縮、「常駐」でタスクバーに配置。");
+            _helpBodyText.text = sb.ToString();
         }
 
         private void BuildInspectorPanel()
@@ -1221,11 +1264,11 @@ namespace EbiHakoniwa.Presentation
                 {
                     _inspectorPanel.SetActive(true);
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
-                    _inspectorTitle.text = $"{s.Name} ({spName})";
+                    _inspectorTitle.text = $"{s.Name} ({spName}・{s.GetPersonalityLabel()})";
                     string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
                     _inspectorBody.text =
                         $"状態: {s.StatusText}\n" +
-                        $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2}\n" +
+                        $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
                         $"所持品: {carry}\n" +
                         $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%";
                     CreateButton(_inspectorActions, "担当変更", new Color(0.32f, 0.46f, 0.56f), 90, () =>

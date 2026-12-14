@@ -107,6 +107,15 @@ namespace EbiHakoniwa.Simulation
             int lumberStock = sim.GetTotalStock("lumber");
             int stoneStock = sim.GetTotalStock("raw_stone");
 
+            int targetFarms = Math.Min(4, 1 + sim.Shrimp.Count / 10);
+            int targetMills = Math.Min(3, 1 + sim.Shrimp.Count / 14);
+            int targetWaterworks = Math.Min(4, 1 + sim.Shrimp.Count / 10);
+            int targetLumbermills = Math.Min(3, 1 + sim.Shrimp.Count / 14);
+            int targetRefineries = Math.Min(3, 1 + sim.Shrimp.Count / 14);
+            int targetWarehouses = Math.Min(4, 1 + sim.GetTotalColonyStoredItems() / 220);
+            int targetDining = Math.Min(3, 1 + sim.Shrimp.Count / 16);
+            int targetRecreation = Math.Min(3, 1 + sim.Shrimp.Count / 18);
+
             // Prioritize essential supply chain before burning lumber on surplus houses
             if (lumbermills == 0) pickDefId = "lumbermill";
             else if (housingCap <= sim.Shrimp.Count && lumberStock >= 6) pickDefId = "house";
@@ -119,12 +128,15 @@ namespace EbiHakoniwa.Simulation
             else if (dining == 0 && sim.Shrimp.Count >= 4) pickDefId = "dining";
             else if (rest == 0 && sim.Shrimp.Count >= 5) pickDefId = "rest";
             else if (recreation == 0 && sim.Shrimp.Count >= 6) pickDefId = "recreation";
-            else if (warehouses == 1 && sim.GetTotalColonyStoredItems() > 220 && lumberStock >= 8) pickDefId = "warehouse";
-            else if (farms < 2 && sim.Shrimp.Count >= 9) pickDefId = "farm";
-            else if (waterworks < 2 && sim.Shrimp.Count >= 10) pickDefId = "waterworks";
-            else if (lumbermills < 2 && sim.Shrimp.Count >= 12) pickDefId = "lumbermill";
-            else if (refineries < 2 && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
-            else if (housingCap < Math.Max(sim.CurrentStage.clearTargetPopulation + 2, sim.Shrimp.Count + 4) && lumberStock >= 6)
+            else if (warehouses < targetWarehouses && lumberStock >= 8) pickDefId = "warehouse";
+            else if (farms < targetFarms && sim.Shrimp.Count >= 9) pickDefId = "farm";
+            else if (waterworks < targetWaterworks && sim.Shrimp.Count >= 10) pickDefId = "waterworks";
+            else if (mills < targetMills && sim.Shrimp.Count >= 12) pickDefId = "mill";
+            else if (lumbermills < targetLumbermills && sim.Shrimp.Count >= 12) pickDefId = "lumbermill";
+            else if (refineries < targetRefineries && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
+            else if (dining < targetDining && lumberStock >= 8) pickDefId = "dining";
+            else if (recreation < targetRecreation && lumberStock >= 10) pickDefId = "recreation";
+            else if (housingCap < Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40) && lumberStock >= 6)
                 pickDefId = "house";
 
             if (string.IsNullOrEmpty(pickDefId))
@@ -170,10 +182,20 @@ namespace EbiHakoniwa.Simulation
             }
 
             int cost = Math.Max(0, sim.CurrentStage.waterwayCostLumber);
-            // Keep a modest lumber reserve so construction doesn't stall
-            if (sim.GetTotalStock("lumber") < cost + 4)
+            bool hasLumbermill = false;
+            for (int i = 0; i < sim.Buildings.Count; i++)
             {
-                LastTrafficNote = "木材の余剰確保を待機中";
+                if (sim.Buildings[i].DefId == "lumbermill" && sim.Buildings[i].State == BuildingState.Active)
+                {
+                    hasLumbermill = true;
+                    break;
+                }
+            }
+            // Keep enough starter lumber to build lumbermill/farms before automating waterways
+            int reserve = hasLumbermill ? (cost + 8) : Math.Max(cost + 14, 15);
+            if (sim.GetTotalStock("lumber") < reserve)
+            {
+                LastTrafficNote = "建築用の木材確保を優先中";
                 return;
             }
 
@@ -226,6 +248,13 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
+            int softColonyCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
+            if (sim.Shrimp.Count + sim.Factory.Queue.Count >= softColonyCap)
+            {
+                LastMamaNote = "村の定住規模に到達（維持中）";
+                return;
+            }
+
             int cap = sim.GetTotalHousingCapacity();
             if (sim.Shrimp.Count + sim.Factory.Queue.Count >= cap)
             {
@@ -233,24 +262,12 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            BuildingInstance factory = null;
+            BuildingInstance factory = sim.Factory.FindBestActiveFactory(sim);
             int activeFactories = 0;
-            int bestQueueCount = int.MaxValue;
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
-                var b = sim.Buildings[i];
-                if (b.DefId != "factory" || b.State != BuildingState.Active) continue;
-                activeFactories++;
-                int qCount = 0;
-                for (int q = 0; q < sim.Factory.Queue.Count; q++)
-                {
-                    if (sim.Factory.Queue[q].FactoryBuildingId == b.InstanceId) qCount++;
-                }
-                if (qCount < bestQueueCount)
-                {
-                    bestQueueCount = qCount;
-                    factory = b;
-                }
+                if (sim.Buildings[i].DefId == "factory" && sim.Buildings[i].State == BuildingState.Active)
+                    activeFactories++;
             }
             if (factory == null)
             {

@@ -67,6 +67,7 @@ namespace EbiHakoniwa.Simulation
         public string statusText;
         public string carriedResourceId;
         public int carriedAmount;
+        public int lastMealQuality = 2;
         public float hunger;
         public float fatigue;
         public float stamina = 100f;
@@ -125,6 +126,7 @@ namespace EbiHakoniwa.Simulation
         public List<SavedShrimpData> shrimp = new List<SavedShrimpData>();
         public List<FactoryOrder> factoryOrders = new List<FactoryOrder>();
         public List<SavedFlowEntry> flowStats = new List<SavedFlowEntry>();
+        public List<string> eventLog = new List<string>();
     }
 
     public static class SaveManager
@@ -199,10 +201,19 @@ namespace EbiHakoniwa.Simulation
             }
 
             SaveLoadStatus primaryErrStatus = SaveLoadStatus.NotFound;
-            if (hasPrimary && TryLoadFile(sim, target, out primaryErrStatus, out message))
+            if (hasPrimary)
             {
-                status = SaveLoadStatus.Loaded;
-                return true;
+                if (TryLoadFile(sim, target, out primaryErrStatus, out message))
+                {
+                    status = SaveLoadStatus.Loaded;
+                    return true;
+                }
+                // Never silently downgrade a newer-format primary save by falling back to an older .bak
+                if (primaryErrStatus == SaveLoadStatus.FailedUnsupportedVersion)
+                {
+                    status = SaveLoadStatus.FailedUnsupportedVersion;
+                    return false;
+                }
             }
 
             SaveLoadStatus bakErrStatus = SaveLoadStatus.NotFound;

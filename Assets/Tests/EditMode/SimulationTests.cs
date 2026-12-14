@@ -610,10 +610,11 @@ namespace EbiHakoniwa.Tests
         [Test]
         public void IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding()
         {
-            // 1. Pure idle (no specialist queued): village must stay healthy via wild_forage fallback without starving to 29%
+            // 1. Pure idle (no specialist queued): wild forage caps comfort ~64%, stays healthy without starving or hitting fake 100%
             var idleSim = new SimulationEngine(_config, 1001);
             for (int s = 0; s < 3600; s++) idleSim.Tick(1.0f);
             Assert.GreaterOrEqual(idleSim.AverageSatisfaction, 55f, $"Pure idle satisfaction collapsed: {idleSim.AverageSatisfaction:F1}%");
+            Assert.LessOrEqual(idleSim.AverageSatisfaction, 76f, $"Wild forage diet without amenities should not reach 100% comfort: {idleSim.AverageSatisfaction:F1}%");
             Assert.AreEqual(0, idleSim.ImmobilizedCount, "Pure idle should recover any temporary fatigue cleanly.");
 
             // 2. Commander only: builds core infrastructure without hoarding 1000+ koromo_flour
@@ -790,23 +791,25 @@ namespace EbiHakoniwa.Tests
             Assert.IsNotNull(f1);
             Assert.IsNotNull(f2);
 
-            // Starter house cap=5, initial shrimp=3 -> 2 free slots; 3rd manual order blocked by unified housing cap
+            // Starter house cap=6, initial shrimp=3 -> 3 free slots; 4th manual order blocked by unified housing cap
             sim.AddToAnyWarehouse("koromo_flour", 100);
             sim.AddToAnyWarehouse("purupuru_water", 100);
-            sim.AddToAnyWarehouse("life_crystal", 20);
+            sim.AddToAnyWarehouse("life_crystal", 30);
 
             Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string e1), e1);
             Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f2.InstanceId, "ebifly", out string e2), e2);
-            Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string capErr));
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string e3), e3);
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, f2.InstanceId, "ebifly", out string capErr));
             StringAssert.Contains("住居", capErr);
 
-            // Tick 8.5s -> BOTH factories complete in parallel (total shrimp == 5)
+            // Tick 8.5s -> BOTH factories complete 1 each in parallel (pop 3 -> 5, 1 remaining on f1)
             for (int i = 0; i < 85; i++) sim.Tick(0.1f);
             Assert.AreEqual(5, sim.Shrimp.Count, "Both factories should advance queued orders in parallel.");
-            Assert.AreEqual(0, sim.Factory.Queue.Count);
+            Assert.AreEqual(1, sim.Factory.Queue.Count);
 
             // Expand housing -> test edible food reserve protection
             sim.PlaceBuildingImmediate("house", 36, 33, BuildingState.Active);
+            for (int i = 0; i < 85; i++) sim.Tick(0.1f); // flush remaining order
             while (sim.GetTotalStock("koromo_flour") > 12)
                 sim.ConsumeFromColonyStock("koromo_flour", 1);
             while (sim.GetTotalStock("koromo_wheat") > 0)
@@ -838,6 +841,157 @@ namespace EbiHakoniwa.Tests
             for (int i = 0; i < 12; i++) sim.Tick(0.5f);
             Assert.IsTrue(sim.Map.Waterways.HasWaterway(26, 26, WaterwayLayer.Surface),
                 "Traffic shrimp should lay a waterway on hot off-road corridor when demand exists.");
+        }
+
+        [Test]
+        public void SaveManager_UnsupportedPrimaryWithValidBackup_DoesNotFallbackOrOverwrite()
+        {
+            string basePath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_v99bak_{System.Guid.NewGuid():N}.json");
+            string bakPath = SaveManager.BackupPathFor(basePath);
+            string qCopied = null;
+            try
+            {
+                // 1. Write valid v3 save into .bak
+                var validSim = new SimulationEngine(_config, 1001);
+                Assert.IsTrue(SaveManager.SaveAtomic(validSim, basePath));
+                File.Move(basePath, bakPath);
+
+                // 2. Write future unsupported v99 save into primary
+                string futurePayload = "{\"schemaVersion\":99,\"buildings\":[],\"shrimp\":[]}";
+                File.WriteAllText(basePath, futurePayload);
+
+                // 3. Must return FailedUnsupportedVersion and NEVER silently load v3 .bak
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(loaded, basePath, out var status, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedUnsupportedVersion, status);
+
+                // 4. Quarantine preserves future payload intact
+                qCopied = SaveManager.QuarantineCorruptFile(basePath);
+                Assert.IsTrue(File.Exists(qCopied));
+                Assert.AreEqual(futurePayload, File.ReadAllText(qCopied));
+            }
+            finally
+            {
+                if (File.Exists(basePath)) File.Delete(basePath);
+                if (File.Exists(bakPath)) File.Delete(bakPath);
+                if (!string.IsNullOrEmpty(qCopied) && File.Exists(qCopied)) File.Delete(qCopied);
+            }
+        }
+
+        [Test]
+        public void Satisfaction_ReflectsFoodAndAmenities_WildForageCapsAround65()
+        {
+            // 1. Pure wild_forage diet + no dining/rest/recreation caps comfort ~64% (< 80% clear requirement)
+            var bareSim = new SimulationEngine(_config, 1001);
+            bareSim.ConsumeFromColonyStock("koromo_flour", bareSim.GetTotalStock("koromo_flour"));
+            bareSim.ConsumeFromColonyStock("koromo_wheat", bareSim.GetTotalStock("koromo_wheat"));
+            bareSim.ConsumeFromColonyStock("purupuru_water", bareSim.GetTotalStock("purupuru_water"));
+            for (int i = 0; i < 600; i++) bareSim.Tick(1.0f); // 10m of foraging
+            Assert.GreaterOrEqual(bareSim.AverageSatisfaction, 55f);
+            Assert.LessOrEqual(bareSim.AverageSatisfaction, 72f,
+                $"Wild forage colony stayed unrealistically high at {bareSim.AverageSatisfaction:F1}%");
+
+            // 2. Well-fed flour + dining/rest/recreation village climbs >= 85%
+            var lushSim = new SimulationEngine(_config, 1001);
+            lushSim.PlaceBuildingImmediate("dining", 35, 30, BuildingState.Active);
+            lushSim.PlaceBuildingImmediate("rest", 36, 32, BuildingState.Active);
+            lushSim.PlaceBuildingImmediate("recreation", 36, 35, BuildingState.Active);
+            for (int i = 0; i < 600; i++) lushSim.Tick(1.0f);
+            Assert.GreaterOrEqual(lushSim.AverageSatisfaction, 85f,
+                $"Flour + amenities colony satisfaction too low: {lushSim.AverageSatisfaction:F1}%");
+        }
+
+        [Test]
+        public void SpecialistOrder_TrafficPlusMama_AutoRecoversAndClears()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsNotNull(factory);
+
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "traffic_ebi", out string e1), e1);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "mama_ebi", out string e2), e2);
+
+            // 1. Without Commander or manual supply buildings, colony stays healthy at 5 shrimp and exposes beginner guidance
+            for (int step = 0; step < 1200; step++)
+                sim.Tick(0.25f);
+            Assert.AreEqual(5, sim.Shrimp.Count);
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+            Assert.IsFalse(string.IsNullOrEmpty(sim.GetColonyGuidanceHint()), "Expected helpful beginner guidance when stalled without Commander/farm.");
+
+            // 2. Manual beginner intervention: plan supply chain buildings (lumbermill/farm/mill/waterworks/refinery + house) with ZERO cheats
+            void PlanNearCenter(string defId)
+            {
+                if (!_config.Buildings.TryGetValue(defId, out var def)) return;
+                for (int r = 3; r <= 16; r++)
+                    for (int dy = -r; dy <= r; dy++)
+                        for (int dx = -r; dx <= r; dx++)
+                            if (sim.TryPlacePlannedBuilding(defId, 32 + dx, 32 + dy, out _, out _))
+                                return;
+            }
+            PlanNearCenter("lumbermill");
+            PlanNearCenter("farm");
+            PlanNearCenter("mill");
+            PlanNearCenter("waterworks");
+            PlanNearCenter("refinery");
+
+            // Once manual farms/refinery supply flour/water/crystals, Mama spawns Commander into the 6th starter bed and Stage 1 clears!
+            for (int step = 0; step < 14400 && !sim.IsStageCleared; step++)
+                sim.Tick(0.25f);
+
+            Assert.IsTrue(sim.IsStageCleared,
+                $"Traffic + Mama failed to recover after manual supply-chain buildings! Pop={sim.Shrimp.Count}/{sim.GetTotalHousingCapacity()}, Bldgs={sim.Buildings.Count}, Sat={sim.AverageSatisfaction:F1}%");
+        }
+
+        [Test]
+        public void OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal()
+        {
+            var sim1h = new SimulationEngine(_config, 1001);
+            var f1 = sim1h.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(sim1h.Factory.TryEnqueueShrimp(sim1h, f1.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(sim1h.Factory.TryEnqueueShrimp(sim1h, f1.InstanceId, "mama_ebi", out _));
+
+            var sim24h = new SimulationEngine(_config, 1001);
+            var f24 = sim24h.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(sim24h.Factory.TryEnqueueShrimp(sim24h, f24.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(sim24h.Factory.TryEnqueueShrimp(sim24h, f24.InstanceId, "mama_ebi", out _));
+
+            var sw1 = Stopwatch.StartNew();
+            int steps1h = sim1h.ApplyOfflineProgress(3600.0);
+            sw1.Stop();
+            var sw = Stopwatch.StartNew();
+            int steps24h = sim24h.ApplyOfflineProgress(86400.0);
+            sw.Stop();
+            Debug.Log($"[OFFLINE_PROF] steps1h={steps1h} t1h={sw1.Elapsed.TotalSeconds:F2}s pop1h={sim1h.Shrimp.Count} bldg1h={sim1h.Buildings.Count} | steps24h={steps24h} t24h={sw.Elapsed.TotalSeconds:F2}s pop24h={sim24h.Shrimp.Count} bldg24h={sim24h.Buildings.Count} day24h={sim24h.Day}");
+
+            Assert.IsTrue(sim1h.IsStageCleared,
+                $"1h offline should clear cleanly! Pop={sim1h.Shrimp.Count}, Sat={sim1h.AverageSatisfaction:F1}%, Bldgs={sim1h.Buildings.Count}");
+            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 20);
+            Assert.Greater(sim24h.Day, sim1h.Day + 300, "24h offline must advance many days past 1h offline.");
+            Assert.Greater(sim24h.Shrimp.Count, sim1h.Shrimp.Count, "24h offline should continue growing past 1h.");
+            Assert.GreaterOrEqual(sim24h.Buildings.Count, sim1h.Buildings.Count);
+            Assert.Greater(sim24h.GetTotalStock("koromo_flour") + sim24h.GetTotalStock("purupuru_water"), 0,
+                "24h offline should maintain active food & water stock rather than collapsing to zero.");
+            Assert.Less(sw.Elapsed.TotalSeconds, 10.0, $"24h offline took too long: {sw.Elapsed.TotalSeconds:F2}s");
+        }
+
+        [Test]
+        public void Factory_AutoFactoryRouting_DistributesAcrossParallelFactories()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var f1 = sim.Buildings.Find(b => b.DefId == "factory");
+            var f2 = sim.PlaceBuildingImmediate("factory", 24, 24, BuildingState.Active);
+            Assert.IsNotNull(f1);
+            Assert.IsNotNull(f2);
+
+            sim.AddToAnyWarehouse("koromo_flour", 80);
+            sim.AddToAnyWarehouse("purupuru_water", 80);
+            sim.AddToAnyWarehouse("life_crystal", 20);
+
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim, "ebifly", out string e1), e1);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim, "ebifly", out string e2), e2);
+            Assert.AreEqual(2, sim.Factory.Queue.Count);
+            Assert.AreNotEqual(sim.Factory.Queue[0].FactoryBuildingId, sim.Factory.Queue[1].FactoryBuildingId,
+                "Auto factory routing must distribute consecutive orders across distinct active factories.");
         }
     }
 }

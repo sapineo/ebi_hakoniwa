@@ -27,7 +27,7 @@
     {
       "id": "house",
       "name": "えびの家",
-      "description": "えびが眠って疲労を回復する住居（定員5体）。",
+      "description": "えびが眠って疲労を回復する住居（定員6体）。",
       "width": 1,
       "height": 1,
       "buildCost": [
@@ -41,11 +41,11 @@
       "outputAmount": 0,
       "processTimeSec": 0.0,
       "storageCapacity": 0,
-      "userCapacity": 5,
+      "userCapacity": 6,
       "category": "housing",
       "assetId": "bldg_house",
       "isUnique": false,
-      "housingCapacity": 5
+      "housingCapacity": 6
     },
     {
       "id": "warehouse",

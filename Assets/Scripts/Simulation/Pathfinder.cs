@@ -142,6 +142,7 @@ namespace EbiHakoniwa.Simulation
             if (_cache.TryGetValue(key, out var cached))
             {
                 CacheHitsThisTick++;
+                if (cached == null) return false;
                 outPath.AddRange(cached);
                 return true;
             }
@@ -223,6 +224,7 @@ namespace EbiHakoniwa.Simulation
                 }
             }
 
+            StoreCache(key, null);
             _pathWatch.Stop();
             LastSearchMs += _pathWatch.Elapsed.TotalMilliseconds;
             return false;
@@ -268,7 +270,7 @@ namespace EbiHakoniwa.Simulation
                 var old = _cacheOrder.Dequeue();
                 _cache.Remove(old);
             }
-            _cache[key] = path.ToArray();
+            _cache[key] = path != null ? path.ToArray() : null;
             _cacheOrder.Enqueue(key);
         }
 

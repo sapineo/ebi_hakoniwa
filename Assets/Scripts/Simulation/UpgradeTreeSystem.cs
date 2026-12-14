@@ -109,6 +109,7 @@ namespace EbiHakoniwa.Simulation
 
             UnlockedIds.Add(upgradeId);
             RebuildCache(sim.Config);
+            sim.AddEventLog($"種族強化「{node.name}」を解放！");
             return true;
         }
 

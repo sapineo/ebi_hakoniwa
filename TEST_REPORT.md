@@ -16,17 +16,22 @@
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
 - 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **21 / 21 全件合格（失敗 0 / スキップ 0 / 所要時間 3.103s）**
+- 結果: **26 / 26 全件合格（失敗 0 / スキップ 0 / 所要時間 5.074s）**
   - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
-  - **監査対応・無チート化＆回帰テスト 8 件**:
+  - **監査対応・無チート化＆第2次監査回帰テスト 13 件**:
     1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）
-    2. `IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding` — **Passed**（1時間実時間相当で 完全放置=健康維持>=55% / 指揮官のみ=`koromo_flour<200`蓄積抑制 / 指揮官+まま＆まま+指揮官=両方クリア達成）
-    3. `OfflineProgress_ScalesUpTo24Hours_AndRespectsPause` — **Passed**（10分・1時間・8時間・24時間比例進行＋48時間時の24時間上限＋一時停止 `0x` 無進行）
-    4. `SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved` — **Passed**（水路全撤去維持・`0x`一時停止維持・運搬移動状態復元）
-    5. `SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines` — **Passed**（破損JSON/`schemaVersion=99` 拒否＋原本無傷退避）
-    6. `StageClear_RequiresContinuousHold_AndDayTimeSynced` — **Passed**（クリア条件割れ時即リセット＋`Day`/`TimeOfDay` 完全同期）
-    7. `Factory_UnifiedHousingCap_FoodReserve_AndMultiFactoryParallel` — **Passed**（手動生産の住宅制限・食料予備保護・2工場同時並列生産）
-    8. `TrafficShrimp_BuildsWaterwaysOnlyOnDemand` — **Passed**（無需要時0マス拡張・歩行負荷検知時ピンポイント敷設）
+    2. `IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding` — **Passed**（1時間実時間相当で 完全放置=健康かつ満足度55〜76%帯維持 / 指揮官のみ=`koromo_flour<200`蓄積抑制 / 指揮官+まま＆まま+指揮官=両方クリア達成）
+    3. `OfflineProgress_ScalesUpTo24Hours_AndRespectsPause` — **Passed**（10分・1時間・8時間・24時間比例進行・30秒収束予約で時刻一致・一時停止 `0x` 無進行）
+    4. `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` — **Passed**（1h `pop=20 / bldg=29 / 1.02s` → 24h `pop=40 / bldg=38 / 481日 / 1.60s`、食料水在庫維持）
+    5. `SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved` — **Passed**（水路全撤去維持・`0x`一時停止維持・運搬移動状態復元）
+    6. `SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines` — **Passed**（破損JSON/`schemaVersion=99` 拒否＋原本無傷退避）
+    7. `SaveManager_UnsupportedPrimaryWithValidBackup_DoesNotFallbackOrOverwrite` — **Passed**（正常v3`.bak`共存時もv99メイン読込失敗時は即停止しサイレントダウングレード/上書き防止）
+    8. `Satisfaction_ReflectsFoodAndAmenities_WildForageCapsAround65` — **Passed**（野草生活は55〜72%上限に抑制、ころも粉＋食事/休憩/娯楽で85%+到達）
+    9. `SpecialistOrder_TrafficPlusMama_AutoRecoversAndClears` — **Passed**（製材前木材保護により詰まず、ガイド提示後の手動産業設置からStage 1クリア回復）
+    10. `StageClear_RequiresContinuousHold_AndDayTimeSynced` — **Passed**（クリア条件割れ時即リセット＋`Day`/`TimeOfDay` 完全同期）
+    11. `Factory_UnifiedHousingCap_FoodReserve_AndMultiFactoryParallel` — **Passed**（手動生産の住宅制限・食料予備保護・2工場同時並列生産）
+    12. `Factory_AutoFactoryRouting_DistributesAcrossParallelFactories` — **Passed**（手動UI `TryEnqueueShrimpAutoFactory` による複数工場キュー自動分散）
+    13. `TrafficShrimp_BuildsWaterwaysOnlyOnDemand` — **Passed**（無需要時0マス拡張・歩行負荷検知時ピンポイント敷設）
 
 ### C. Windows x64 ビルド & Android APK 再ビルド
 - Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)

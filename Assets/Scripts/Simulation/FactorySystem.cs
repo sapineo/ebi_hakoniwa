@@ -58,6 +58,48 @@ namespace EbiHakoniwa.Simulation
             return FactoryVisualState.Idle;
         }
 
+        public BuildingInstance FindBestActiveFactory(SimulationEngine sim)
+        {
+            if (sim == null) return null;
+            BuildingInstance best = null;
+            int bestQueueCount = int.MaxValue;
+            float bestRemSec = float.MaxValue;
+
+            for (int i = 0; i < sim.Buildings.Count; i++)
+            {
+                var b = sim.Buildings[i];
+                if (b.DefId != "factory" || b.State != BuildingState.Active) continue;
+                int qCount = 0;
+                float rem = 0f;
+                for (int q = 0; q < Queue.Count; q++)
+                {
+                    if (Queue[q].FactoryBuildingId == b.InstanceId)
+                    {
+                        qCount++;
+                        rem += Math.Max(0f, Queue[q].DurationSec - Queue[q].ProgressSec);
+                    }
+                }
+                if (qCount < bestQueueCount || (qCount == bestQueueCount && rem < bestRemSec))
+                {
+                    bestQueueCount = qCount;
+                    bestRemSec = rem;
+                    best = b;
+                }
+            }
+            return best;
+        }
+
+        public bool TryEnqueueShrimpAutoFactory(SimulationEngine sim, string speciesId, out string failureReason)
+        {
+            var factory = FindBestActiveFactory(sim);
+            if (factory == null)
+            {
+                failureReason = "稼働中のえび生産工場が見つかりません。";
+                return false;
+            }
+            return TryEnqueueShrimp(sim, factory.InstanceId, speciesId, out failureReason);
+        }
+
         public bool TryEnqueueShrimp(
             SimulationEngine sim,
             int factoryBuildingId,

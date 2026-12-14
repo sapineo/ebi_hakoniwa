@@ -22,6 +22,7 @@ namespace EbiHakoniwa.Simulation
 
         public string CarriedResourceId = string.Empty;
         public int CarriedAmount;
+        public int LastMealQuality = 2; // 0=wild_forage, 1=wheat/water, 2=koromo_flour
 
         public float Hunger;          // 0 (full) -> 100 (starving)
         public float Fatigue;         // 0 (rested) -> 100 (exhausted)
@@ -43,6 +44,24 @@ namespace EbiHakoniwa.Simulation
         public string StatusText = "待機中";
 
         public bool IsCarrying => !string.IsNullOrEmpty(CarriedResourceId) && CarriedAmount > 0;
+
+        public string GetPersonalityLabel()
+        {
+            string[] traits = { "のんびり屋", "働き者", "食いしん坊", "水路マニア", "お世話好き", "探検好き" };
+            int hash = Id * 31 + (string.IsNullOrEmpty(SpeciesId) ? 0 : SpeciesId[0]);
+            if (hash < 0) hash = -hash;
+            return traits[hash % traits.Length];
+        }
+
+        public string GetMealQualityLabel()
+        {
+            switch (LastMealQuality)
+            {
+                case 2: return "ころも粉（満足）";
+                case 1: return "麦・水（普通）";
+                default: return "野草（質素）";
+            }
+        }
 
         public void ClearTargetAndPath()
         {
