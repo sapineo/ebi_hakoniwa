@@ -1,0 +1,924 @@
+using System.Collections.Generic;
+using EbiHakoniwa.Simulation;
+using UnityEngine;
+
+namespace EbiHakoniwa.Presentation
+{
+    /// <summary>
+    /// Renders isometric auto-tiled terrain, state-aware nature nodes, multi-stage buildings,
+    /// special Shrimp Production Factory effects, and pooled shrimp with direction-aware carry overlays and emotes.
+    /// </summary>
+    public class IsoMapRenderer : MonoBehaviour
+    {
+        private class BuildingView
+        {
+            public SpriteRenderer Main;
+            public SpriteRenderer Overlay;
+            public SpriteRenderer Glow;
+            public SpriteRenderer Particle;
+            public SpriteRenderer ProgressBg;
+            public SpriteRenderer ProgressFill;
+        }
+
+        private class ShrimpView
+        {
+            public SpriteRenderer Body;
+            public SpriteRenderer CarryItem;
+            public SpriteRenderer Emote;
+        }
+
+        private SimulationEngine _sim;
+        private SpriteCatalog _catalog;
+        private Camera _cam;
+
+        private Transform _terrainRoot;
+        private Transform _waterwayRoot;
+        private Transform _buildingRoot;
+        private Transform _shrimpRoot;
+        private Transform _overlayRoot;
+
+        private SpriteRenderer[] _tileRenderers;
+        private SpriteRenderer[] _waterwayRenderers;
+        private SpriteRenderer[] _jamIconRenderers;
+        private SpriteRenderer[] _natureRenderers;
+        private readonly Dictionary<int, BuildingView> _buildingViews = new Dictionary<int, BuildingView>();
+        private readonly List<ShrimpView> _shrimpPool = new List<ShrimpView>(128);
+        private readonly List<LineRenderer> _pathLinePool = new List<LineRenderer>(32);
+
+        private SpriteRenderer _buildPreviewRenderer;
+        private SpriteRenderer _waterwayPreviewRenderer;
+        private SpriteRenderer _selectionRing;
+        private int _lastBuildingCount = -1;
+        private int _lastWaterwayVersion = -1;
+
+        public int SelectedBuildingId { get; set; } = -1;
+        public int SelectedShrimpId { get; set; } = -1;
+        public int VisibleShrimpCount { get; private set; }
+        public int OffscreenShrimpCount { get; private set; }
+        public int VisibleTileCount { get; private set; }
+        public bool ShowWaterwayCongestion { get; set; } = true;
+
+        /// <summary>
+        /// Adopted visual scale for 64x64 PixelLab shrimp separated from sprite PPU (64) and tile metrics.
+        /// 0.75 keeps ebifly crisp and readable on mobile while harmonizing with 1x1..2x2 PixelLab buildings.
+        /// </summary>
+        public float ShrimpVisualScale { get; set; } = 0.75f;
+        public float BuildingVisualScale { get; set; } = 1.0f;
+
+        public void Initialize(SimulationEngine sim, SpriteCatalog catalog, Camera cam)
+        {
+            _sim = sim;
+            _catalog = catalog;
+            _cam = cam;
+
+            _terrainRoot = new GameObject("TerrainRoot").transform;
+            _terrainRoot.SetParent(transform, false);
+            _waterwayRoot = new GameObject("WaterwayRoot").transform;
+            _waterwayRoot.SetParent(transform, false);
+            _buildingRoot = new GameObject("BuildingRoot").transform;
+            _buildingRoot.SetParent(transform, false);
+            _shrimpRoot = new GameObject("ShrimpRoot").transform;
+            _shrimpRoot.SetParent(transform, false);
+            _overlayRoot = new GameObject("OverlayRoot").transform;
+            _overlayRoot.SetParent(transform, false);
+
+            BuildTileRenderers();
+            CreatePreviewAndSelectionHelpers();
+        }
+
+        public void RefreshAfterWorldReset()
+        {
+            foreach (var kv in _buildingViews)
+            {
+                if (kv.Value?.Main != null) Destroy(kv.Value.Main.gameObject);
+            }
+            _buildingViews.Clear();
+            _lastBuildingCount = -1;
+            _lastWaterwayVersion = -1;
+
+            RefreshRoadNetwork();
+            RefreshWaterwaySprites();
+            SelectedBuildingId = -1;
+            SelectedShrimpId = -1;
+        }
+
+        public void RefreshWaterwaySprites()
+        {
+            if (_sim == null || _waterwayRenderers == null) return;
+            int w = _sim.Map.Width;
+            int h = _sim.Map.Height;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    var wsr = _waterwayRenderers[idx];
+                    if (wsr == null) continue;
+                    bool has = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, WaterwayLayer.Surface);
+                    if (has)
+                    {
+                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, WaterwayLayer.Surface));
+                    }
+                    wsr.gameObject.SetActive(has);
+                }
+            }
+        }
+
+        public void RefreshRoadNetwork()
+        {
+            if (_sim == null || _tileRenderers == null) return;
+            int w = _sim.Map.Width;
+            int h = _sim.Map.Height;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    if (_tileRenderers[idx] != null)
+                        _tileRenderers[idx].sprite = GetTerrainSprite(x, y);
+                }
+            }
+        }
+
+        private void BuildTileRenderers()
+        {
+            int w = _sim.Map.Width;
+            int h = _sim.Map.Height;
+            _tileRenderers = new SpriteRenderer[w * h];
+            _waterwayRenderers = new SpriteRenderer[w * h];
+            _jamIconRenderers = new SpriteRenderer[w * h];
+            _natureRenderers = new SpriteRenderer[w * h];
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    var tile = _sim.Map.GetTile(x, y);
+                    Vector2 wp = IsoMath.GridToWorld(x, y);
+
+                    var go = new GameObject($"T_{x}_{y}");
+                    go.transform.SetParent(_terrainRoot, false);
+                    go.transform.position = new Vector3(wp.x, wp.y, 0f);
+                    var sr = go.AddComponent<SpriteRenderer>();
+                    sr.sprite = GetTerrainSprite(x, y);
+                    sr.sortingOrder = IsoMath.GetSortingOrder(x, y, -5000);
+                    _tileRenderers[idx] = sr;
+
+                    // Surface Waterway overlay renderer (activated cleanly when cell has waterway)
+                    var wgo = new GameObject($"WW_{x}_{y}");
+                    wgo.transform.SetParent(_waterwayRoot, false);
+                    wgo.transform.position = new Vector3(wp.x, wp.y, 0f);
+                    var wsr = wgo.AddComponent<SpriteRenderer>();
+                    wsr.sortingOrder = IsoMath.GetSortingOrder(x, y, -4850);
+                    _waterwayRenderers[idx] = wsr;
+
+                    var jgo = new GameObject("JamIcon");
+                    jgo.transform.SetParent(wgo.transform, false);
+                    jgo.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+                    jgo.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+                    var jsr = jgo.AddComponent<SpriteRenderer>();
+                    jsr.sprite = _catalog.GetStaticSprite("fx_jam");
+                    jsr.sortingOrder = IsoMath.GetSortingOrder(x, y, -4840);
+                    jsr.enabled = false;
+                    _jamIconRenderers[idx] = jsr;
+
+                    bool hasWw = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, WaterwayLayer.Surface);
+                    if (hasWw)
+                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, WaterwayLayer.Surface));
+                    wgo.SetActive(hasWw);
+
+                    if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock || tile.Terrain == TerrainType.Water)
+                    {
+                        var ngo = new GameObject($"N_{x}_{y}");
+                        ngo.transform.SetParent(_terrainRoot, false);
+                        ngo.transform.position = new Vector3(wp.x, wp.y, 0f);
+                        var nsr = ngo.AddComponent<SpriteRenderer>();
+                        int maxCap = tile.Terrain == TerrainType.Water ? 20 : 12;
+                        nsr.sprite = GetNatureSprite(tile.Terrain, tile.ResourceRemaining, maxCap, false);
+                        nsr.sortingOrder = tile.Terrain == TerrainType.Water
+                            ? IsoMath.GetSortingOrder(x, y, -4900)
+                            : IsoMath.GetSortingOrder(x, y, 5);
+                        _natureRenderers[idx] = nsr;
+                    }
+                }
+            }
+        }
+
+        private void CreatePreviewAndSelectionHelpers()
+        {
+            var prevGo = new GameObject("BuildPreview");
+            prevGo.transform.SetParent(_overlayRoot, false);
+            _buildPreviewRenderer = prevGo.AddComponent<SpriteRenderer>();
+            _buildPreviewRenderer.sortingOrder = 25000;
+            _buildPreviewRenderer.gameObject.SetActive(false);
+
+            var wwPrevGo = new GameObject("WaterwayPreview");
+            wwPrevGo.transform.SetParent(_overlayRoot, false);
+            _waterwayPreviewRenderer = wwPrevGo.AddComponent<SpriteRenderer>();
+            _waterwayPreviewRenderer.sprite = _catalog.GetStaticSprite("tile_waterway_mask_00");
+            _waterwayPreviewRenderer.sortingOrder = 25010;
+            _waterwayPreviewRenderer.gameObject.SetActive(false);
+
+            var selGo = new GameObject("SelectionRing");
+            selGo.transform.SetParent(_overlayRoot, false);
+            _selectionRing = selGo.AddComponent<SpriteRenderer>();
+            _selectionRing.sprite = _catalog.GetStaticSprite("tile_road");
+            _selectionRing.color = new Color(1f, 0.92f, 0.35f, 0.65f);
+            _selectionRing.sortingOrder = -4000;
+            _selectionRing.gameObject.SetActive(false);
+        }
+
+        public void SetBuildPreview(string buildingDefId, int gx, int gy, bool visible, bool canPlace)
+        {
+            if (!visible || string.IsNullOrEmpty(buildingDefId) || !_sim.Config.Buildings.TryGetValue(buildingDefId, out var def))
+            {
+                _buildPreviewRenderer.gameObject.SetActive(false);
+                return;
+            }
+
+            _buildPreviewRenderer.gameObject.SetActive(true);
+            _buildPreviewRenderer.sprite = _catalog.GetStaticSprite(def.assetId);
+            Vector2 centerGrid = new Vector2(gx + (def.width - 1) * 0.5f, gy + (def.height - 1) * 0.5f);
+            Vector2 wp = IsoMath.GridToWorld(centerGrid);
+            _buildPreviewRenderer.transform.position = new Vector3(wp.x, wp.y, 0f);
+            _buildPreviewRenderer.transform.localScale = new Vector3(BuildingVisualScale, BuildingVisualScale, 1f);
+            _buildPreviewRenderer.color = canPlace
+                ? new Color(0.55f, 1f, 0.65f, 0.72f)
+                : new Color(1f, 0.4f, 0.4f, 0.72f);
+        }
+
+        public void SetWaterwayPreview(int gx, int gy, bool visible, bool canAct, bool removeMode)
+        {
+            if (_waterwayPreviewRenderer == null) return;
+            if (!visible)
+            {
+                _waterwayPreviewRenderer.gameObject.SetActive(false);
+                return;
+            }
+            _waterwayPreviewRenderer.gameObject.SetActive(true);
+            Vector2 wp = IsoMath.GridToWorld(gx, gy);
+            _waterwayPreviewRenderer.transform.position = new Vector3(wp.x, wp.y, 0f);
+            if (removeMode)
+                _waterwayPreviewRenderer.color = canAct ? new Color(1f, 0.55f, 0.25f, 0.85f) : new Color(0.7f, 0.7f, 0.7f, 0.45f);
+            else
+                _waterwayPreviewRenderer.color = canAct ? new Color(0.45f, 0.92f, 1f, 0.85f) : new Color(1f, 0.35f, 0.35f, 0.75f);
+        }
+
+        public void SyncVisuals()
+        {
+            if (_sim == null || _cam == null) return;
+
+            if (_lastBuildingCount != _sim.Buildings.Count)
+            {
+                _lastBuildingCount = _sim.Buildings.Count;
+                RefreshRoadNetwork();
+            }
+            if (_lastWaterwayVersion != _sim.WaterwayVersion)
+            {
+                _lastWaterwayVersion = _sim.WaterwayVersion;
+                RefreshWaterwaySprites();
+            }
+
+            float halfH = _cam.orthographicSize + 1.8f;
+            float halfW = halfH * _cam.aspect + 2.0f;
+            Vector3 cp = _cam.transform.position;
+            float minX = cp.x - halfW, maxX = cp.x + halfW;
+            float minY = cp.y - halfH, maxY = cp.y + halfH;
+
+            SyncTerrainCullingAndNature(minX, maxX, minY, maxY);
+            SyncBuildings(minX, maxX, minY, maxY);
+            SyncShrimp(minX, maxX, minY, maxY);
+            SyncSelectionHighlight();
+            SyncDebugPaths();
+        }
+
+        private void SyncTerrainCullingAndNature(float minX, float maxX, float minY, float maxY)
+        {
+            int visTiles = 0;
+            int w = _sim.Map.Width;
+            int h = _sim.Map.Height;
+            float tNow = Time.unscaledTime;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int idx = y * w + x;
+                    var sr = _tileRenderers[idx];
+                    Vector3 p = sr.transform.position;
+                    bool vis = p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY;
+                    if (sr.enabled != vis) sr.enabled = vis;
+                    if (vis) visTiles++;
+
+                    var wsr = _waterwayRenderers[idx];
+                    if (wsr != null && wsr.gameObject.activeSelf)
+                    {
+                        if (wsr.enabled != vis) wsr.enabled = vis;
+                        var jsr = _jamIconRenderers[idx];
+                        if (vis && ShowWaterwayCongestion && _sim.Map.Waterways != null)
+                        {
+                            int cap = _sim.CurrentStage != null ? Mathf.Max(1, _sim.CurrentStage.waterwayCongestionCapacity) : 2;
+                            int occ = _sim.Map.Waterways.GetOccupancy(x, y, WaterwayLayer.Surface);
+                            if (occ > cap + 1)
+                            {
+                                wsr.color = new Color(1f, 0.50f, 0.45f, 1f);
+                                if (jsr != null) jsr.enabled = true;
+                            }
+                            else if (occ > cap)
+                            {
+                                wsr.color = new Color(1f, 0.85f, 0.48f, 1f);
+                                if (jsr != null) jsr.enabled = false;
+                            }
+                            else
+                            {
+                                wsr.color = Color.white;
+                                if (jsr != null) jsr.enabled = false;
+                            }
+                        }
+                        else
+                        {
+                            wsr.color = Color.white;
+                            if (jsr != null) jsr.enabled = false;
+                        }
+                    }
+
+                    var nsr = _natureRenderers[idx];
+                    if (nsr != null)
+                    {
+                        var tile = _sim.Map.GetTile(x, y);
+                        bool showNat = vis && !tile.HasBuilding;
+                        if (nsr.enabled != showNat) nsr.enabled = showNat;
+                        if (showNat)
+                        {
+                            bool beingGathered = _sim.IsNodeBeingGathered(x, y);
+                            int maxCap = tile.Terrain == TerrainType.Water ? 20 : 12;
+                            nsr.sprite = GetNatureSprite(tile.Terrain, tile.ResourceRemaining, maxCap, beingGathered);
+                            if (beingGathered)
+                            {
+                                float shake = Mathf.Sin(tNow * 22f + x + y) * 0.03f;
+                                nsr.transform.position = new Vector3(p.x + shake, p.y, 0f);
+                            }
+                            else if (Mathf.Abs(nsr.transform.position.x - p.x) > 0.001f)
+                            {
+                                nsr.transform.position = p;
+                            }
+                        }
+                    }
+                }
+            }
+            VisibleTileCount = visTiles;
+        }
+
+        private BuildingView CreateBuildingView(BuildingInstance b)
+        {
+            var go = new GameObject($"Bldg_{b.InstanceId}_{b.DefId}");
+            go.transform.SetParent(_buildingRoot, false);
+            var mainSr = go.AddComponent<SpriteRenderer>();
+
+            var overlayGo = new GameObject("StageOverlay");
+            overlayGo.transform.SetParent(go.transform, false);
+            var overlaySr = overlayGo.AddComponent<SpriteRenderer>();
+            overlaySr.enabled = false;
+
+            var glowGo = new GameObject("FactoryGlow");
+            glowGo.transform.SetParent(go.transform, false);
+            var glowSr = glowGo.AddComponent<SpriteRenderer>();
+            glowSr.sprite = _catalog.GetStaticSprite("fx_sparkle");
+            glowSr.enabled = false;
+
+            var partGo = new GameObject("EffectParticle");
+            partGo.transform.SetParent(go.transform, false);
+            var partSr = partGo.AddComponent<SpriteRenderer>();
+            partSr.enabled = false;
+
+            var pbBgGo = new GameObject("ProgressBg");
+            pbBgGo.transform.SetParent(go.transform, false);
+            pbBgGo.transform.localPosition = new Vector3(0f, 1.38f, 0f);
+            pbBgGo.transform.localScale = new Vector3(1.1f, 0.14f, 1f);
+            var pbBgSr = pbBgGo.AddComponent<SpriteRenderer>();
+            pbBgSr.sprite = _catalog.GetFallbackWhiteSprite();
+            pbBgSr.color = new Color(0.08f, 0.10f, 0.14f, 0.85f);
+            pbBgSr.enabled = false;
+
+            var pbFillGo = new GameObject("ProgressFill");
+            pbFillGo.transform.SetParent(go.transform, false);
+            pbFillGo.transform.localPosition = new Vector3(0f, 1.38f, 0f);
+            pbFillGo.transform.localScale = new Vector3(1.04f, 0.09f, 1f);
+            var pbFillSr = pbFillGo.AddComponent<SpriteRenderer>();
+            pbFillSr.sprite = _catalog.GetFallbackWhiteSprite();
+            pbFillSr.enabled = false;
+
+            var view = new BuildingView
+            {
+                Main = mainSr,
+                Overlay = overlaySr,
+                Glow = glowSr,
+                Particle = partSr,
+                ProgressBg = pbBgSr,
+                ProgressFill = pbFillSr
+            };
+            _buildingViews[b.InstanceId] = view;
+            return view;
+        }
+
+        private void SyncBuildings(float minX, float maxX, float minY, float maxY)
+        {
+            float tNow = Time.unscaledTime;
+
+            for (int i = 0; i < _sim.Buildings.Count; i++)
+            {
+                var b = _sim.Buildings[i];
+                if (!_buildingViews.TryGetValue(b.InstanceId, out var view))
+                    view = CreateBuildingView(b);
+
+                Vector2 wp = IsoMath.GridToWorld(b.FootprintCenterGrid);
+                view.Main.transform.position = new Vector3(wp.x, wp.y, 0f);
+
+                bool vis = wp.x >= minX - 2.4f && wp.x <= maxX + 2.4f && wp.y >= minY - 2.4f && wp.y <= maxY + 2.4f;
+                if (view.Main.gameObject.activeSelf != vis)
+                    view.Main.gameObject.SetActive(vis);
+                if (!vis) continue;
+
+                _sim.Config.Buildings.TryGetValue(b.DefId, out var def);
+                string assetId = def != null ? def.assetId : "bldg_house";
+                float sortX = b.GridX + b.Width * 0.5f;
+                float sortY = b.GridY + b.Height * 0.5f;
+                int baseOrder = IsoMath.GetSortingOrder(sortX, sortY, 10);
+                view.Main.sortingOrder = baseOrder;
+
+                if (b.State == BuildingState.Planned || b.State == BuildingState.UnderConstruction)
+                {
+                    SyncConstructionStageVisuals(view, b, def, assetId, baseOrder);
+                }
+                else
+                {
+                    SyncActiveBuildingVisuals(view, b, assetId, baseOrder, tNow);
+                }
+            }
+        }
+
+        private void SyncConstructionStageVisuals(BuildingView view, BuildingInstance b, BuildingDef def, string assetId, int baseOrder)
+        {
+            view.Glow.enabled = false;
+            view.Particle.enabled = false;
+
+            int requiredTotal = 0;
+            int deliveredTotal = 0;
+            if (def?.buildCost != null)
+            {
+                for (int c = 0; c < def.buildCost.Count; c++)
+                {
+                    requiredTotal += def.buildCost[c].amount;
+                    deliveredTotal += Mathf.Min(def.buildCost[c].amount, b.GetDelivered(def.buildCost[c].resourceId));
+                }
+            }
+            bool materialsComplete = b.HasAllConstructionMaterials(def);
+            float buildRatio = b.BuildTimeSec > 0.01f ? Mathf.Clamp01(b.BuildProgress / b.BuildTimeSec) : 0f;
+
+            if (deliveredTotal == 0 && !materialsComplete)
+            {
+                // Stage 1: Planned plot marker
+                view.Main.sprite = _catalog.GetStaticSprite("stage_plot_frame");
+                view.Main.color = new Color(1f, 1f, 1f, 0.88f);
+                view.Main.transform.localScale = new Vector3(BuildingVisualScale, BuildingVisualScale, 1f);
+                view.Overlay.enabled = false;
+                view.ProgressBg.enabled = false;
+                view.ProgressFill.enabled = false;
+            }
+            else if (!materialsComplete)
+            {
+                // Stage 2: Receiving construction materials
+                view.Main.sprite = _catalog.GetStaticSprite("stage_plot_frame");
+                view.Main.color = Color.white;
+                view.Main.transform.localScale = new Vector3(BuildingVisualScale, BuildingVisualScale, 1f);
+
+                view.Overlay.enabled = true;
+                view.Overlay.sprite = _catalog.GetStaticSprite("stage_material_pile");
+                view.Overlay.transform.localPosition = new Vector3(0.05f, -0.05f, 0f);
+                view.Overlay.transform.localScale = new Vector3(0.85f, 0.85f, 1f);
+                view.Overlay.color = Color.white;
+                view.Overlay.sortingOrder = baseOrder + 2;
+
+                float matRatio = requiredTotal > 0 ? Mathf.Clamp01((float)deliveredTotal / requiredTotal) : 1f;
+                SetBuildingProgressBar(view, matRatio, new Color(0.95f, 0.72f, 0.25f, 1f), baseOrder + 5);
+            }
+            else if (buildRatio < 0.5f)
+            {
+                // Stage 3: Construction started (low scaffold + ghosted structure)
+                view.Main.sprite = _catalog.GetStaticSprite(assetId);
+                view.Main.color = new Color(0.75f, 0.80f, 0.90f, 0.48f);
+                view.Main.transform.localScale = new Vector3(BuildingVisualScale * 0.90f, BuildingVisualScale * 0.90f, 1f);
+
+                view.Overlay.enabled = true;
+                view.Overlay.sprite = _catalog.GetStaticSprite("stage_scaffold_low");
+                view.Overlay.transform.localPosition = Vector3.zero;
+                view.Overlay.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+                view.Overlay.color = Color.white;
+                view.Overlay.sortingOrder = baseOrder + 2;
+
+                SetBuildingProgressBar(view, Mathf.Max(0.08f, buildRatio), new Color(0.42f, 0.85f, 1f, 1f), baseOrder + 5);
+            }
+            else
+            {
+                // Stage 4: Mid-late construction (mid scaffold + clearer building preview)
+                view.Main.sprite = _catalog.GetStaticSprite(assetId);
+                view.Main.color = new Color(0.96f, 0.96f, 0.92f, 0.84f);
+                view.Main.transform.localScale = new Vector3(BuildingVisualScale * 0.96f, BuildingVisualScale * 0.96f, 1f);
+
+                view.Overlay.enabled = true;
+                view.Overlay.sprite = _catalog.GetStaticSprite("stage_scaffold_mid");
+                view.Overlay.transform.localPosition = Vector3.zero;
+                view.Overlay.transform.localScale = new Vector3(1.0f, 1.0f, 1f);
+                view.Overlay.color = Color.white;
+                view.Overlay.sortingOrder = baseOrder + 2;
+
+                SetBuildingProgressBar(view, buildRatio, new Color(0.45f, 0.95f, 0.55f, 1f), baseOrder + 5);
+            }
+        }
+
+        private void SyncActiveBuildingVisuals(BuildingView view, BuildingInstance b, string assetId, int baseOrder, float tNow)
+        {
+            view.Overlay.enabled = false;
+            view.Main.sprite = _catalog.GetStaticSprite(assetId);
+            view.Main.transform.localScale = new Vector3(BuildingVisualScale, BuildingVisualScale, 1f);
+
+            bool occludingShrimp = IsAnyShrimpBehindBuilding(b);
+            Color baseTint = b.IsEnabled ? Color.white : new Color(0.7f, 0.7f, 0.75f, 1f);
+            baseTint.a = occludingShrimp ? 0.48f : 1.0f;
+            view.Main.color = baseTint;
+
+            // Default: hide progress bar and particles
+            view.ProgressBg.enabled = false;
+            view.ProgressFill.enabled = false;
+            view.Glow.enabled = false;
+            view.Particle.enabled = false;
+
+            // Stage 5 completion sparkle burst
+            float sinceComplete = _sim.TotalSimSeconds - b.CompletedAtSimTime;
+            if (sinceComplete >= 0f && sinceComplete <= 2.5f)
+            {
+                view.Particle.enabled = true;
+                view.Particle.sprite = _catalog.GetStaticSprite("fx_sparkle");
+                view.Particle.transform.localPosition = new Vector3(0f, 0.4f + sinceComplete * 0.35f, 0f);
+                view.Particle.transform.localScale = new Vector3(0.9f, 0.9f, 1f);
+                view.Particle.color = new Color(1f, 0.95f, 0.55f, Mathf.Clamp01(1f - sinceComplete / 2.5f));
+                view.Particle.sortingOrder = baseOrder + 12;
+            }
+
+            if (b.DefId == "factory" && b.State == BuildingState.Active)
+            {
+                SyncFactorySpecialVisuals(view, b, baseOrder, tNow);
+            }
+        }
+
+        private void SyncFactorySpecialVisuals(BuildingView view, BuildingInstance b, int baseOrder, float tNow)
+        {
+            var fState = _sim.Factory.GetVisualState(_sim, b.InstanceId);
+
+            // Indicator crystal orb near upper eaves of factory
+            view.Glow.enabled = true;
+            view.Glow.sprite = _catalog.GetStaticSprite("fx_sparkle");
+            view.Glow.transform.localPosition = new Vector3(0.05f, 0.88f, 0f);
+            view.Glow.sortingOrder = baseOrder + 6;
+            float pulse = 0.55f + 0.45f * Mathf.Sin(tNow * 5.0f);
+
+            switch (fState)
+            {
+                case FactoryVisualState.Producing:
+                    view.Glow.color = new Color(0.35f, 0.95f, 1.0f, 0.85f * pulse);
+                    view.Glow.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+
+                    // Rising bubbles
+                    float cycle = (tNow * 0.7f) % 1.0f;
+                    view.Particle.enabled = true;
+                    view.Particle.sprite = _catalog.GetStaticSprite("fx_bubble");
+                    view.Particle.transform.localPosition = new Vector3(0.18f * Mathf.Sin(tNow * 4f), 0.75f + cycle * 0.75f, 0f);
+                    view.Particle.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+                    view.Particle.color = new Color(0.78f, 0.96f, 1f, Mathf.Clamp01(1f - cycle));
+                    view.Particle.sortingOrder = baseOrder + 10;
+
+                    if (_sim.Factory.Queue.Count > 0)
+                    {
+                        var ord = _sim.Factory.Queue[0];
+                        float ratio = Mathf.Clamp01(ord.ProgressSec / Mathf.Max(0.1f, ord.DurationSec));
+                        SetBuildingProgressBar(view, ratio, new Color(0.96f, 0.45f, 0.68f, 1f), baseOrder + 8);
+                    }
+                    break;
+
+                case FactoryVisualState.JustCompleted:
+                    view.Glow.color = new Color(1.0f, 0.88f, 0.25f, 1f);
+                    view.Glow.transform.localScale = new Vector3(1.1f, 1.1f, 1f);
+
+                    // SW doorway birth sparkle
+                    float sinceBirth = Mathf.Clamp01((_sim.TotalSimSeconds - _sim.Factory.LastBirthSimTime) / 4.0f);
+                    view.Particle.enabled = true;
+                    view.Particle.sprite = _catalog.GetStaticSprite("fx_sparkle");
+                    view.Particle.transform.localPosition = new Vector3(-0.32f, -0.18f + sinceBirth * 0.45f, 0f);
+                    view.Particle.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
+                    view.Particle.color = new Color(1f, 0.92f, 0.35f, Mathf.Clamp01(1.1f - sinceBirth));
+                    view.Particle.sortingOrder = baseOrder + 12;
+                    break;
+
+                case FactoryVisualState.Ready:
+                    view.Glow.color = new Color(0.38f, 0.95f, 0.52f, 0.9f);
+                    view.Glow.transform.localScale = new Vector3(0.72f, 0.72f, 1f);
+                    break;
+
+                case FactoryVisualState.ReceivingMaterials:
+                    view.Glow.color = new Color(1.0f, 0.75f, 0.28f, 0.78f * pulse);
+                    view.Glow.transform.localScale = new Vector3(0.68f, 0.68f, 1f);
+                    break;
+
+                default:
+                    view.Glow.color = new Color(0.55f, 0.65f, 0.78f, 0.50f);
+                    view.Glow.transform.localScale = new Vector3(0.55f, 0.55f, 1f);
+                    break;
+            }
+        }
+
+        private static void SetBuildingProgressBar(BuildingView view, float ratio, Color fillColor, int sortOrder)
+        {
+            view.ProgressBg.enabled = true;
+            view.ProgressBg.sortingOrder = sortOrder;
+
+            view.ProgressFill.enabled = true;
+            view.ProgressFill.color = fillColor;
+            view.ProgressFill.sortingOrder = sortOrder + 1;
+            float w = Mathf.Max(0.05f, 1.04f * Mathf.Clamp01(ratio));
+            view.ProgressFill.transform.localScale = new Vector3(w, 0.09f, 1f);
+            view.ProgressFill.transform.localPosition = new Vector3(-(1.04f - w) * 0.5f, 1.38f, 0f);
+        }
+
+        private bool IsAnyShrimpBehindBuilding(BuildingInstance b)
+        {
+            float bDepth = b.GridX + b.Width * 0.5f + b.GridY + b.Height * 0.5f;
+            for (int i = 0; i < _sim.Shrimp.Count; i++)
+            {
+                var s = _sim.Shrimp[i];
+                float sDepth = s.GridPos.x + s.GridPos.y;
+                if (sDepth < bDepth &&
+                    s.GridPos.x >= b.GridX - 1.5f && s.GridPos.x <= b.GridX + b.Width + 0.5f &&
+                    s.GridPos.y >= b.GridY - 1.5f && s.GridPos.y <= b.GridY + b.Height + 0.5f)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void SyncShrimp(float minX, float maxX, float minY, float maxY)
+        {
+            while (_shrimpPool.Count < _sim.Shrimp.Count)
+            {
+                var go = new GameObject($"ShrimpView_{_shrimpPool.Count}");
+                go.transform.SetParent(_shrimpRoot, false);
+                var bodySr = go.AddComponent<SpriteRenderer>();
+
+                var carryGo = new GameObject("CarriedItem");
+                carryGo.transform.SetParent(go.transform, false);
+                var carrySr = carryGo.AddComponent<SpriteRenderer>();
+                carrySr.enabled = false;
+
+                var emoteGo = new GameObject("Emote");
+                emoteGo.transform.SetParent(go.transform, false);
+                var emoteSr = emoteGo.AddComponent<SpriteRenderer>();
+                emoteSr.enabled = false;
+
+                _shrimpPool.Add(new ShrimpView
+                {
+                    Body = bodySr,
+                    CarryItem = carrySr,
+                    Emote = emoteSr
+                });
+            }
+
+            int visCount = 0;
+            for (int i = 0; i < _shrimpPool.Count; i++)
+            {
+                var sv = _shrimpPool[i];
+                if (i >= _sim.Shrimp.Count)
+                {
+                    if (sv.Body.gameObject.activeSelf) sv.Body.gameObject.SetActive(false);
+                    continue;
+                }
+
+                var agent = _sim.Shrimp[i];
+                Vector2 wp = IsoMath.GridToWorld(agent.GridPos);
+                bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
+                if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);
+                if (!vis) continue;
+
+                visCount++;
+
+                float eatBounce = agent.ActivityState == ShrimpActivityState.Eating
+                    ? Mathf.Abs(Mathf.Sin(agent.AnimTime * 8f)) * 0.04f
+                    : 0f;
+                sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce, 0f);
+                sv.Body.transform.localScale = new Vector3(ShrimpVisualScale, ShrimpVisualScale, 1f);
+                sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, agent.Facing, agent.Motion, agent.AnimTime, 7f);
+                sv.Body.sortingOrder = IsoMath.GetSortingOrder(agent.GridPos.x, agent.GridPos.y, 20);
+                if (agent.IsImmobilized)
+                    sv.Body.color = new Color(0.62f, 0.62f, 0.72f, 0.9f);
+                else
+                    sv.Body.color = agent.Id == SelectedShrimpId ? new Color(1f, 1f, 0.72f, 1f) : Color.white;
+
+                SyncCarriedOverlay(sv, agent);
+                SyncShrimpEmote(sv, agent);
+            }
+            VisibleShrimpCount = visCount;
+            OffscreenShrimpCount = Mathf.Max(0, _sim.Shrimp.Count - visCount);
+        }
+
+        private void SyncCarriedOverlay(ShrimpView sv, ShrimpAgent agent)
+        {
+            var bsr = sv.CarryItem;
+            if (!agent.IsCarrying)
+            {
+                if (bsr.enabled) bsr.enabled = false;
+                return;
+            }
+
+            if (!bsr.enabled) bsr.enabled = true;
+            string resSpriteId = "res_" + agent.CarriedResourceId;
+            var propSprite = _catalog.GetStaticSprite(resSpriteId);
+            bsr.sprite = propSprite != null ? propSprite : _catalog.GetFallbackWhiteSprite();
+            bsr.color = Color.white;
+
+            float bob = Mathf.Sin(agent.AnimTime * 10f) * 0.025f;
+            Vector3 offset;
+            int orderDelta;
+            switch (agent.Facing)
+            {
+                case IsoDirection.SW:
+                case IsoDirection.S:
+                    offset = new Vector3(-0.22f, 0.16f + bob, 0f);
+                    orderDelta = 1;
+                    break;
+                case IsoDirection.SE:
+                case IsoDirection.E:
+                    offset = new Vector3(0.22f, 0.16f + bob, 0f);
+                    orderDelta = 1;
+                    break;
+                case IsoDirection.NW:
+                case IsoDirection.W:
+                    offset = new Vector3(-0.18f, 0.25f + bob, 0f);
+                    orderDelta = -1;
+                    break;
+                default:
+                    offset = new Vector3(0.18f, 0.25f + bob, 0f);
+                    orderDelta = -1;
+                    break;
+            }
+            bsr.transform.localPosition = offset;
+            bsr.transform.localScale = new Vector3(0.85f, 0.85f, 1f);
+            bsr.sortingOrder = sv.Body.sortingOrder + orderDelta;
+        }
+
+        private void SyncShrimpEmote(ShrimpView sv, ShrimpAgent agent)
+        {
+            var esr = sv.Emote;
+            string emoteId = null;
+            float floatAmp = 0.04f;
+
+            if (agent.IsImmobilized)
+            {
+                emoteId = "fx_immobilized";
+                floatAmp = 0.03f;
+            }
+            else if (agent.ActivityState == ShrimpActivityState.Sleeping)
+            {
+                emoteId = "fx_zzz";
+            }
+            else if (agent.ActivityState == ShrimpActivityState.Eating)
+            {
+                emoteId = "fx_sparkle";
+            }
+            else if (agent.ActivityState == ShrimpActivityState.Recreating)
+            {
+                emoteId = "fx_heart";
+            }
+            else if (agent.Hunger >= 70f)
+            {
+                emoteId = "fx_hungry";
+                floatAmp = 0.025f;
+            }
+            else if (agent.Fatigue >= 70f)
+            {
+                emoteId = "fx_sweat";
+                floatAmp = 0.025f;
+            }
+
+            if (string.IsNullOrEmpty(emoteId))
+            {
+                if (esr.enabled) esr.enabled = false;
+                return;
+            }
+
+            if (!esr.enabled) esr.enabled = true;
+            esr.sprite = _catalog.GetStaticSprite(emoteId);
+            esr.transform.localPosition = new Vector3(0f, 0.56f + Mathf.Sin(agent.AnimTime * 4.5f) * floatAmp, 0f);
+            esr.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
+            esr.sortingOrder = sv.Body.sortingOrder + 3;
+        }
+
+        private void SyncSelectionHighlight()
+        {
+            if (SelectedShrimpId >= 0)
+            {
+                var s = _sim.GetShrimp(SelectedShrimpId);
+                if (s != null)
+                {
+                    Vector2 wp = IsoMath.GridToWorld(s.GridPos);
+                    _selectionRing.gameObject.SetActive(true);
+                    _selectionRing.transform.position = new Vector3(wp.x, wp.y, 0f);
+                    _selectionRing.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
+                    return;
+                }
+            }
+            if (SelectedBuildingId >= 0)
+            {
+                var b = _sim.GetBuilding(SelectedBuildingId);
+                if (b != null)
+                {
+                    Vector2 wp = IsoMath.GridToWorld(b.FootprintCenterGrid);
+                    _selectionRing.gameObject.SetActive(true);
+                    _selectionRing.transform.position = new Vector3(wp.x, wp.y, 0f);
+                    _selectionRing.transform.localScale = new Vector3(b.Width, b.Height, 1f);
+                    return;
+                }
+            }
+            _selectionRing.gameObject.SetActive(false);
+        }
+
+        private void SyncDebugPaths()
+        {
+            bool show = _sim.DebugSettings.ShowPaths;
+            int needed = show ? Mathf.Min(32, _sim.Shrimp.Count) : 0;
+            while (_pathLinePool.Count < needed)
+            {
+                var go = new GameObject($"PathLine_{_pathLinePool.Count}");
+                go.transform.SetParent(_overlayRoot, false);
+                var lr = go.AddComponent<LineRenderer>();
+                lr.startWidth = 0.03f;
+                lr.endWidth = 0.03f;
+                lr.material = new Material(Shader.Find("Sprites/Default"));
+                lr.startColor = new Color(0.2f, 0.95f, 1f, 0.7f);
+                lr.endColor = new Color(1f, 0.85f, 0.2f, 0.7f);
+                lr.sortingOrder = 26000;
+                _pathLinePool.Add(lr);
+            }
+
+            for (int i = 0; i < _pathLinePool.Count; i++)
+            {
+                var lr = _pathLinePool[i];
+                if (!show || i >= needed || _sim.Shrimp[i].Path.Count == 0)
+                {
+                    lr.enabled = false;
+                    continue;
+                }
+                var s = _sim.Shrimp[i];
+                int remain = Mathf.Max(0, s.Path.Count - s.PathIndex);
+                if (remain <= 0)
+                {
+                    lr.enabled = false;
+                    continue;
+                }
+                lr.enabled = true;
+                lr.positionCount = remain + 1;
+                Vector2 wp0 = IsoMath.GridToWorld(s.GridPos);
+                lr.SetPosition(0, new Vector3(wp0.x, wp0.y, 0f));
+                for (int p = 0; p < remain; p++)
+                {
+                    Vector2 wp = IsoMath.GridToWorld(s.Path[s.PathIndex + p]);
+                    lr.SetPosition(p + 1, new Vector3(wp.x, wp.y, 0f));
+                }
+            }
+        }
+
+        private Sprite GetTerrainSprite(int x, int y)
+        {
+            string lid = IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
+            return _catalog.GetStaticSprite(lid);
+        }
+
+        private Sprite GetNatureSprite(TerrainType terrain, int remaining, int maxAmount, bool beingGathered)
+        {
+            switch (terrain)
+            {
+                case TerrainType.Forest:
+                    if (remaining <= 0) return _catalog.GetStaticSprite("nat_tree_depleted");
+                    if (maxAmount > 0 && remaining < maxAmount / 2) return _catalog.GetStaticSprite("nat_tree_sprout");
+                    return _catalog.GetStaticSprite("nat_tree");
+                case TerrainType.Rock:
+                    if (remaining <= 0) return _catalog.GetStaticSprite("nat_rock_depleted");
+                    if (maxAmount > 0 && remaining < maxAmount / 2) return _catalog.GetStaticSprite("nat_rock_regen");
+                    return _catalog.GetStaticSprite("nat_rock");
+                case TerrainType.Water:
+                    return _catalog.GetStaticSprite("nat_spring");
+                default:
+                    return null;
+            }
+        }
+    }
+}

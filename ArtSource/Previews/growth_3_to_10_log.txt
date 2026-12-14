@@ -1,0 +1,14 @@
+elapsed_sim_sec=923.2
+day=6
+shrimp_count=10
+factory_produced=7
+housing_capacity=12
+buildings_count=11
+resource=raw_wood,stock=0,gathered=34,processed=0,consumed=42
+resource=lumber,stock=18,gathered=0,processed=63,consumed=63
+resource=koromo_wheat,stock=49,gathered=201,processed=0,consumed=156
+resource=koromo_flour,stock=126,gathered=0,processed=234,consumed=92
+resource=raw_water,stock=0,gathered=36,processed=0,consumed=40
+resource=purupuru_water,stock=6,gathered=0,processed=60,consumed=70
+resource=raw_stone,stock=0,gathered=70,processed=0,consumed=78
+resource=life_crystal,stock=3,gathered=0,processed=20,consumed=21

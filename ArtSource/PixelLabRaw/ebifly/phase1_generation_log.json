@@ -1,0 +1,105 @@
+{
+  "recorded_at_utc": "2026-12-10T03:46:58.212541+00:00",
+  "species_id": "ebifly",
+  "prototype_source": "ArtSource/Prototypes/ebifly_hires.png",
+  "subscription_plan": "trial",
+  "balance_before": 40,
+  "balance_after": 30,
+  "total_generations_used": 10,
+  "total_paid_credits_used": 0.0,
+  "stages": [
+    {
+      "stage": "01_pixelart_conversion",
+      "tool": "image_to_pixelart",
+      "job_id": "1009547a-f373-4fbc-b5c7-4c2d8aa36f97",
+      "params": {
+        "faithful": true,
+        "init_image_strength": 200,
+        "output_width": 64,
+        "output_height": 64,
+        "seed": 1001
+      },
+      "generations_charged": 1,
+      "post_process": "corner flood-fill background transparency -> 01_pixelart_64_clean.png"
+    },
+    {
+      "stage": "02_four_directions_rotation",
+      "tool": "rotate_image",
+      "job_id": "24db7a46-bd23-4065-b1b1-a3b4999bc4cc",
+      "params": {
+        "direction": "south-west",
+        "no_background": true,
+        "seed": 1002
+      },
+      "generations_charged": 1,
+      "extracted_directions": {
+        "SW": "index 0",
+        "SE": "index 2",
+        "NE": "index 4",
+        "NW": "index 6"
+      }
+    },
+    {
+      "stage": "03_walk_4dir",
+      "tool": "animate_image_pixminimax",
+      "generations_charged": 4,
+      "jobs": {
+        "SW": {
+          "job_id": "3868b139-c208-4d3c-a6d9-39714b60a1f1",
+          "seed": 1101,
+          "direction": "south-west",
+          "frame_count": 8
+        },
+        "SE": {
+          "job_id": "8318f3cb-b832-47cc-8e0a-76c9acc7495e",
+          "seed": 1102,
+          "direction": "south-east",
+          "frame_count": 8
+        },
+        "NW": {
+          "job_id": "3ed32969-c7cd-47c4-b7dc-3a2b62428132",
+          "seed": 1103,
+          "direction": "north-west",
+          "frame_count": 8
+        },
+        "NE": {
+          "job_id": "995ca157-b9d7-4caa-a3a3-7da21b711ea7",
+          "seed": 1104,
+          "direction": "north-east",
+          "frame_count": 8
+        }
+      }
+    },
+    {
+      "stage": "04_idle_4dir",
+      "tool": "animate_image_pixminimax",
+      "generations_charged": 4,
+      "jobs": {
+        "SW": {
+          "job_id": "6c9e8b5e-966b-4abc-8385-725472078c72",
+          "seed": 1201,
+          "direction": "south-west",
+          "frame_count": 4
+        },
+        "SE": {
+          "job_id": "9b7b482f-287e-4054-914c-527dba648d1c",
+          "seed": 1202,
+          "direction": "south-east",
+          "frame_count": 4
+        },
+        "NW": {
+          "job_id": "559d0569-b0db-42d7-8275-f7b7da8af047",
+          "seed": 1203,
+          "direction": "north-west",
+          "frame_count": 4
+        },
+        "NE": {
+          "job_id": "79ef8d44-b765-47b8-800f-5084014cd98c",
+          "seed": 1204,
+          "direction": "north-east",
+          "frame_count": 4
+        }
+      }
+    }
+  ]
+}

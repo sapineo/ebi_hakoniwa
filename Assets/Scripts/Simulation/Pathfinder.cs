@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+
+namespace EbiHakoniwa.Simulation
+{
+    /// <summary>
+    /// Low-allocation A* grid pathfinder with LRU path cache and per-tick compute budget.
+    /// </summary>
+    public class Pathfinder
+    {
+        private readonly WorldMap _map;
+        private readonly int[] _gScore;
+        private readonly int[] _cameFrom;
+        private readonly int[] _closedStamp;
+        private readonly int[] _openStamp;
+        private int _searchStamp = 1;
+
+        private readonly List<(int node, int fScore)> _heap = new List<(int, int)>(256);
+
+        private struct CacheKey : IEquatable<CacheKey>
+        {
+            public int StartIdx;
+            public int GoalIdx;
+            public int MapVersion;
+
+            public bool Equals(CacheKey other) =>
+                StartIdx == other.StartIdx && GoalIdx == other.GoalIdx && MapVersion == other.MapVersion;
+
+            public override int GetHashCode() =>
+                ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion;
+        }
+
+        private readonly Dictionary<CacheKey, Vector2Int[]> _cache = new Dictionary<CacheKey, Vector2Int[]>(512);
+        private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(512);
+        private const int MaxCacheEntries = 512;
+
+        private static readonly Vector2Int[] CardinalDirs =
+        {
+            new Vector2Int(1, 0),
+            new Vector2Int(-1, 0),
+            new Vector2Int(0, 1),
+            new Vector2Int(0, -1),
+        };
+
+        public int SearchesThisTick { get; private set; }
+        public int CacheHitsThisTick { get; private set; }
+        public double LastSearchMs { get; private set; }
+        public int MaxFreshSearchesPerTick { get; set; } = 24;
+        public bool HasBudget => SearchesThisTick < MaxFreshSearchesPerTick;
+        private readonly Stopwatch _pathWatch = new Stopwatch();
+
+        public Pathfinder(WorldMap map)
+        {
+            _map = map;
+            int total = map.Width * map.Height;
+            _gScore = new int[total];
+            _cameFrom = new int[total];
+            _closedStamp = new int[total];
+            _openStamp = new int[total];
+        }
+
+        public void BeginTick()
+        {
+            SearchesThisTick = 0;
+            CacheHitsThisTick = 0;
+            LastSearchMs = 0.0;
+        }
+
+        public Vector2Int? FindNearestWalkableAdjacent(Vector2Int targetTile, Vector2Int fromTile)
+        {
+            Vector2Int? best = null;
+            int bestDist = int.MaxValue;
+            for (int i = 0; i < CardinalDirs.Length; i++)
+            {
+                int nx = targetTile.x + CardinalDirs[i].x;
+                int ny = targetTile.y + CardinalDirs[i].y;
+                if (_map.InBounds(nx, ny) && _map.GetTile(nx, ny).IsWalkable)
+                {
+                    int d = Math.Abs(nx - fromTile.x) + Math.Abs(ny - fromTile.y);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        best = new Vector2Int(nx, ny);
+                    }
+                }
+            }
+            return best;
+        }
+
+        public Vector2Int? FindNearestWalkableAroundFootprint(int gx, int gy, int bw, int bh, Vector2Int fromTile)
+        {
+            Vector2Int? best = null;
+            int bestDist = int.MaxValue;
+
+            for (int x = gx - 1; x <= gx + bw; x++)
+            {
+                for (int y = gy - 1; y <= gy + bh; y++)
+                {
+                    bool inside = x >= gx && x < gx + bw && y >= gy && y < gy + bh;
+                    if (inside) continue;
+                    // Cardinal adjacency to footprint
+                    bool adjX = (x >= gx && x < gx + bw) && (y == gy - 1 || y == gy + bh);
+                    bool adjY = (y >= gy && y < gy + bh) && (x == gx - 1 || x == gx + bw);
+                    if (!adjX && !adjY) continue;
+
+                    if (_map.InBounds(x, y) && _map.GetTile(x, y).IsWalkable)
+                    {
+                        int d = Math.Abs(x - fromTile.x) + Math.Abs(y - fromTile.y);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            best = new Vector2Int(x, y);
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        public bool FindPath(Vector2Int start, Vector2Int goal, List<Vector2Int> outPath, bool ignoreBudget = false)
+        {
+            outPath.Clear();
+            if (!_map.InBounds(start.x, start.y) || !_map.InBounds(goal.x, goal.y))
+                return false;
+
+            if (!_map.GetTile(goal.x, goal.y).IsWalkable)
+                return false;
+
+            if (start == goal)
+            {
+                outPath.Add(goal);
+                return true;
+            }
+
+            int w = _map.Width;
+            int startIdx = start.y * w + start.x;
+            int goalIdx = goal.y * w + goal.x;
+            var key = new CacheKey { StartIdx = startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion };
+
+            if (_cache.TryGetValue(key, out var cached))
+            {
+                CacheHitsThisTick++;
+                outPath.AddRange(cached);
+                return true;
+            }
+
+            if (!ignoreBudget && SearchesThisTick >= MaxFreshSearchesPerTick)
+                return false;
+
+            SearchesThisTick++;
+            _pathWatch.Restart();
+
+            _searchStamp++;
+            if (_searchStamp == int.MaxValue)
+            {
+                Array.Clear(_closedStamp, 0, _closedStamp.Length);
+                Array.Clear(_openStamp, 0, _openStamp.Length);
+                _searchStamp = 1;
+            }
+
+            _heap.Clear();
+            _gScore[startIdx] = 0;
+            _cameFrom[startIdx] = -1;
+            _openStamp[startIdx] = _searchStamp;
+            HeapPush(startIdx, Heuristic(start.x, start.y, goal.x, goal.y));
+
+            int iterations = 0;
+            const int maxIterations = 2500;
+
+            while (_heap.Count > 0 && iterations++ < maxIterations)
+            {
+                int current = HeapPop();
+                if (current == goalIdx)
+                {
+                    ReconstructPath(goalIdx, w, outPath);
+                    StoreCache(key, outPath);
+                    _pathWatch.Stop();
+                    LastSearchMs += _pathWatch.Elapsed.TotalMilliseconds;
+                    return true;
+                }
+
+                if (_closedStamp[current] == _searchStamp)
+                    continue;
+                _closedStamp[current] = _searchStamp;
+
+                int cx = current % w;
+                int cy = current / w;
+                int currG = _gScore[current];
+
+                for (int i = 0; i < 4; i++)
+                {
+                    int nx = cx + CardinalDirs[i].x;
+                    int ny = cy + CardinalDirs[i].y;
+                    if (!_map.InBounds(nx, ny)) continue;
+
+                    int nIdx = ny * w + nx;
+                    if (_closedStamp[nIdx] == _searchStamp) continue;
+                    if (nIdx != startIdx && !_map.GetTile(nx, ny).IsWalkable) continue;
+
+                    int stepCost;
+                    if (_map.Waterways != null && _map.Waterways.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                    {
+                        int occ = _map.Waterways.GetOccupancy(nx, ny, WaterwayLayer.Surface);
+                        int cap = 2;
+                        stepCost = occ <= cap ? 5 : 5 + (occ - cap) * 9;
+                    }
+                    else
+                    {
+                        stepCost = _map.GetTile(nx, ny).Terrain == TerrainType.Road ? 12 : 16;
+                    }
+                    int tentativeG = currG + stepCost;
+
+                    if (_openStamp[nIdx] != _searchStamp || tentativeG < _gScore[nIdx])
+                    {
+                        _cameFrom[nIdx] = current;
+                        _gScore[nIdx] = tentativeG;
+                        _openStamp[nIdx] = _searchStamp;
+                        int f = tentativeG + Heuristic(nx, ny, goal.x, goal.y);
+                        HeapPush(nIdx, f);
+                    }
+                }
+            }
+
+            _pathWatch.Stop();
+            LastSearchMs += _pathWatch.Elapsed.TotalMilliseconds;
+            return false;
+        }
+
+        /// <summary>
+        /// Future 3-layer pathfinding entrypoint (Underground=-1, Surface=0, Elevated=1).
+        /// Stage 1 executes primarily on Surface (z=0) while preserving ramp transitions for future stages.
+        /// </summary>
+        public bool FindPath3D(Vector3Int start, Vector3Int goal, List<Vector3Int> outPath)
+        {
+            outPath.Clear();
+            var tmp = new List<Vector2Int>(32);
+            if (!FindPath(new Vector2Int(start.x, start.y), new Vector2Int(goal.x, goal.y), tmp))
+                return false;
+
+            for (int i = 0; i < tmp.Count; i++)
+                outPath.Add(new Vector3Int(tmp[i].x, tmp[i].y, i == tmp.Count - 1 ? goal.z : start.z));
+            return true;
+        }
+
+        private static int Heuristic(int x0, int y0, int x1, int y1)
+        {
+            return (Math.Abs(x0 - x1) + Math.Abs(y0 - y1)) * 5;
+        }
+
+        private void ReconstructPath(int goalIdx, int width, List<Vector2Int> outPath)
+        {
+            int cur = goalIdx;
+            while (cur >= 0)
+            {
+                outPath.Add(new Vector2Int(cur % width, cur / width));
+                cur = _cameFrom[cur];
+            }
+            outPath.Reverse();
+        }
+
+        private void StoreCache(CacheKey key, List<Vector2Int> path)
+        {
+            if (_cache.ContainsKey(key)) return;
+            if (_cacheOrder.Count >= MaxCacheEntries)
+            {
+                var old = _cacheOrder.Dequeue();
+                _cache.Remove(old);
+            }
+            _cache[key] = path.ToArray();
+            _cacheOrder.Enqueue(key);
+        }
+
+        private void HeapPush(int node, int fScore)
+        {
+            _heap.Add((node, fScore));
+            int i = _heap.Count - 1;
+            while (i > 0)
+            {
+                int parent = (i - 1) >> 1;
+                if (_heap[parent].fScore <= _heap[i].fScore) break;
+                (_heap[parent], _heap[i]) = (_heap[i], _heap[parent]);
+                i = parent;
+            }
+        }
+
+        private int HeapPop()
+        {
+            int root = _heap[0].node;
+            int last = _heap.Count - 1;
+            _heap[0] = _heap[last];
+            _heap.RemoveAt(last);
+            int i = 0;
+            while (true)
+            {
+                int left = (i << 1) + 1;
+                int right = left + 1;
+                int smallest = i;
+                if (left < _heap.Count && _heap[left].fScore < _heap[smallest].fScore) smallest = left;
+                if (right < _heap.Count && _heap[right].fScore < _heap[smallest].fScore) smallest = right;
+                if (smallest == i) break;
+                (_heap[i], _heap[smallest]) = (_heap[smallest], _heap[i]);
+                i = smallest;
+            }
+            return root;
+        }
+    }
+}

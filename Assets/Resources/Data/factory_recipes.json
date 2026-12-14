@@ -1,0 +1,84 @@
+{
+  "recipes": [
+    {
+      "speciesId": "ebifly",
+      "displayName": "基本種のえび 生産",
+      "productionTimeSec": 8.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 10 },
+        { "resourceId": "purupuru_water", "amount": 10 },
+        { "resourceId": "life_crystal", "amount": 3 }
+      ]
+    },
+    {
+      "speciesId": "commander_ebi",
+      "displayName": "指揮官えび 生産（自動建築指示）",
+      "productionTimeSec": 6.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 6 },
+        { "resourceId": "purupuru_water", "amount": 6 },
+        { "resourceId": "life_crystal", "amount": 1 }
+      ]
+    },
+    {
+      "speciesId": "traffic_ebi",
+      "displayName": "交通えび 生産（自動水路敷設）",
+      "productionTimeSec": 7.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 8 },
+        { "resourceId": "purupuru_water", "amount": 8 },
+        { "resourceId": "life_crystal", "amount": 2 }
+      ]
+    },
+    {
+      "speciesId": "mama_ebi",
+      "displayName": "ままえび 生産（余剰で自動生産）",
+      "productionTimeSec": 8.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 10 },
+        { "resourceId": "purupuru_water", "amount": 10 },
+        { "resourceId": "life_crystal", "amount": 2 }
+      ]
+    },
+    {
+      "speciesId": "sakuraebi",
+      "displayName": "さくらえび 生産",
+      "productionTimeSec": 10.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 12 },
+        { "resourceId": "purupuru_water", "amount": 12 },
+        { "resourceId": "life_crystal", "amount": 4 }
+      ]
+    },
+    {
+      "speciesId": "black_tiger",
+      "displayName": "ぶらっくたいがー 生産",
+      "productionTimeSec": 12.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 14 },
+        { "resourceId": "purupuru_water", "amount": 12 },
+        { "resourceId": "life_crystal", "amount": 5 }
+      ]
+    },
+    {
+      "speciesId": "kurumaebi",
+      "displayName": "くるまえび 生産",
+      "productionTimeSec": 12.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 14 },
+        { "resourceId": "purupuru_water", "amount": 14 },
+        { "resourceId": "life_crystal", "amount": 5 }
+      ]
+    },
+    {
+      "speciesId": "ise_ebi",
+      "displayName": "いせえび 生産",
+      "productionTimeSec": 15.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 18 },
+        { "resourceId": "purupuru_water", "amount": 16 },
+        { "resourceId": "life_crystal", "amount": 8 }
+      ]
+    }
+  ]
+}

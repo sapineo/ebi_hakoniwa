@@ -1,0 +1,21 @@
+{
+  "stages": [
+    {
+      "id": "stage1_koromo_canal",
+      "name": "Stage 1: ころも水郷の村",
+      "cultureTheme": "木と水路の田園ころも村（時代進化なしの定常生活文化）",
+      "description": "水路の流れに乗ってえびたちが暮らす最初の箱庭。指揮官えび・交通えび・ままえびを迎えると放置でも自律発展します。",
+      "mapWidth": 64,
+      "mapHeight": 64,
+      "mapSeed": 1001,
+      "progressionPaceScale": 1.0,
+      "clearTargetPopulation": 20,
+      "clearTargetSatisfaction": 80.0,
+      "clearHoldSeconds": 8.0,
+      "offWaterwaySpeedFactor": 0.40,
+      "waterwayBaseSpeedFactor": 1.65,
+      "waterwayCongestionCapacity": 2,
+      "waterwayCostLumber": 1
+    }
+  ]
+}

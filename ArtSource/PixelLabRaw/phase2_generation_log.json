@@ -1,0 +1,122 @@
+{
+  "phase": "1.5-2",
+  "updated_at": "2026-12-10T04:53:55.134045+00:00",
+  "total_account_generations": 40,
+  "phase1_used": 10,
+  "phase2_terrain_used": 5,
+  "phase2_buildings_nature_used": 8,
+  "phase2_work_motions_used": 12,
+  "total_used": 35,
+  "generations_remaining": 5,
+  "credits_spent_usd": 0.0,
+  "work_motion_jobs": [
+    {
+      "motion": "gather",
+      "direction": "SW",
+      "job_id": "a8c2cf54-8683-4dfb-be8f-d19ef5a2ecf8",
+      "seed": 4101,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SW_gather.png"
+    },
+    {
+      "motion": "gather",
+      "direction": "SE",
+      "job_id": "98545266-6d63-44ba-a083-1fdbbc0a4235",
+      "seed": 4102,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SE_gather.png"
+    },
+    {
+      "motion": "gather",
+      "direction": "NW",
+      "job_id": "84d1e17d-64f0-406d-9e76-ee4283a2fa20",
+      "seed": 4103,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NW_gather.png"
+    },
+    {
+      "motion": "gather",
+      "direction": "NE",
+      "job_id": "e7284783-3f7e-45cc-aea5-ca5fdcad433c",
+      "seed": 4104,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NE_gather.png"
+    },
+    {
+      "motion": "carry",
+      "direction": "SW",
+      "job_id": "d826f88a-3be8-4d9a-af5c-b5cacae6f243",
+      "seed": 4201,
+      "frame_count": 8,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SW_carry.png"
+    },
+    {
+      "motion": "carry",
+      "direction": "SE",
+      "job_id": "03313754-6193-4fb3-a924-9f430c53d9a6",
+      "seed": 4202,
+      "frame_count": 8,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SE_carry.png"
+    },
+    {
+      "motion": "carry",
+      "direction": "NW",
+      "job_id": "3cfb5335-f606-42ae-977a-1ad8a8640106",
+      "seed": 4203,
+      "frame_count": 8,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NW_carry.png"
+    },
+    {
+      "motion": "carry",
+      "direction": "NE",
+      "job_id": "97ba7e67-4ed6-49e2-adf9-9b2205cbb140",
+      "seed": 4204,
+      "frame_count": 8,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NE_carry.png"
+    },
+    {
+      "motion": "build",
+      "direction": "SW",
+      "job_id": "03b611af-dbb3-49f8-9fbc-277026dcd75b",
+      "seed": 4301,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SW_build.png"
+    },
+    {
+      "motion": "build",
+      "direction": "SE",
+      "job_id": "dab8053e-bdb2-4af4-a8ec-4c737b5e39b8",
+      "seed": 4302,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SE_build.png"
+    },
+    {
+      "motion": "build",
+      "direction": "NW",
+      "job_id": "8114260b-7b79-47c0-b6ca-f467655b05f1",
+      "seed": 4303,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NW_build.png"
+    },
+    {
+      "motion": "build",
+      "direction": "NE",
+      "job_id": "fb22741a-45e2-4bb1-b1a3-b27fccd018a2",
+      "seed": 4304,
+      "frame_count": 4,
+      "cost_generations": 1,
+      "sheet_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NE_build.png"
+    }
+  ]
+}

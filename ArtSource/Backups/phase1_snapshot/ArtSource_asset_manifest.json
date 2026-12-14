@@ -1,0 +1,5678 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-10T03:46:57.994690+00:00",
+  "assets": [
+    {
+      "logical_asset_id": "tile_grass",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_grass",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "9eb34acb5ef55032",
+      "generated_at": "2026-12-09T18:35:51.649934+00:00",
+      "job_id": "placeholder_0",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_grass.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "tile_dirt",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_dirt",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "cc9aeb90549cf1e1",
+      "generated_at": "2026-12-09T18:35:51.651979+00:00",
+      "job_id": "placeholder_1",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_dirt.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "tile_forest",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_forest",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "6ec39f5f9cc69297",
+      "generated_at": "2026-12-09T18:35:51.653027+00:00",
+      "job_id": "placeholder_2",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_forest.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "tile_water",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_water",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "017777469e8badf6",
+      "generated_at": "2026-12-09T18:35:51.654048+00:00",
+      "job_id": "placeholder_3",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_water.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "tile_rock",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_rock",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "f11a878884cf9601",
+      "generated_at": "2026-12-09T18:35:51.656112+00:00",
+      "job_id": "placeholder_4",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_rock.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "tile_road",
+      "category": "terrain",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "tile_id": "tile_road",
+        "size": [
+          64,
+          32
+        ],
+        "version": 1
+      },
+      "params_hash": "0755e46aac04290c",
+      "generated_at": "2026-12-09T18:35:51.657137+00:00",
+      "job_id": "placeholder_5",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 32,
+      "resolution": "64x32",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Terrain/tile_road.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "nat_tree",
+      "category": "nature",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "nature_id": "nat_tree",
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "18df8a2848a88306",
+      "generated_at": "2026-12-09T18:35:51.658152+00:00",
+      "job_id": "placeholder_nat_tree",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Nature/nat_tree.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "nat_rock",
+      "category": "nature",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "nature_id": "nat_rock",
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "dfb13bd9280e9903",
+      "generated_at": "2026-12-09T18:35:51.659182+00:00",
+      "job_id": "placeholder_nat_rock",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Nature/nat_rock.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "nat_spring",
+      "category": "nature",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "nature_id": "nat_spring",
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a75c3eb75026546a",
+      "generated_at": "2026-12-09T18:35:51.660217+00:00",
+      "job_id": "placeholder_nat_spring",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Nature/nat_spring.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "nat_wheat_field",
+      "category": "nature",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "nature_id": "nat_wheat_field",
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d294c7fa14a85c36",
+      "generated_at": "2026-12-09T18:35:51.660217+00:00",
+      "job_id": "placeholder_nat_wheat_field",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Nature/nat_wheat_field.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_factory",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_factory",
+        "tiles": [
+          2,
+          2
+        ],
+        "size": [
+          128,
+          112
+        ],
+        "version": 1
+      },
+      "params_hash": "1d3590312790fa88",
+      "generated_at": "2026-12-09T18:35:51.662249+00:00",
+      "job_id": "placeholder_bldg_factory",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 128,
+      "frame_height": 112,
+      "resolution": "128x112",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2857
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_factory.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_house",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_house",
+        "tiles": [
+          1,
+          1
+        ],
+        "size": [
+          64,
+          80
+        ],
+        "version": 1
+      },
+      "params_hash": "ca0890244091ceeb",
+      "generated_at": "2026-12-09T18:35:51.663267+00:00",
+      "job_id": "placeholder_bldg_house",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 80,
+      "resolution": "64x80",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_house.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_warehouse",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_warehouse",
+        "tiles": [
+          2,
+          2
+        ],
+        "size": [
+          128,
+          112
+        ],
+        "version": 1
+      },
+      "params_hash": "1580b220d515df76",
+      "generated_at": "2026-12-09T18:35:51.664284+00:00",
+      "job_id": "placeholder_bldg_warehouse",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 128,
+      "frame_height": 112,
+      "resolution": "128x112",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2857
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_warehouse.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_lumbermill",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_lumbermill",
+        "tiles": [
+          2,
+          1
+        ],
+        "size": [
+          96,
+          96
+        ],
+        "version": 1
+      },
+      "params_hash": "ab20cbdb2261346b",
+      "generated_at": "2026-12-09T18:35:51.665343+00:00",
+      "job_id": "placeholder_bldg_lumbermill",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 96,
+      "frame_height": 96,
+      "resolution": "96x96",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_lumbermill.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_farm",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_farm",
+        "tiles": [
+          2,
+          2
+        ],
+        "size": [
+          128,
+          112
+        ],
+        "version": 1
+      },
+      "params_hash": "59f0c1acff348ea9",
+      "generated_at": "2026-12-09T18:35:51.666372+00:00",
+      "job_id": "placeholder_bldg_farm",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 128,
+      "frame_height": 112,
+      "resolution": "128x112",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2857
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_farm.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_mill",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_mill",
+        "tiles": [
+          1,
+          1
+        ],
+        "size": [
+          64,
+          80
+        ],
+        "version": 1
+      },
+      "params_hash": "f4b813da253ffc0b",
+      "generated_at": "2026-12-09T18:35:51.667391+00:00",
+      "job_id": "placeholder_bldg_mill",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 80,
+      "resolution": "64x80",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_mill.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_waterworks",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_waterworks",
+        "tiles": [
+          2,
+          1
+        ],
+        "size": [
+          96,
+          96
+        ],
+        "version": 1
+      },
+      "params_hash": "65ff0d3273c0bd12",
+      "generated_at": "2026-12-09T18:35:51.668402+00:00",
+      "job_id": "placeholder_bldg_waterworks",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 96,
+      "frame_height": 96,
+      "resolution": "96x96",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_waterworks.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_quarry",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_quarry",
+        "tiles": [
+          2,
+          2
+        ],
+        "size": [
+          128,
+          112
+        ],
+        "version": 1
+      },
+      "params_hash": "42ef9d238d188dd7",
+      "generated_at": "2026-12-09T18:35:51.669421+00:00",
+      "job_id": "placeholder_bldg_quarry",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 128,
+      "frame_height": 112,
+      "resolution": "128x112",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2857
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_quarry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_refinery",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_refinery",
+        "tiles": [
+          2,
+          1
+        ],
+        "size": [
+          96,
+          96
+        ],
+        "version": 1
+      },
+      "params_hash": "ee082662b45b3454",
+      "generated_at": "2026-12-09T18:35:51.670468+00:00",
+      "job_id": "placeholder_bldg_refinery",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 96,
+      "frame_height": 96,
+      "resolution": "96x96",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_refinery.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_dining",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_dining",
+        "tiles": [
+          2,
+          1
+        ],
+        "size": [
+          96,
+          96
+        ],
+        "version": 1
+      },
+      "params_hash": "3cc2fa698da29085",
+      "generated_at": "2026-12-09T18:35:51.671489+00:00",
+      "job_id": "placeholder_bldg_dining",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 96,
+      "frame_height": 96,
+      "resolution": "96x96",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_dining.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_rest",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_rest",
+        "tiles": [
+          1,
+          1
+        ],
+        "size": [
+          64,
+          80
+        ],
+        "version": 1
+      },
+      "params_hash": "b35541b60dfac778",
+      "generated_at": "2026-12-09T18:35:51.672505+00:00",
+      "job_id": "placeholder_bldg_rest",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 80,
+      "resolution": "64x80",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_rest.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_recreation",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_recreation",
+        "tiles": [
+          2,
+          2
+        ],
+        "size": [
+          128,
+          112
+        ],
+        "version": 1
+      },
+      "params_hash": "96642aef538d839c",
+      "generated_at": "2026-12-09T18:35:51.673558+00:00",
+      "job_id": "placeholder_bldg_recreation",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 128,
+      "frame_height": 112,
+      "resolution": "128x112",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2857
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_recreation.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_construction",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "building_id": "bldg_construction",
+        "tiles": [
+          1,
+          1
+        ],
+        "size": [
+          64,
+          80
+        ],
+        "version": 1
+      },
+      "params_hash": "704d0b0af86ec4ed",
+      "generated_at": "2026-12-09T18:35:51.673558+00:00",
+      "job_id": "placeholder_bldg_construction",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 80,
+      "resolution": "64x80",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.2
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_construction.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "south-west",
+        "view": "low top-down",
+        "frame_count": 4,
+        "seed": 1201,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "ee2c4deffc2f0dba",
+      "generated_at": "2026-12-10T03:46:41.547535+00:00",
+      "job_id": "6c9e8b5e-966b-4abc-8385-725472078c72",
+      "direction": "SW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SW_idle.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "south-west",
+        "view": "low top-down",
+        "frame_count": 8,
+        "seed": 1101,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "abbc8c9aff16a008",
+      "generated_at": "2026-12-10T03:46:05.386464+00:00",
+      "job_id": "3868b139-c208-4d3c-a6d9-39714b60a1f1",
+      "direction": "SW",
+      "motion": "walk",
+      "frame_count": 8,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SW_walk.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "13e75b53f7df1ee1",
+      "generated_at": "2026-12-09T18:35:51.679657+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SW_gather",
+      "direction": "SW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d786b9cd1033681d",
+      "generated_at": "2026-12-09T18:35:51.680676+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SW_carry",
+      "direction": "SW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "3bcc6cd19e8130ed",
+      "generated_at": "2026-12-09T18:35:51.682725+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SW_build",
+      "direction": "SW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "fc7825642300d259",
+      "generated_at": "2026-12-09T18:35:51.684761+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SW_eat",
+      "direction": "SW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "4a099850bb9cfdf2",
+      "generated_at": "2026-12-09T18:35:51.694088+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SW_sleep",
+      "direction": "SW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "south-east",
+        "view": "low top-down",
+        "frame_count": 4,
+        "seed": 1202,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "3074ad3ebcbfec5e",
+      "generated_at": "2026-12-10T03:46:47.026506+00:00",
+      "job_id": "9b7b482f-287e-4054-914c-527dba648d1c",
+      "direction": "SE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SE_idle.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "south-east",
+        "view": "low top-down",
+        "frame_count": 8,
+        "seed": 1102,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "b0d822abe116d181",
+      "generated_at": "2026-12-10T03:46:15.434292+00:00",
+      "job_id": "8318f3cb-b832-47cc-8e0a-76c9acc7495e",
+      "direction": "SE",
+      "motion": "walk",
+      "frame_count": 8,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_SE_walk.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e52c26177a7e668b",
+      "generated_at": "2026-12-09T18:35:51.699267+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SE_gather",
+      "direction": "SE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6acd7e8018ed6430",
+      "generated_at": "2026-12-09T18:35:51.701312+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SE_carry",
+      "direction": "SE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "2eb8042019f12e52",
+      "generated_at": "2026-12-09T18:35:51.703408+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SE_build",
+      "direction": "SE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e7b39bceb1071e9c",
+      "generated_at": "2026-12-09T18:35:51.705430+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SE_eat",
+      "direction": "SE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_SE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "SE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "2de005c652bdf318",
+      "generated_at": "2026-12-09T18:35:51.707954+00:00",
+      "job_id": "placeholder_shrimp_ebifly_SE_sleep",
+      "direction": "SE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_SE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "north-west",
+        "view": "low top-down",
+        "frame_count": 4,
+        "seed": 1203,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "5bc888769824c8f8",
+      "generated_at": "2026-12-10T03:46:52.505812+00:00",
+      "job_id": "559d0569-b0db-42d7-8275-f7b7da8af047",
+      "direction": "NW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NW_idle.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "north-west",
+        "view": "low top-down",
+        "frame_count": 8,
+        "seed": 1103,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "cfbaaeba74f48931",
+      "generated_at": "2026-12-10T03:46:25.431287+00:00",
+      "job_id": "3ed32969-c7cd-47c4-b7dc-3a2b62428132",
+      "direction": "NW",
+      "motion": "walk",
+      "frame_count": 8,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NW_walk.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "bdc2d717fabf080f",
+      "generated_at": "2026-12-09T18:35:51.713544+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NW_gather",
+      "direction": "NW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8d46879694cf8c8d",
+      "generated_at": "2026-12-09T18:35:51.715564+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NW_carry",
+      "direction": "NW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ebfcda41d93a05e2",
+      "generated_at": "2026-12-09T18:35:51.717584+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NW_build",
+      "direction": "NW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "bd661479dece6bf2",
+      "generated_at": "2026-12-09T18:35:51.718607+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NW_eat",
+      "direction": "NW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "b3d8bd83decd06f2",
+      "generated_at": "2026-12-09T18:35:51.721698+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NW_sleep",
+      "direction": "NW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "north-east",
+        "view": "low top-down",
+        "frame_count": 4,
+        "seed": 1204,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "cfb9a29ada931986",
+      "generated_at": "2026-12-10T03:46:57.994690+00:00",
+      "job_id": "79ef8d44-b765-47b8-800f-5084014cd98c",
+      "direction": "NE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NE_idle.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly_hires.png",
+      "generator_tool": "pixellab_mcp",
+      "generation_params": {
+        "tool": "animate_image_pixminimax",
+        "direction": "north-east",
+        "view": "low top-down",
+        "frame_count": 8,
+        "seed": 1104,
+        "no_background": true,
+        "last_frame_pinned": true
+      },
+      "params_hash": "64630380e70be6b0",
+      "generated_at": "2026-12-10T03:46:35.610076+00:00",
+      "job_id": "995ca157-b9d7-4caa-a3a3-7da21b711ea7",
+      "direction": "NE",
+      "motion": "walk",
+      "frame_count": 8,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/PixelLab/Shrimp/ebifly/ebifly_NE_walk.png",
+      "cost_credits": 1.0,
+      "validation_result": "ok",
+      "adoption_status": "adopted",
+      "is_pixellab_generated": true
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d1829fc92a28aa38",
+      "generated_at": "2026-12-09T18:35:51.726800+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NE_gather",
+      "direction": "NE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "68ac1db3674341f0",
+      "generated_at": "2026-12-09T18:35:51.728837+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NE_carry",
+      "direction": "NE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1e4465a9c3ad9f63",
+      "generated_at": "2026-12-09T18:35:51.730880+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NE_build",
+      "direction": "NE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "65804c627b4abf26",
+      "generated_at": "2026-12-09T18:35:51.732948+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NE_eat",
+      "direction": "NE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ebifly_NE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ebifly.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ebifly",
+        "direction": "NE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "214c5c0f6ff945e0",
+      "generated_at": "2026-12-09T18:35:51.734984+00:00",
+      "job_id": "placeholder_shrimp_ebifly_NE_sleep",
+      "direction": "NE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ebifly/ebifly_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "9e873c9adb57c4f4",
+      "generated_at": "2026-12-09T18:35:51.811167+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_idle",
+      "direction": "SW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1cad4bcfbd894431",
+      "generated_at": "2026-12-09T18:35:51.812218+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_walk",
+      "direction": "SW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ee4fa34c391252c8",
+      "generated_at": "2026-12-09T18:35:51.814260+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_gather",
+      "direction": "SW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "dc32ea53fefd80e7",
+      "generated_at": "2026-12-09T18:35:51.816347+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_carry",
+      "direction": "SW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "acd81e0359a36dea",
+      "generated_at": "2026-12-09T18:35:51.817382+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_build",
+      "direction": "SW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "97b447acbedc8354",
+      "generated_at": "2026-12-09T18:35:51.819454+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_eat",
+      "direction": "SW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "5f297c42d345a8f6",
+      "generated_at": "2026-12-09T18:35:51.821522+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SW_sleep",
+      "direction": "SW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d6bc417894c3bd68",
+      "generated_at": "2026-12-09T18:35:51.823633+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_idle",
+      "direction": "SE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7c1894295a5496bd",
+      "generated_at": "2026-12-09T18:35:51.825655+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_walk",
+      "direction": "SE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "b26f36c301eb07e8",
+      "generated_at": "2026-12-09T18:35:51.826746+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_gather",
+      "direction": "SE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "dcddd083e7ce74bb",
+      "generated_at": "2026-12-09T18:35:51.828787+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_carry",
+      "direction": "SE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "02948ee8c3e5ea79",
+      "generated_at": "2026-12-09T18:35:51.830832+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_build",
+      "direction": "SE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "31903475beb6568f",
+      "generated_at": "2026-12-09T18:35:51.831869+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_eat",
+      "direction": "SE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_SE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "SE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6816b213aa47b466",
+      "generated_at": "2026-12-09T18:35:51.833934+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_SE_sleep",
+      "direction": "SE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_SE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "dcea6af6bf8e673d",
+      "generated_at": "2026-12-09T18:35:51.835996+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_idle",
+      "direction": "NW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "722d062c23d86e02",
+      "generated_at": "2026-12-09T18:35:51.837049+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_walk",
+      "direction": "NW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "64c291aee04e7132",
+      "generated_at": "2026-12-09T18:35:51.838072+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_gather",
+      "direction": "NW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "df9c89cad4c6fc35",
+      "generated_at": "2026-12-09T18:35:51.840138+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_carry",
+      "direction": "NW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "814986fffbe5d968",
+      "generated_at": "2026-12-09T18:35:51.841193+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_build",
+      "direction": "NW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7a7cab06cc0e9f40",
+      "generated_at": "2026-12-09T18:35:51.843228+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_eat",
+      "direction": "NW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "9d6852a0f957df76",
+      "generated_at": "2026-12-09T18:35:51.845319+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NW_sleep",
+      "direction": "NW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "0c2989243d639423",
+      "generated_at": "2026-12-09T18:35:51.846338+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_idle",
+      "direction": "NE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "f325e64728bb2fef",
+      "generated_at": "2026-12-09T18:35:51.848376+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_walk",
+      "direction": "NE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1387726bad8a426b",
+      "generated_at": "2026-12-09T18:35:51.849423+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_gather",
+      "direction": "NE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8e2144a9b1959dbb",
+      "generated_at": "2026-12-09T18:35:51.850438+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_carry",
+      "direction": "NE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ed997d645a3b64e8",
+      "generated_at": "2026-12-09T18:35:51.852477+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_build",
+      "direction": "NE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "36c5f710551199a4",
+      "generated_at": "2026-12-09T18:35:51.853527+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_eat",
+      "direction": "NE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_sakuraebi_NE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/sakuraebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "sakuraebi",
+        "direction": "NE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "fa35b4b396c015a9",
+      "generated_at": "2026-12-09T18:35:51.855545+00:00",
+      "job_id": "placeholder_shrimp_sakuraebi_NE_sleep",
+      "direction": "NE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/sakuraebi/sakuraebi_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6923f3ae7a8b89cb",
+      "generated_at": "2026-12-09T18:35:51.889703+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_idle",
+      "direction": "SW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "0cd40828e0e9f934",
+      "generated_at": "2026-12-09T18:35:51.891763+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_walk",
+      "direction": "SW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "690864d8cef82c38",
+      "generated_at": "2026-12-09T18:35:51.892785+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_gather",
+      "direction": "SW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1f0cdcc82f89ea74",
+      "generated_at": "2026-12-09T18:35:51.895333+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_carry",
+      "direction": "SW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "310267d2d2d68cbd",
+      "generated_at": "2026-12-09T18:35:51.896926+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_build",
+      "direction": "SW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "c67a92d479dab704",
+      "generated_at": "2026-12-09T18:35:51.898954+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_eat",
+      "direction": "SW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ab2d488339b25718",
+      "generated_at": "2026-12-09T18:35:51.900988+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SW_sleep",
+      "direction": "SW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7baa316409a3c4ad",
+      "generated_at": "2026-12-09T18:35:51.903028+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_idle",
+      "direction": "SE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "cd9afb86396bb860",
+      "generated_at": "2026-12-09T18:35:51.904050+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_walk",
+      "direction": "SE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "0b361733bd7c3ae1",
+      "generated_at": "2026-12-09T18:35:51.906125+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_gather",
+      "direction": "SE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e396587b88fa5208",
+      "generated_at": "2026-12-09T18:35:51.908216+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_carry",
+      "direction": "SE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "885c16dd5fa413ee",
+      "generated_at": "2026-12-09T18:35:51.910277+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_build",
+      "direction": "SE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "0b4ade6ce0555a98",
+      "generated_at": "2026-12-09T18:35:51.911330+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_eat",
+      "direction": "SE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_SE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "SE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8a3564e76171ea30",
+      "generated_at": "2026-12-09T18:35:51.914422+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_SE_sleep",
+      "direction": "SE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_SE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "c916994704f7aaba",
+      "generated_at": "2026-12-09T18:35:51.915424+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_idle",
+      "direction": "NW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "c4d34fe9fb119e3f",
+      "generated_at": "2026-12-09T18:35:51.917550+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_walk",
+      "direction": "NW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "b1fd7e3d1c43dffb",
+      "generated_at": "2026-12-09T18:35:51.919588+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_gather",
+      "direction": "NW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "4f2438e2f75bb993",
+      "generated_at": "2026-12-09T18:35:51.921634+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_carry",
+      "direction": "NW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e3ddc66be661f3bc",
+      "generated_at": "2026-12-09T18:35:51.922679+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_build",
+      "direction": "NW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ee4f213e263caceb",
+      "generated_at": "2026-12-09T18:35:51.924765+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_eat",
+      "direction": "NW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6ccb850146cdfe63",
+      "generated_at": "2026-12-09T18:35:51.926770+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NW_sleep",
+      "direction": "NW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e4fce6a028801ec0",
+      "generated_at": "2026-12-09T18:35:51.928809+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_idle",
+      "direction": "NE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ed7c47a1f94b14ee",
+      "generated_at": "2026-12-09T18:35:51.929832+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_walk",
+      "direction": "NE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "3d7e29eb7430a105",
+      "generated_at": "2026-12-09T18:35:51.931889+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_gather",
+      "direction": "NE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d718189f0ec99f6e",
+      "generated_at": "2026-12-09T18:35:51.933954+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_carry",
+      "direction": "NE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "b6708aabecec8c00",
+      "generated_at": "2026-12-09T18:35:51.934972+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_build",
+      "direction": "NE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ef5bcf563fd4f7e1",
+      "generated_at": "2026-12-09T18:35:51.937065+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_eat",
+      "direction": "NE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_black_tiger_NE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/black_tiger.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "black_tiger",
+        "direction": "NE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a00247cf7cecb502",
+      "generated_at": "2026-12-09T18:35:51.940143+00:00",
+      "job_id": "placeholder_shrimp_black_tiger_NE_sleep",
+      "direction": "NE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/black_tiger/black_tiger_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "32e4e8ddb39e9810",
+      "generated_at": "2026-12-09T18:35:51.975435+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_idle",
+      "direction": "SW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a2c4127d6ec63dbc",
+      "generated_at": "2026-12-09T18:35:51.977458+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_walk",
+      "direction": "SW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e3f067cab3b5b815",
+      "generated_at": "2026-12-09T18:35:51.979530+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_gather",
+      "direction": "SW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8c7bb84490cdab6c",
+      "generated_at": "2026-12-09T18:35:51.981581+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_carry",
+      "direction": "SW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "cec792b0b4890405",
+      "generated_at": "2026-12-09T18:35:51.983650+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_build",
+      "direction": "SW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "dc798ca0964db3fc",
+      "generated_at": "2026-12-09T18:35:51.986175+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_eat",
+      "direction": "SW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1fef26852a60c5d7",
+      "generated_at": "2026-12-09T18:35:51.988712+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SW_sleep",
+      "direction": "SW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8673767815d6d40b",
+      "generated_at": "2026-12-09T18:35:51.989752+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_idle",
+      "direction": "SE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "c3761eca4468db95",
+      "generated_at": "2026-12-09T18:35:51.992802+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_walk",
+      "direction": "SE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "cddd3b44023d5ea3",
+      "generated_at": "2026-12-09T18:35:51.994657+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_gather",
+      "direction": "SE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ef8ef2804976827e",
+      "generated_at": "2026-12-09T18:35:51.997160+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_carry",
+      "direction": "SE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "10e08855cc354ab7",
+      "generated_at": "2026-12-09T18:35:51.999160+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_build",
+      "direction": "SE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a3d223df24802285",
+      "generated_at": "2026-12-09T18:35:52.001659+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_eat",
+      "direction": "SE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_SE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "SE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "bf0d538d292c3511",
+      "generated_at": "2026-12-09T18:35:52.005160+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_SE_sleep",
+      "direction": "SE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_SE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "ace9a9a74709e35b",
+      "generated_at": "2026-12-09T18:35:52.006739+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_idle",
+      "direction": "NW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "cab3384c0f1d9a06",
+      "generated_at": "2026-12-09T18:35:52.009268+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_walk",
+      "direction": "NW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a37eaa6b04ee4fd5",
+      "generated_at": "2026-12-09T18:35:52.011825+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_gather",
+      "direction": "NW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1b2ae9609c29dd4a",
+      "generated_at": "2026-12-09T18:35:52.012848+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_carry",
+      "direction": "NW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "2b962b642eabcc8a",
+      "generated_at": "2026-12-09T18:35:52.014891+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_build",
+      "direction": "NW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a054c917cb9b197f",
+      "generated_at": "2026-12-09T18:35:52.016979+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_eat",
+      "direction": "NW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7299106fa8f041d9",
+      "generated_at": "2026-12-09T18:35:52.019048+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NW_sleep",
+      "direction": "NW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1914fd96f9d607b1",
+      "generated_at": "2026-12-09T18:35:52.021110+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_idle",
+      "direction": "NE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "091542f255f16f61",
+      "generated_at": "2026-12-09T18:35:52.022138+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_walk",
+      "direction": "NE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "3980762b02b125c3",
+      "generated_at": "2026-12-09T18:35:52.023181+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_gather",
+      "direction": "NE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "343959d28ca13f72",
+      "generated_at": "2026-12-09T18:35:52.025265+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_carry",
+      "direction": "NE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "f9999f2635c4474c",
+      "generated_at": "2026-12-09T18:35:52.027327+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_build",
+      "direction": "NE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "51656440ac20a0fc",
+      "generated_at": "2026-12-09T18:35:52.028350+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_eat",
+      "direction": "NE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_kurumaebi_NE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/kurumaebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "kurumaebi",
+        "direction": "NE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "2a174b417e153075",
+      "generated_at": "2026-12-09T18:35:52.030384+00:00",
+      "job_id": "placeholder_shrimp_kurumaebi_NE_sleep",
+      "direction": "NE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/kurumaebi/kurumaebi_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "5975a89aeebaf4ba",
+      "generated_at": "2026-12-09T18:35:52.066615+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_idle",
+      "direction": "SW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "441986590e140117",
+      "generated_at": "2026-12-09T18:35:52.068662+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_walk",
+      "direction": "SW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "c2ab09ff2aadc0a9",
+      "generated_at": "2026-12-09T18:35:52.071719+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_gather",
+      "direction": "SW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e73b56fde0e4d0e8",
+      "generated_at": "2026-12-09T18:35:52.073750+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_carry",
+      "direction": "SW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "784e20e15cdf1466",
+      "generated_at": "2026-12-09T18:35:52.075800+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_build",
+      "direction": "SW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "d20aae9e86453534",
+      "generated_at": "2026-12-09T18:35:52.078163+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_eat",
+      "direction": "SW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1d2846f288987bd0",
+      "generated_at": "2026-12-09T18:35:52.080258+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SW_sleep",
+      "direction": "SW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "5d0895b5a59ce429",
+      "generated_at": "2026-12-09T18:35:52.082322+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_idle",
+      "direction": "SE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "1e0e3dbf1dc401b3",
+      "generated_at": "2026-12-09T18:35:52.084894+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_walk",
+      "direction": "SE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7634255db39276a0",
+      "generated_at": "2026-12-09T18:35:52.086396+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_gather",
+      "direction": "SE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "9d05a52152316261",
+      "generated_at": "2026-12-09T18:35:52.088430+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_carry",
+      "direction": "SE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "af82b9ba14767c6c",
+      "generated_at": "2026-12-09T18:35:52.090504+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_build",
+      "direction": "SE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "b9daf7947c7803e7",
+      "generated_at": "2026-12-09T18:35:52.092583+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_eat",
+      "direction": "SE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_SE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "SE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "38f9d0fe84bbf5d7",
+      "generated_at": "2026-12-09T18:35:52.095123+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_SE_sleep",
+      "direction": "SE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_SE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "544cb3384a16954a",
+      "generated_at": "2026-12-09T18:35:52.096626+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_idle",
+      "direction": "NW",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "bd6d1ff1ab0c55d0",
+      "generated_at": "2026-12-09T18:35:52.097640+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_walk",
+      "direction": "NW",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "fad6562f65d23c3c",
+      "generated_at": "2026-12-09T18:35:52.099738+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_gather",
+      "direction": "NW",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "e593095cc5d95e84",
+      "generated_at": "2026-12-09T18:35:52.101420+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_carry",
+      "direction": "NW",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "a163d129db5bf1d0",
+      "generated_at": "2026-12-09T18:35:52.103493+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_build",
+      "direction": "NW",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6b4a0c9124a8af69",
+      "generated_at": "2026-12-09T18:35:52.105013+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_eat",
+      "direction": "NW",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NW_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NW",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "7ebe16e8500b727c",
+      "generated_at": "2026-12-09T18:35:52.106515+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NW_sleep",
+      "direction": "NW",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NW_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_idle",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "idle",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "0e01777fc46e0cf2",
+      "generated_at": "2026-12-09T18:35:52.108551+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_idle",
+      "direction": "NE",
+      "motion": "idle",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_idle.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_walk",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "walk",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "59e1945fdaa712e8",
+      "generated_at": "2026-12-09T18:35:52.109571+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_walk",
+      "direction": "NE",
+      "motion": "walk",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_walk.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_gather",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "gather",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "6290d53defa6d319",
+      "generated_at": "2026-12-09T18:35:52.111647+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_gather",
+      "direction": "NE",
+      "motion": "gather",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_gather.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_carry",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "carry",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "937a6253b3698465",
+      "generated_at": "2026-12-09T18:35:52.112664+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_carry",
+      "direction": "NE",
+      "motion": "carry",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_carry.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_build",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "build",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "33aff8a9d6bee7d1",
+      "generated_at": "2026-12-09T18:35:52.114711+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_build",
+      "direction": "NE",
+      "motion": "build",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_build.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_eat",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "eat",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "aa4f61895f1c53de",
+      "generated_at": "2026-12-09T18:35:52.115712+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_eat",
+      "direction": "NE",
+      "motion": "eat",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_eat.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "shrimp_ise_ebi_NE_sleep",
+      "category": "shrimp",
+      "prototype_image": "ArtSource/Prototypes/ise_ebi.webp",
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "species_id": "ise_ebi",
+        "direction": "NE",
+        "motion": "sleep",
+        "frames": 4,
+        "size": [
+          64,
+          64
+        ],
+        "version": 1
+      },
+      "params_hash": "8a57d02dfaac7069",
+      "generated_at": "2026-12-09T18:35:52.117792+00:00",
+      "job_id": "placeholder_shrimp_ise_ebi_NE_sleep",
+      "direction": "NE",
+      "motion": "sleep",
+      "frame_count": 4,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.12
+      },
+      "file_path": "Assets/Resources/Sprites/Shrimp/ise_ebi/ise_ebi_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    }
+  ]
+}

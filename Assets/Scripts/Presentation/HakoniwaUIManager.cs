@@ -1,0 +1,1479 @@
+using System;
+using System.Collections.Generic;
+using EbiHakoniwa.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace EbiHakoniwa.Presentation
+{
+    public static class UIFontHelper
+    {
+        private static Font _cachedFont;
+
+        public static Font GetJapaneseFont()
+        {
+            if (_cachedFont != null) return _cachedFont;
+
+            string[] candidates =
+            {
+                "Yu Gothic UI",
+                "Yu Gothic",
+                "Meiryo",
+                "MS Gothic",
+                "Noto Sans CJK JP",
+                "Noto Sans JP",
+                "Droid Sans Fallback",
+                "Roboto"
+            };
+            try
+            {
+                var osFont = Font.CreateDynamicFontFromOSFont(candidates, 16);
+                if (osFont != null)
+                {
+                    _cachedFont = osFont;
+                    return _cachedFont;
+                }
+            }
+            catch
+            {
+                // Ignore and fall back to Unity built-in font
+            }
+
+            _cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            return _cachedFont;
+        }
+    }
+
+    /// <summary>
+    /// Programmatic Japanese HUD & Management UI supporting SafeArea, landscape/portrait, and touch controls.
+    /// </summary>
+    public class HakoniwaUIManager : MonoBehaviour
+    {
+        private SimulationEngine _sim;
+        private SpriteCatalog _catalog;
+        private CameraController _cameraCtrl;
+        private IsoMapRenderer _renderer;
+        private DevToolsPanel _devTools;
+        private TaskbarOverlayController _taskbar;
+
+        private CanvasScaler _canvasScaler;
+        private RectTransform _safeAreaRoot;
+        private GameObject _normalHudGroup;
+        private GameObject _taskbarMiniHud;
+        private Text _taskbarMiniText;
+        private RectTransform _topBarRt;
+        private Transform _topRow1;
+        private Transform _topRow2;
+        private RectTransform _statusPillRt;
+        private RectTransform _bottomBarRt;
+        private RectTransform _buildDrawerRt;
+        private RectTransform _inspectorRt;
+        private Text _topSummaryText;
+        private Text _topResourcesText;
+        private Text _toastText;
+        private float _toastTimer;
+        private bool _lastIsPortrait;
+
+        private GameObject _buildDrawer;
+        private GameObject _buildConfirmBar;
+        private GameObject _waterwayBar;
+        private Text _waterwayModeLabel;
+        private Text _buildConfirmLabel;
+        private GameObject _factoryModal;
+        private Transform _factoryContent;
+        private Text _factoryQueueText;
+        private GameObject _upgradeModal;
+        private Transform _upgradeSpeciesRow;
+        private Transform _upgradeContent;
+        private string _selectedUpgradeSpecies = "ebifly";
+        private GameObject _automationModal;
+        private Transform _automationContent;
+        private GameObject _clearModal;
+        private Text _clearBodyText;
+        private bool _clearShownOnce;
+        private GameObject _resourceModal;
+        private Text _resourceDetailText;
+        private GameObject _shrimpListModal;
+        private Transform _shrimpListContent;
+        private GameObject _helpModal;
+        private GameObject _inspectorPanel;
+        private Text _inspectorTitle;
+        private Text _inspectorBody;
+        private Transform _inspectorActions;
+
+        private Rect _lastSafeArea;
+        private int _lastScreenW;
+        private int _lastScreenH;
+        private float _uiRefreshTimer;
+
+        public void Initialize(
+            SimulationEngine sim,
+            SpriteCatalog catalog,
+            CameraController cameraCtrl,
+            IsoMapRenderer renderer,
+            DevToolsPanel devTools,
+            TaskbarOverlayController taskbar = null)
+        {
+            _sim = sim;
+            _catalog = catalog;
+            _cameraCtrl = cameraCtrl;
+            _renderer = renderer;
+            _devTools = devTools;
+            _taskbar = taskbar;
+
+            BuildCanvas();
+            _cameraCtrl.OnShrimpSelected += _ => RefreshInspector();
+            _cameraCtrl.OnBuildingSelected += _ => RefreshInspector();
+            _cameraCtrl.OnSelectionCleared += RefreshInspector;
+            _cameraCtrl.OnBuildPreviewMoved += RefreshBuildConfirmLabel;
+            _cameraCtrl.OnWaterwayTileClicked += HandleWaterwayTileClick;
+            if (_taskbar != null)
+                _taskbar.OnTaskbarModeChanged += HandleTaskbarModeChanged;
+
+            RefreshAllUI();
+        }
+
+        private void HandleWaterwayTileClick(Vector2Int tile)
+        {
+            if (_cameraCtrl.IsWaterwayRemoveMode)
+            {
+                bool removed = _sim.TryRemoveWaterway(tile.x, tile.y, WaterwayLayer.Surface);
+                ShowToast(removed ? $"({tile.x},{tile.y}) の水路を撤去しました" : "このマスに水路はありません");
+            }
+            else
+            {
+                if (_sim.TryPlaceWaterway(tile.x, tile.y, WaterwayLayer.Surface, out string err))
+                {
+                    _renderer.RefreshWaterwaySprites();
+                    ShowToast($"({tile.x},{tile.y}) に水路を敷設しました（木材-{_sim.CurrentStage.waterwayCostLumber}）");
+                    RefreshTopBar();
+                }
+                else
+                {
+                    ShowToast(err);
+                }
+            }
+        }
+
+        private void HandleTaskbarModeChanged(bool isTaskbar)
+        {
+            if (_normalHudGroup != null) _normalHudGroup.SetActive(!isTaskbar);
+            if (_taskbarMiniHud != null) _taskbarMiniHud.SetActive(isTaskbar);
+            if (isTaskbar)
+            {
+                CloseAllModals();
+                _cameraCtrl.ExitBuildMode();
+                _cameraCtrl.ExitWaterwayMode();
+                _buildConfirmBar.SetActive(false);
+                _waterwayBar.SetActive(false);
+                _cameraCtrl.CenterOnGrid(31.5f, 30.8f, 3.0f);
+            }
+            RefreshTopBar();
+        }
+
+        public void OpenCaptureView(string mode)
+        {
+            CloseAllModals();
+            if (_taskbar != null && _taskbar.IsTaskbarMode && mode != "taskbar")
+                _taskbar.SetTaskbarMode(false, applyOsWindowChange: false);
+
+            switch (mode)
+            {
+                case "upgrades":
+                    RefreshUpgradeContent();
+                    ToggleModal(_upgradeModal);
+                    break;
+                case "automation":
+                    RefreshAutomationContent();
+                    ToggleModal(_automationModal);
+                    break;
+                case "taskbar":
+                    if (_taskbar != null) _taskbar.SetTaskbarMode(true, applyOsWindowChange: false);
+                    break;
+            }
+        }
+
+        private void Update()
+        {
+            ApplySafeAreaIfChanged();
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                HandleBackNavigation();
+            }
+
+            if (_toastTimer > 0f)
+            {
+                _toastTimer -= Time.unscaledDeltaTime;
+                if (_toastTimer <= 0f && _toastText != null)
+                    _toastText.transform.parent.gameObject.SetActive(false);
+            }
+
+            _uiRefreshTimer += Time.unscaledDeltaTime;
+            if (_uiRefreshTimer >= 0.25f)
+            {
+                _uiRefreshTimer = 0f;
+                RefreshTopBar();
+                if (_inspectorPanel != null && _inspectorPanel.activeSelf)
+                    RefreshInspector();
+                if (_factoryModal != null && _factoryModal.activeSelf)
+                    RefreshFactoryQueue();
+                if (_resourceModal != null && _resourceModal.activeSelf)
+                    RefreshResourceDetail();
+                if (_automationModal != null && _automationModal.activeSelf)
+                    RefreshAutomationContent();
+                if (!_clearShownOnce && _sim != null && _sim.IsStageCleared && _clearModal != null)
+                {
+                    _clearShownOnce = true;
+                    ShowStageClearModal();
+                }
+            }
+        }
+
+        private void HandleBackNavigation()
+        {
+            if (_cameraCtrl.IsBuildMode || _cameraCtrl.IsWaterwayMode)
+            {
+                _cameraCtrl.ExitBuildMode();
+                _cameraCtrl.ExitWaterwayMode();
+                _buildConfirmBar.SetActive(false);
+                _waterwayBar.SetActive(false);
+                return;
+            }
+            if (_factoryModal.activeSelf || _resourceModal.activeSelf || _shrimpListModal.activeSelf ||
+                _helpModal.activeSelf || _buildDrawer.activeSelf || _upgradeModal.activeSelf ||
+                _automationModal.activeSelf || _clearModal.activeSelf)
+            {
+                CloseAllModals();
+                return;
+            }
+            if (_renderer.SelectedBuildingId >= 0 || _renderer.SelectedShrimpId >= 0)
+            {
+                _renderer.SelectedBuildingId = -1;
+                _renderer.SelectedShrimpId = -1;
+                RefreshInspector();
+                return;
+            }
+            _sim.SimSpeed = _sim.SimSpeed > 0f ? 0f : 1f;
+            ShowToast(_sim.SimSpeed == 0f ? "一時停止しました" : "再開しました (1x)");
+        }
+
+        private void BuildCanvas()
+        {
+            var canvasGo = new GameObject("HakoniwaCanvas");
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            bool isPortrait = Screen.height > Screen.width;
+            scaler.referenceResolution = isPortrait ? new Vector2(720, 1280) : new Vector2(1280, 720);
+            scaler.matchWidthOrHeight = 0.5f;
+            _canvasScaler = scaler;
+
+            canvasGo.AddComponent<GraphicRaycaster>();
+
+            var safeGo = new GameObject("SafeAreaRoot");
+            safeGo.transform.SetParent(canvasGo.transform, false);
+            _safeAreaRoot = safeGo.AddComponent<RectTransform>();
+            _safeAreaRoot.anchorMin = Vector2.zero;
+            _safeAreaRoot.anchorMax = Vector2.one;
+            _safeAreaRoot.offsetMin = Vector2.zero;
+            _safeAreaRoot.offsetMax = Vector2.zero;
+
+            var normGo = new GameObject("NormalHudGroup");
+            normGo.transform.SetParent(_safeAreaRoot, false);
+            var nrt = normGo.AddComponent<RectTransform>();
+            nrt.anchorMin = Vector2.zero;
+            nrt.anchorMax = Vector2.one;
+            nrt.offsetMin = Vector2.zero;
+            nrt.offsetMax = Vector2.zero;
+            _normalHudGroup = normGo;
+
+            BuildTopBar();
+            BuildBottomBar();
+            BuildBuildDrawer();
+            BuildBuildConfirmBar();
+            BuildWaterwayBar();
+            BuildFactoryModal();
+            BuildUpgradeModal();
+            BuildAutomationModal();
+            BuildClearModal();
+            BuildResourceModal();
+            BuildShrimpListModal();
+            BuildHelpModal();
+            BuildInspectorPanel();
+            BuildToastBanner();
+            BuildTaskbarMiniHud();
+            ApplySafeAreaIfChanged(true);
+        }
+
+        private void ApplySafeAreaIfChanged(bool force = false)
+        {
+            if (_safeAreaRoot == null) return;
+            Rect sa = Screen.safeArea;
+            if (!force && sa == _lastSafeArea && Screen.width == _lastScreenW && Screen.height == _lastScreenH)
+                return;
+
+            _lastSafeArea = sa;
+            _lastScreenW = Screen.width;
+            _lastScreenH = Screen.height;
+
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            Vector2 min = sa.position;
+            Vector2 max = sa.position + sa.size;
+            min.x /= Screen.width;
+            min.y /= Screen.height;
+            max.x /= Screen.width;
+            max.y /= Screen.height;
+            _safeAreaRoot.anchorMin = min;
+            _safeAreaRoot.anchorMax = max;
+
+            ApplyResponsiveLayout(force);
+        }
+
+        private void ApplyResponsiveLayout(bool force = false)
+        {
+            bool isPortrait = Screen.height > Screen.width;
+            if (!force && isPortrait == _lastIsPortrait) return;
+            _lastIsPortrait = isPortrait;
+
+            if (_canvasScaler != null)
+            {
+                _canvasScaler.referenceResolution = isPortrait ? new Vector2(720f, 1280f) : new Vector2(1280f, 720f);
+                _canvasScaler.matchWidthOrHeight = 0.5f;
+            }
+
+            if (_topBarRt != null)
+                _topBarRt.sizeDelta = new Vector2(0f, isPortrait ? 96f : 58f);
+
+            if (_topResourcesText != null && _topRow1 != null && _topRow2 != null)
+            {
+                _topResourcesText.transform.SetParent(isPortrait ? _topRow2 : _topRow1, false);
+                if (!isPortrait)
+                    _topResourcesText.transform.SetSiblingIndex(1);
+                _topRow2.gameObject.SetActive(isPortrait);
+                _topResourcesText.alignment = isPortrait ? TextAnchor.MiddleLeft : TextAnchor.MiddleLeft;
+                _topResourcesText.fontSize = isPortrait ? 14 : 15;
+            }
+
+            if (_statusPillRt != null)
+                _statusPillRt.anchoredPosition = new Vector2(-10f, isPortrait ? -102f : -64f);
+
+            if (_bottomBarRt != null)
+            {
+                if (isPortrait)
+                {
+                    _bottomBarRt.anchorMin = new Vector2(0f, 0f);
+                    _bottomBarRt.anchorMax = new Vector2(1f, 0f);
+                    _bottomBarRt.pivot = new Vector2(0.5f, 0f);
+                    _bottomBarRt.anchoredPosition = new Vector2(0f, 10f);
+                    _bottomBarRt.sizeDelta = new Vector2(-20f, 54f);
+                }
+                else
+                {
+                    _bottomBarRt.anchorMin = new Vector2(0f, 0f);
+                    _bottomBarRt.anchorMax = new Vector2(0f, 0f);
+                    _bottomBarRt.pivot = new Vector2(0f, 0f);
+                    _bottomBarRt.anchoredPosition = new Vector2(12f, 12f);
+                    _bottomBarRt.sizeDelta = new Vector2(740f, 54f);
+                }
+            }
+
+            if (_inspectorRt != null)
+            {
+                _inspectorRt.anchoredPosition = isPortrait ? new Vector2(-10f, 72f) : new Vector2(-12f, 12f);
+                _inspectorRt.sizeDelta = isPortrait ? new Vector2(290f, 195f) : new Vector2(310f, 210f);
+            }
+
+            if (_buildDrawerRt != null)
+            {
+                _buildDrawerRt.anchoredPosition = isPortrait ? new Vector2(10f, 72f) : new Vector2(12f, 74f);
+                _buildDrawerRt.sizeDelta = isPortrait ? new Vector2(680f, 340f) : new Vector2(540f, 340f);
+            }
+        }
+
+        private void BuildTopBar()
+        {
+            var bar = CreatePanel(_normalHudGroup.transform, "TopBar", new Color(0.11f, 0.15f, 0.21f, 0.90f));
+            _topBarRt = bar.GetComponent<RectTransform>();
+            _topBarRt.anchorMin = new Vector2(0f, 1f);
+            _topBarRt.anchorMax = new Vector2(1f, 1f);
+            _topBarRt.pivot = new Vector2(0.5f, 1f);
+            _topBarRt.sizeDelta = new Vector2(0f, 58f);
+
+            var vlg = bar.AddComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(10, 10, 4, 4);
+            vlg.spacing = 2;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = true;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = true;
+
+            var row1Go = new GameObject("TopRow1");
+            row1Go.transform.SetParent(bar.transform, false);
+            var hlg = row1Go.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 5;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+            _topRow1 = row1Go.transform;
+
+            _topSummaryText = CreateText(_topRow1, "Summary", "えび: 3/3 | 満足:85% | 1日目", 14, Color.white, 260);
+            _topSummaryText.GetComponent<LayoutElement>().minWidth = 225f;
+
+            _topResourcesText = CreateText(_topRow1, "Resources", "木:0 粉:0 水:0 晶:0", 14, new Color(0.96f, 0.92f, 0.72f), 260);
+            var resLe = _topResourcesText.GetComponent<LayoutElement>();
+            resLe.minWidth = 180f;
+            resLe.flexibleWidth = 1f;
+
+            CreateButton(_topRow1, "資材", new Color(0.24f, 0.36f, 0.48f), 50, () => ToggleModal(_resourceModal));
+            CreateButton(_topRow1, "⏸", new Color(0.32f, 0.32f, 0.36f), 34, () => { _sim.SimSpeed = 0f; ShowToast("一時停止"); });
+            CreateButton(_topRow1, "1x", new Color(0.22f, 0.44f, 0.34f), 34, () => { _sim.SimSpeed = 1f; ShowToast("速度 1x"); });
+            CreateButton(_topRow1, "2x", new Color(0.22f, 0.44f, 0.34f), 34, () => { _sim.SimSpeed = 2f; ShowToast("速度 2x"); });
+            CreateButton(_topRow1, "4x", new Color(0.22f, 0.44f, 0.34f), 34, () => { _sim.SimSpeed = 4f; ShowToast("速度 4x"); });
+            CreateButton(_topRow1, "保存", new Color(0.25f, 0.42f, 0.62f), 46, () =>
+            {
+                bool ok = SaveManager.SaveAtomic(_sim);
+                ShowToast(ok ? "箱庭を保存しました" : "保存に失敗しました");
+            });
+            CreateButton(_topRow1, "読込", new Color(0.32f, 0.38f, 0.54f), 46, () =>
+            {
+                bool ok = SaveManager.TryLoadWithBackup(_sim, null, out bool usedBak, out string msg);
+                if (ok)
+                {
+                    _renderer.RefreshAfterWorldReset();
+                    _clearShownOnce = _sim.IsStageCleared;
+                }
+                ShowToast(ok ? (usedBak ? "バックアップから復元しました" : "セーブを読み込みました") : msg);
+                RefreshAllUI();
+            });
+            if (_taskbar != null)
+            {
+                CreateButton(_topRow1, "常駐", new Color(0.24f, 0.48f, 0.58f), 48, () => _taskbar.ToggleTaskbarMode());
+            }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CreateButton(_topRow1, "開発", new Color(0.55f, 0.32f, 0.48f), 46, () =>
+            {
+                if (_devTools != null) _devTools.ToggleVisible();
+            });
+#endif
+
+            var row2Go = new GameObject("TopRow2");
+            row2Go.transform.SetParent(bar.transform, false);
+            var hlg2 = row2Go.AddComponent<HorizontalLayoutGroup>();
+            hlg2.spacing = 6;
+            hlg2.childControlWidth = true;
+            hlg2.childControlHeight = true;
+            hlg2.childForceExpandWidth = true;
+            row2Go.SetActive(false);
+            _topRow2 = row2Go.transform;
+
+            string statusMsg = null;
+            Color statusColor = new Color(0.65f, 0.95f, 0.72f);
+            if (_catalog.IsPlaceholderMode)
+            {
+                statusMsg = "仮素材 (PixelLab待機)";
+                statusColor = new Color(1f, 0.78f, 0.45f);
+            }
+            else if (_catalog.HasAnyPlaceholders && _catalog.HasPixelLabAssets)
+            {
+                statusMsg = "Stage1試作 (仮素材含む)";
+                statusColor = new Color(0.65f, 0.95f, 0.72f);
+            }
+
+            if (!string.IsNullOrEmpty(statusMsg))
+            {
+                var pill = CreatePanel(_normalHudGroup.transform, "AssetStatusPill", new Color(0.10f, 0.14f, 0.20f, 0.78f));
+                _statusPillRt = pill.GetComponent<RectTransform>();
+                _statusPillRt.anchorMin = new Vector2(1f, 1f);
+                _statusPillRt.anchorMax = new Vector2(1f, 1f);
+                _statusPillRt.pivot = new Vector2(1f, 1f);
+                _statusPillRt.anchoredPosition = new Vector2(-10f, -64f);
+                _statusPillRt.sizeDelta = new Vector2(190f, 24f);
+
+                var badge = CreateText(pill.transform, "PlaceholderBadge", statusMsg, 11, statusColor, 182, 22);
+                var brt = badge.GetComponent<RectTransform>();
+                brt.anchorMin = Vector2.zero;
+                brt.anchorMax = Vector2.one;
+                brt.offsetMin = new Vector2(4f, 0f);
+                brt.offsetMax = new Vector2(-4f, 0f);
+                badge.alignment = TextAnchor.MiddleCenter;
+            }
+        }
+
+        private void BuildBottomBar()
+        {
+            var bar = CreatePanel(_normalHudGroup.transform, "BottomBar", new Color(0.11f, 0.15f, 0.21f, 0.88f));
+            _bottomBarRt = bar.GetComponent<RectTransform>();
+            _bottomBarRt.anchorMin = new Vector2(0f, 0f);
+            _bottomBarRt.anchorMax = new Vector2(0f, 0f);
+            _bottomBarRt.pivot = new Vector2(0f, 0f);
+            _bottomBarRt.anchoredPosition = new Vector2(12f, 12f);
+            _bottomBarRt.sizeDelta = new Vector2(740f, 54f);
+
+            var hlg = bar.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(8, 8, 6, 6);
+            hlg.spacing = 6;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+
+            CreateButton(bar.transform, "建築", new Color(0.76f, 0.44f, 0.22f), 84, () => ToggleModal(_buildDrawer));
+            CreateButton(bar.transform, "水路敷設", new Color(0.18f, 0.56f, 0.78f), 96, () =>
+            {
+                CloseAllModals();
+                _cameraCtrl.EnterWaterwayMode(false);
+                _waterwayBar.SetActive(true);
+                RefreshWaterwayBarLabel();
+                ShowToast("水路を敷設したい地面をタップしてください（木材1個）");
+            });
+            CreateButton(bar.transform, "生産工場", new Color(0.82f, 0.32f, 0.38f), 96, () =>
+            {
+                RefreshFactoryContent();
+                ToggleModal(_factoryModal);
+            });
+            CreateButton(bar.transform, "強化ツリー", new Color(0.56f, 0.38f, 0.72f), 102, () =>
+            {
+                RefreshUpgradeContent();
+                ToggleModal(_upgradeModal);
+            });
+            CreateButton(bar.transform, "自動管理", new Color(0.28f, 0.52f, 0.58f), 96, () =>
+            {
+                RefreshAutomationContent();
+                ToggleModal(_automationModal);
+            });
+            CreateButton(bar.transform, "えび一覧", new Color(0.24f, 0.52f, 0.44f), 92, () =>
+            {
+                RefreshShrimpList();
+                ToggleModal(_shrimpListModal);
+            });
+            CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () => ToggleModal(_helpModal));
+        }
+
+        private void BuildWaterwayBar()
+        {
+            _waterwayBar = CreatePanel(_normalHudGroup.transform, "WaterwayBar", new Color(0.11f, 0.19f, 0.28f, 0.94f));
+            var rt = _waterwayBar.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 76f);
+            rt.sizeDelta = new Vector2(560f, 54f);
+
+            var hlg = _waterwayBar.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(10, 10, 6, 6);
+            hlg.spacing = 6;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = true;
+
+            _waterwayModeLabel = CreateText(_waterwayBar.transform, "Label", "地上水路: 敷設モード", 14, Color.white, 175);
+            CreateButton(_waterwayBar.transform, "敷設", new Color(0.20f, 0.58f, 0.80f), 74, () =>
+            {
+                _cameraCtrl.EnterWaterwayMode(false);
+                RefreshWaterwayBarLabel();
+            });
+            CreateButton(_waterwayBar.transform, "撤去", new Color(0.68f, 0.34f, 0.28f), 74, () =>
+            {
+                _cameraCtrl.EnterWaterwayMode(true);
+                RefreshWaterwayBarLabel();
+            });
+            CreateButton(_waterwayBar.transform, "渋滞色", new Color(0.36f, 0.44f, 0.56f), 76, () =>
+            {
+                _renderer.ShowWaterwayCongestion = !_renderer.ShowWaterwayCongestion;
+                ShowToast(_renderer.ShowWaterwayCongestion ? "水路渋滞表示: ON" : "水路渋滞表示: OFF");
+            });
+            CreateButton(_waterwayBar.transform, "閉じる", new Color(0.36f, 0.36f, 0.40f), 76, () =>
+            {
+                _cameraCtrl.ExitWaterwayMode();
+                _waterwayBar.SetActive(false);
+            });
+            _waterwayBar.SetActive(false);
+        }
+
+        private void RefreshWaterwayBarLabel()
+        {
+            if (_waterwayModeLabel == null) return;
+            _waterwayModeLabel.text = _cameraCtrl.IsWaterwayRemoveMode
+                ? "地上水路: 撤去モード"
+                : $"地上水路: 敷設 (木材x{_sim.CurrentStage.waterwayCostLumber})";
+        }
+
+        private void BuildUpgradeModal()
+        {
+            _upgradeModal = CreateCenteredModal("UpgradeModal", "種族別・共有強化ツリー（解放すると同種族全員を強化）", 700f, 470f, out Transform body);
+            var spRowGo = new GameObject("SpeciesTabs");
+            spRowGo.transform.SetParent(body, false);
+            var srt = spRowGo.AddComponent<RectTransform>();
+            srt.anchorMin = new Vector2(0f, 1f);
+            srt.anchorMax = new Vector2(1f, 1f);
+            srt.pivot = new Vector2(0.5f, 1f);
+            srt.sizeDelta = new Vector2(0f, 38f);
+            var hlg = spRowGo.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 4;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            _upgradeSpeciesRow = spRowGo.transform;
+
+            _upgradeContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -44f));
+            _upgradeModal.SetActive(false);
+        }
+
+        private void RefreshUpgradeContent()
+        {
+            if (_upgradeSpeciesRow == null || _upgradeContent == null) return;
+            for (int i = _upgradeSpeciesRow.childCount - 1; i >= 0; i--)
+                Destroy(_upgradeSpeciesRow.GetChild(i).gameObject);
+            for (int i = _upgradeContent.childCount - 1; i >= 0; i--)
+                Destroy(_upgradeContent.GetChild(i).gameObject);
+
+            foreach (var sp in _sim.Config.SpeciesOrder)
+            {
+                bool activeTab = sp.id == _selectedUpgradeSpecies;
+                var spCopy = sp;
+                var btn = CreateButton(_upgradeSpeciesRow, sp.name,
+                    activeTab ? new Color(0.54f, 0.36f, 0.72f) : new Color(0.22f, 0.27f, 0.35f),
+                    78, () =>
+                    {
+                        _selectedUpgradeSpecies = spCopy.id;
+                        RefreshUpgradeContent();
+                    }, 34f);
+                btn.GetComponentInChildren<Text>().fontSize = 11;
+            }
+
+            foreach (var node in _sim.Config.UpgradeOrder)
+            {
+                if (node.speciesId != _selectedUpgradeSpecies) continue;
+                bool unlocked = _sim.Upgrades.IsUnlocked(node.id);
+                bool canUnlock = _sim.Upgrades.CanUnlock(_sim, node.id, out string blockReason);
+
+                var row = CreatePanel(_upgradeContent, $"Upg_{node.id}",
+                    unlocked ? new Color(0.18f, 0.34f, 0.26f, 0.95f) : new Color(0.18f, 0.23f, 0.30f, 0.95f));
+                row.AddComponent<LayoutElement>().preferredHeight = 76f;
+                var hlg = row.AddComponent<HorizontalLayoutGroup>();
+                hlg.padding = new RectOffset(10, 10, 6, 6);
+                hlg.spacing = 8;
+                hlg.childControlWidth = true;
+                hlg.childControlHeight = true;
+
+                string costStr = FormatCost(node.costs);
+                string statusSub = unlocked ? "[解放済み — 種族全員に適用中]" : (canUnlock ? "[強化可能]" : $"[{blockReason}]");
+                var txt = CreateText(row.transform, "Info",
+                    $"Tier {node.tier}: {node.name}   費用: {costStr}\n{node.description}\n{statusSub}",
+                    13, Color.white, 480);
+                txt.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+                var nodeCopy = node;
+                if (!unlocked)
+                {
+                    CreateButton(row.transform, "強化する",
+                        canUnlock ? new Color(0.54f, 0.38f, 0.78f) : new Color(0.35f, 0.34f, 0.38f),
+                        105, () =>
+                        {
+                            if (_sim.Upgrades.TryUnlock(_sim, nodeCopy.id, out string reason))
+                            {
+                                ShowToast($"「{nodeCopy.name}」を解放！同種族全員が強化されました");
+                                RefreshUpgradeContent();
+                                RefreshTopBar();
+                            }
+                            else
+                            {
+                                ShowToast(reason);
+                            }
+                        });
+                }
+            }
+        }
+
+        private void BuildAutomationModal()
+        {
+            _automationModal = CreateCenteredModal("AutomationModal", "自律役割（指揮官・交通・まま）と手動介入切替", 660f, 470f, out Transform body);
+            _automationContent = CreateScrollArea(body, Vector2.zero, Vector2.zero);
+            _automationModal.SetActive(false);
+        }
+
+        private void RefreshAutomationContent()
+        {
+            if (_automationContent == null) return;
+            for (int i = _automationContent.childCount - 1; i >= 0; i--)
+                Destroy(_automationContent.GetChild(i).gameObject);
+
+            int cmdCnt = 0, trfCnt = 0, mamaCnt = 0;
+            foreach (var s in _sim.Shrimp)
+            {
+                if (_sim.Config.Species.TryGetValue(s.SpeciesId, out var sp))
+                {
+                    if (sp.ParsedRole == SpeciesRole.Commander) cmdCnt++;
+                    else if (sp.ParsedRole == SpeciesRole.Traffic) trfCnt++;
+                    else if (sp.ParsedRole == SpeciesRole.Mama) mamaCnt++;
+                }
+            }
+
+            AddAutomationRow(
+                $"指揮官えび（現在 {cmdCnt}体）— 住居・産業・満足度施設を自動建築指示",
+                $"累計指示: {_sim.Automation.AutoBuildsOrderedCount}件 | {_sim.Automation.LastCommanderNote}",
+                _sim.Policy.AllowAutoBuild,
+                "自動建築",
+                () =>
+                {
+                    _sim.Policy.AllowAutoBuild = !_sim.Policy.AllowAutoBuild;
+                    ShowToast(_sim.Policy.AllowAutoBuild ? "指揮官えびの自動建築: 許可" : "指揮官えびの自動建築: 禁止（手動専用）");
+                    RefreshAutomationContent();
+                });
+
+            AddAutomationRow(
+                $"交通えび（現在 {trfCnt}体）— 渋滞や歩行履歴を見て地上水路を自動敷設",
+                $"累計敷設: {_sim.Automation.AutoWaterwaysBuiltCount}マス | {_sim.Automation.LastTrafficNote}",
+                _sim.Policy.AllowAutoWaterway,
+                "自動水路",
+                () =>
+                {
+                    _sim.Policy.AllowAutoWaterway = !_sim.Policy.AllowAutoWaterway;
+                    ShowToast(_sim.Policy.AllowAutoWaterway ? "交通えびの自動水路敷設: 許可" : "交通えびの自動水路敷設: 禁止（手動専用）");
+                    RefreshAutomationContent();
+                });
+
+            AddAutomationRow(
+                $"ままえび（現在 {mamaCnt}体）— 余剰資材と住居空きを見てえびを自動生産",
+                $"累計手配: {_sim.Automation.AutoProductionsOrderedCount}体 | {_sim.Automation.LastMamaNote}",
+                _sim.Policy.AllowAutoProduce,
+                "自動生産",
+                () =>
+                {
+                    _sim.Policy.AllowAutoProduce = !_sim.Policy.AllowAutoProduce;
+                    ShowToast(_sim.Policy.AllowAutoProduce ? "ままえびの自動生産: 許可" : "ままえびの自動生産: 禁止（手動専用）");
+                    RefreshAutomationContent();
+                });
+
+            AddAutomationRow(
+                "水路ネットワーク・渋滞可視化",
+                $"地上水路マス数: {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)} | 行動不能えび: {_sim.ImmobilizedCount}体",
+                _renderer.ShowWaterwayCongestion,
+                "渋滞表示",
+                () =>
+                {
+                    _renderer.ShowWaterwayCongestion = !_renderer.ShowWaterwayCongestion;
+                    RefreshAutomationContent();
+                });
+        }
+
+        private void AddAutomationRow(string title, string detail, bool enabled, string btnPrefix, Action onToggle)
+        {
+            var row = CreatePanel(_automationContent, $"AutoRow_{btnPrefix}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
+            row.AddComponent<LayoutElement>().preferredHeight = 66f;
+            var hlg = row.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(10, 10, 6, 6);
+            hlg.spacing = 8;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+
+            var txt = CreateText(row.transform, "Txt", $"{title}\n{detail}", 13, Color.white, 430);
+            txt.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            CreateButton(row.transform, $"{btnPrefix}: {(enabled ? "ON" : "OFF")}",
+                enabled ? new Color(0.22f, 0.58f, 0.38f) : new Color(0.58f, 0.28f, 0.28f), 125, onToggle);
+        }
+
+        private void BuildClearModal()
+        {
+            _clearModal = CreateCenteredModal("StageClearModal", "🎉 Stage 1「ころも水郷の村」クリア！", 540f, 300f, out Transform body);
+            _clearBodyText = CreateText(body, "ClearBody", "", 15, Color.white, 500, 170);
+            _clearBodyText.alignment = TextAnchor.UpperLeft;
+            var btn = CreateButton(body, "このまま箱庭を続けて遊ぶ", new Color(0.24f, 0.58f, 0.38f), 260, () => _clearModal.SetActive(false), 40f);
+            var brt = btn.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.5f, 0f);
+            brt.anchorMax = new Vector2(0.5f, 0f);
+            brt.pivot = new Vector2(0.5f, 0f);
+            brt.anchoredPosition = new Vector2(0f, 10f);
+            _clearModal.SetActive(false);
+        }
+
+        private void ShowStageClearModal()
+        {
+            if (_clearModal == null) return;
+            _clearBodyText.text =
+                $"えびたちが水郷の村で元気に暮らせるようになりました！\n\n" +
+                $"・到達人口: {_sim.Shrimp.Count}体（目標 {_sim.CurrentStage.clearTargetPopulation}体）\n" +
+                $"・平均満足度: {_sim.AverageSatisfaction:F1}%（目標 {_sim.CurrentStage.clearTargetSatisfaction:F0}%）\n" +
+                $"・経過日数: {_sim.Day}日目（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
+                $"・敷設済み水路: {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}マス";
+            _clearModal.SetActive(true);
+        }
+
+        private void BuildTaskbarMiniHud()
+        {
+            _taskbarMiniHud = CreatePanel(_safeAreaRoot, "TaskbarMiniHud", new Color(0.08f, 0.13f, 0.19f, 0.90f));
+            var rt = _taskbarMiniHud.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(0f, 44f);
+
+            var hlg = _taskbarMiniHud.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(8, 8, 4, 4);
+            hlg.spacing = 6;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+
+            _taskbarMiniText = CreateText(_taskbarMiniHud.transform, "MiniTxt", "水郷 | 3体 | 満足:85%", 13, Color.white, 260);
+            _taskbarMiniText.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+            CreateButton(_taskbarMiniHud.transform, "1x/4x", new Color(0.22f, 0.44f, 0.34f), 60, () =>
+            {
+                _sim.SimSpeed = _sim.SimSpeed >= 3.5f ? 1f : 4f;
+                RefreshTopBar();
+            });
+            CreateButton(_taskbarMiniHud.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 54, () =>
+            {
+                bool next = !(_sim.Policy.AllowAutoBuild && _sim.Policy.AllowAutoWaterway && _sim.Policy.AllowAutoProduce);
+                _sim.Policy.AllowAutoBuild = next;
+                _sim.Policy.AllowAutoWaterway = next;
+                _sim.Policy.AllowAutoProduce = next;
+                RefreshTopBar();
+            });
+            CreateButton(_taskbarMiniHud.transform, "通常画面", new Color(0.58f, 0.34f, 0.42f), 82, () =>
+            {
+                if (_taskbar != null) _taskbar.SetTaskbarMode(false, applyOsWindowChange: true);
+            });
+            _taskbarMiniHud.SetActive(false);
+        }
+
+        private void BuildBuildDrawer()
+        {
+            _buildDrawer = CreatePanel(_safeAreaRoot, "BuildDrawer", new Color(0.12f, 0.16f, 0.22f, 0.94f));
+            _buildDrawerRt = _buildDrawer.GetComponent<RectTransform>();
+            var rt = _buildDrawerRt;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(0f, 0f);
+            rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(12f, 76f);
+            rt.sizeDelta = new Vector2(540f, 340f);
+
+            var header = CreateText(_buildDrawer.transform, "Title", "建築メニュー（施設を選んでマップ上に配置）", 16, Color.white, 500);
+            var hrt = header.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0f, 1f);
+            hrt.anchorMax = new Vector2(1f, 1f);
+            hrt.pivot = new Vector2(0.5f, 1f);
+            hrt.anchoredPosition = new Vector2(0f, -8f);
+            hrt.sizeDelta = new Vector2(-24f, 28f);
+
+            var content = CreateScrollArea(_buildDrawer.transform, new Vector2(10f, 10f), new Vector2(-10f, -40f));
+            foreach (var def in _sim.Config.BuildingOrder)
+            {
+                string costStr = FormatCost(def.buildCost);
+                string label = $"{def.name} ({def.width}x{def.height})  [{costStr}]\n{def.description}";
+                var bDef = def;
+                var btn = CreateButton(content, label, new Color(0.22f, 0.28f, 0.36f), 490, () =>
+                {
+                    CloseAllModals();
+                    _cameraCtrl.EnterBuildMode(bDef.id);
+                    _buildConfirmBar.SetActive(true);
+                    RefreshBuildConfirmLabel();
+                    ShowToast($"{bDef.name}の配置位置をタップして確定してください");
+                }, 52f);
+                var t = btn.GetComponentInChildren<Text>();
+                t.alignment = TextAnchor.MiddleLeft;
+                t.fontSize = 13;
+            }
+            _buildDrawer.SetActive(false);
+        }
+
+        private void BuildBuildConfirmBar()
+        {
+            _buildConfirmBar = CreatePanel(_safeAreaRoot, "BuildConfirmBar", new Color(0.14f, 0.19f, 0.26f, 0.94f));
+            var rt = _buildConfirmBar.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 80f);
+            rt.sizeDelta = new Vector2(460f, 58f);
+
+            var hlg = _buildConfirmBar.AddComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(10, 10, 6, 6);
+            hlg.spacing = 8;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = true;
+
+            _buildConfirmLabel = CreateText(_buildConfirmBar.transform, "Label", "配置位置: (32, 32)", 14, Color.white, 220);
+            CreateButton(_buildConfirmBar.transform, "配置確定", new Color(0.22f, 0.62f, 0.34f), 100, () =>
+            {
+                if (!_cameraCtrl.IsBuildMode) return;
+                if (_sim.TryPlacePlannedBuilding(
+                        _cameraCtrl.ActiveBuildDefId,
+                        _cameraCtrl.PreviewTile.x,
+                        _cameraCtrl.PreviewTile.y,
+                        out var created,
+                        out string err))
+                {
+                    var def = _sim.Config.Buildings[created.DefId];
+                    ShowToast($"{def.name}を建築予定にしました（えびが資材を運びます）");
+                    _cameraCtrl.ExitBuildMode();
+                    _buildConfirmBar.SetActive(false);
+                    _renderer.SelectedBuildingId = created.InstanceId;
+                    RefreshInspector();
+                }
+                else
+                {
+                    ShowToast(err);
+                }
+            });
+            CreateButton(_buildConfirmBar.transform, "キャンセル", new Color(0.62f, 0.28f, 0.28f), 100, () =>
+            {
+                _cameraCtrl.ExitBuildMode();
+                _buildConfirmBar.SetActive(false);
+            });
+            _buildConfirmBar.SetActive(false);
+        }
+
+        private void BuildFactoryModal()
+        {
+            _factoryModal = CreateCenteredModal("FactoryModal", "えび生産工場 — 新たなえびを生産", 620f, 440f, out Transform body);
+            _factoryQueueText = CreateText(body, "Queue", "生産予約: なし", 15, new Color(0.85f, 0.95f, 1f), 580, 42);
+            _factoryContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -48f));
+            _factoryModal.SetActive(false);
+        }
+
+        private void RefreshFactoryContent()
+        {
+            if (_factoryContent == null) return;
+            for (int i = _factoryContent.childCount - 1; i >= 0; i--)
+                Destroy(_factoryContent.GetChild(i).gameObject);
+
+            BuildingInstance factory = null;
+            for (int i = 0; i < _sim.Buildings.Count; i++)
+            {
+                if (_sim.Buildings[i].DefId == "factory" && _sim.Buildings[i].State == BuildingState.Active)
+                {
+                    factory = _sim.Buildings[i];
+                    break;
+                }
+            }
+
+            foreach (var recipe in _sim.Config.RecipeOrder)
+            {
+                _sim.Config.Species.TryGetValue(recipe.speciesId, out var sp);
+                string spName = sp != null ? sp.name : recipe.speciesId;
+                string ingStr = "";
+                bool canAfford = true;
+                for (int i = 0; i < recipe.ingredients.Count; i++)
+                {
+                    var ing = recipe.ingredients[i];
+                    int held = _sim.GetTotalStock(ing.resourceId);
+                    if (held < ing.amount) canAfford = false;
+                    ingStr += $"{_sim.Config.GetResourceName(ing.resourceId)}:{held}/{ing.amount}  ";
+                }
+
+                var row = CreatePanel(_factoryContent, $"Rec_{recipe.speciesId}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
+                row.AddComponent<LayoutElement>().preferredHeight = 68f;
+                var hlg = row.AddComponent<HorizontalLayoutGroup>();
+                hlg.padding = new RectOffset(8, 8, 6, 6);
+                hlg.spacing = 8;
+                hlg.childControlWidth = false;
+                hlg.childControlHeight = true;
+
+                var info = CreateText(row.transform, "Info", $"{spName} ({recipe.productionTimeSec:F0}秒)\n{ingStr}", 13, Color.white, 430);
+                string targetSpecies = recipe.speciesId;
+                int fid = factory != null ? factory.InstanceId : -1;
+                CreateButton(row.transform, "生産指示", canAfford ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), 110, () =>
+                {
+                    if (_sim.Factory.TryEnqueueShrimp(_sim, fid, targetSpecies, out string reason))
+                    {
+                        ShowToast($"{spName}の生産を予約しました！");
+                        RefreshFactoryContent();
+                        RefreshFactoryQueue();
+                        RefreshTopBar();
+                    }
+                    else
+                    {
+                        ShowToast(reason);
+                    }
+                });
+            }
+            RefreshFactoryQueue();
+        }
+
+        private void RefreshFactoryQueue()
+        {
+            if (_factoryQueueText == null) return;
+            if (_sim.Factory.Queue.Count == 0)
+            {
+                _factoryQueueText.text = $"生産予約: なし  |  累計生産数: {_sim.Factory.TotalProducedCount}体";
+                return;
+            }
+            var cur = _sim.Factory.Queue[0];
+            string spName = _sim.Config.Species.TryGetValue(cur.SpeciesId, out var sp) ? sp.name : cur.SpeciesId;
+            float pct = Mathf.Clamp01(cur.ProgressSec / Mathf.Max(0.1f, cur.DurationSec)) * 100f;
+            _factoryQueueText.text = $"生産中: {spName} ({pct:F0}%)  |  待機列: {_sim.Factory.Queue.Count}件  |  累計: {_sim.Factory.TotalProducedCount}体";
+        }
+
+        private void BuildResourceModal()
+        {
+            _resourceModal = CreateCenteredModal("ResourceModal", "資材在庫・生産チェーン診断", 580f, 410f, out Transform body);
+            _resourceDetailText = CreateText(body, "Detail", "", 14, Color.white, 540, 340);
+            _resourceDetailText.alignment = TextAnchor.UpperLeft;
+            _resourceModal.SetActive(false);
+        }
+
+        private void RefreshResourceDetail()
+        {
+            if (_resourceDetailText == null) return;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("【倉庫在庫・生産流通サマリー】");
+            foreach (var r in _sim.Config.ResourceOrder)
+            {
+                int stock = _sim.GetTotalStock(r.id);
+                _sim.FlowStats.TryGetValue(r.id, out var fl);
+                string diag = stock <= 2 ? $"  ※{_sim.GetShortageDiagnosis(r.id)}" : "";
+                sb.AppendLine($"・{r.name}: {stock}  (採集:{fl?.Gathered ?? 0} 加工:{fl?.Processed ?? 0} 消費:{fl?.Consumed ?? 0}){diag}");
+            }
+            sb.AppendLine();
+            sb.AppendLine("【生産チェーン】");
+            sb.AppendLine("森林 → 原木 → 木材加工所 → 木材（建築用）");
+            sb.AppendLine("農地 → ころも麦 → 粉ひき小屋 → ころも粉（食料・えび生産）");
+            sb.AppendLine("水源 → 原水 → 水加工施設 → ぷるぷる水（生活・えび生産）");
+            sb.AppendLine("採石場/岩 → 原石 → 結晶精製所 → 生命結晶（えび生産）");
+            _resourceDetailText.text = sb.ToString();
+        }
+
+        private void BuildShrimpListModal()
+        {
+            _shrimpListModal = CreateCenteredModal("ShrimpListModal", "えび住民一覧と担当作業", 600f, 430f, out Transform body);
+            _shrimpListContent = CreateScrollArea(body, Vector2.zero, Vector2.zero);
+            _shrimpListModal.SetActive(false);
+        }
+
+        private void RefreshShrimpList()
+        {
+            if (_shrimpListContent == null) return;
+            for (int i = _shrimpListContent.childCount - 1; i >= 0; i--)
+                Destroy(_shrimpListContent.GetChild(i).gameObject);
+
+            for (int i = 0; i < Mathf.Min(_sim.Shrimp.Count, 80); i++)
+            {
+                var agent = _sim.Shrimp[i];
+                var row = CreatePanel(_shrimpListContent, $"Sh_{agent.Id}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
+                row.AddComponent<LayoutElement>().preferredHeight = 46f;
+                var hlg = row.AddComponent<HorizontalLayoutGroup>();
+                hlg.padding = new RectOffset(8, 8, 4, 4);
+                hlg.spacing = 6;
+                hlg.childControlWidth = false;
+                hlg.childControlHeight = true;
+
+                string spName = _sim.Config.Species.TryGetValue(agent.SpeciesId, out var sp) ? sp.name : agent.SpeciesId;
+                CreateText(row.transform, "Info", $"{agent.Name}({spName}) [{agent.StatusText}] 空腹:{agent.Hunger:F0}% 疲労:{agent.Fatigue:F0}%", 12, Color.white, 390);
+                int sid = agent.Id;
+                CreateButton(row.transform, "注目", new Color(0.28f, 0.46f, 0.64f), 64, () =>
+                {
+                    var target = _sim.GetShrimp(sid);
+                    if (target != null)
+                    {
+                        _cameraCtrl.CenterOnGrid(target.GridPos.x, target.GridPos.y, 4.5f);
+                        _renderer.SelectedShrimpId = sid;
+                        _renderer.SelectedBuildingId = -1;
+                        CloseAllModals();
+                        RefreshInspector();
+                    }
+                });
+                CreateButton(row.transform, "担当切替", new Color(0.42f, 0.46f, 0.32f), 82, () =>
+                {
+                    var target = _sim.GetShrimp(sid);
+                    if (target != null)
+                    {
+                        target.AssignedJob = (JobType)(((int)target.AssignedJob + 1) % 6);
+                        RefreshShrimpList();
+                    }
+                });
+            }
+        }
+
+        private void BuildHelpModal()
+        {
+            _helpModal = CreateCenteredModal("HelpModal", "えび箱庭 — 遊び方・操作ガイド", 560f, 380f, out Transform body);
+            var txt = CreateText(
+                body,
+                "HelpBody",
+                "1. えびたちは自律的に採集・運搬・加工・建築・食事・睡眠を行います。\n" +
+                "2. 下部の「建築メニュー」から木材加工所・農地・粉ひき小屋・水加工施設・結晶精製所などを配置すると、\n" +
+                "   えびたちが倉庫から資材を運び、建物を完成させます。\n" +
+                "3. 資材が揃ったら「えび生産工場」から4体目以降のえびを生産できます。\n\n" +
+                "【PC操作】ドラッグ/WASDでカメラ移動、ホイールで拡大縮小、左クリックで選択・配置指定\n" +
+                "【スマホ操作】1本指ドラッグで移動、2本指ピンチで拡大縮小、タップで選択\n" +
+                "【検証機能】上部の「開発」ボタンからキャラクター/素材ビューアー・負荷検証が可能です。",
+                14,
+                Color.white,
+                520,
+                290);
+            txt.alignment = TextAnchor.UpperLeft;
+            _helpModal.SetActive(false);
+        }
+
+        private void BuildInspectorPanel()
+        {
+            _inspectorPanel = CreatePanel(_safeAreaRoot, "InspectorPanel", new Color(0.11f, 0.15f, 0.21f, 0.92f));
+            _inspectorRt = _inspectorPanel.GetComponent<RectTransform>();
+            var rt = _inspectorRt;
+            rt.anchorMin = new Vector2(1f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-12f, 12f);
+            rt.sizeDelta = new Vector2(310f, 210f);
+
+            _inspectorTitle = CreateText(_inspectorPanel.transform, "Title", "詳細情報", 15, new Color(1f, 0.9f, 0.55f), 286, 26);
+            var trt = _inspectorTitle.GetComponent<RectTransform>();
+            trt.anchorMin = new Vector2(0f, 1f);
+            trt.anchorMax = new Vector2(1f, 1f);
+            trt.pivot = new Vector2(0.5f, 1f);
+            trt.anchoredPosition = new Vector2(0f, -8f);
+
+            _inspectorBody = CreateText(_inspectorPanel.transform, "Body", "", 13, Color.white, 286, 120);
+            var brt = _inspectorBody.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0f, 1f);
+            brt.anchorMax = new Vector2(1f, 1f);
+            brt.pivot = new Vector2(0.5f, 1f);
+            brt.anchoredPosition = new Vector2(0f, -36f);
+            _inspectorBody.alignment = TextAnchor.UpperLeft;
+
+            var actGo = new GameObject("Actions");
+            actGo.transform.SetParent(_inspectorPanel.transform, false);
+            var art = actGo.AddComponent<RectTransform>();
+            art.anchorMin = new Vector2(0f, 0f);
+            art.anchorMax = new Vector2(1f, 0f);
+            art.pivot = new Vector2(0.5f, 0f);
+            art.anchoredPosition = new Vector2(0f, 8f);
+            art.sizeDelta = new Vector2(-16f, 36f);
+            var hlg = actGo.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 6;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            _inspectorActions = actGo.transform;
+
+            _inspectorPanel.SetActive(false);
+        }
+
+        private void BuildToastBanner()
+        {
+            var toastPanel = CreatePanel(_safeAreaRoot, "Toast", new Color(0.08f, 0.12f, 0.18f, 0.92f));
+            var rt = toastPanel.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -76f);
+            rt.sizeDelta = new Vector2(540f, 38f);
+            _toastText = CreateText(toastPanel.transform, "Text", "", 14, new Color(1f, 0.96f, 0.72f), 520, 32);
+            toastPanel.SetActive(false);
+        }
+
+        public void ShowToast(string msg)
+        {
+            if (_toastText == null) return;
+            _toastText.text = msg;
+            _toastText.transform.parent.gameObject.SetActive(true);
+            _toastTimer = 3.2f;
+        }
+
+        private void RefreshAllUI()
+        {
+            RefreshTopBar();
+            RefreshInspector();
+        }
+
+        private void RefreshTopBar()
+        {
+            if (_sim == null || _topSummaryText == null) return;
+            string speedLabel = _sim.SimSpeed <= 0f ? "⏸" : $"{_sim.SimSpeed:F0}x";
+            string goalText = _sim.IsStageCleared
+                ? "Stage1達成!"
+                : $"目標:{_sim.CurrentStage.clearTargetPopulation}体&{_sim.CurrentStage.clearTargetSatisfaction:F0}%";
+            _topSummaryText.text = $"えび:{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()} | 満足:{_sim.AverageSatisfaction:F0}% | {goalText} | {_sim.Day}日({speedLabel})";
+            _topResourcesText.text =
+                $"木:{_sim.GetTotalStock("lumber")} 粉:{_sim.GetTotalStock("koromo_flour")} " +
+                $"水:{_sim.GetTotalStock("purupuru_water")} 晶:{_sim.GetTotalStock("life_crystal")} 水路:{_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}";
+
+            if (_taskbarMiniText != null)
+            {
+                string clr = _sim.IsStageCleared ? "★クリア済" : $"目標{_sim.Shrimp.Count}/{_sim.CurrentStage.clearTargetPopulation}";
+                _taskbarMiniText.text = $"水郷 | { _sim.Shrimp.Count }体(満足{_sim.AverageSatisfaction:F0}%) | 木:{_sim.GetTotalStock("lumber")} | {clr} ({speedLabel})";
+            }
+        }
+
+        private void RefreshBuildConfirmLabel()
+        {
+            if (_buildConfirmLabel == null || !_cameraCtrl.IsBuildMode) return;
+            _sim.Config.Buildings.TryGetValue(_cameraCtrl.ActiveBuildDefId, out var def);
+            string okStr = _cameraCtrl.CanPlaceAtPreview() ? "配置可" : "配置不可";
+            _buildConfirmLabel.text = $"{def?.name} ({_cameraCtrl.PreviewTile.x},{_cameraCtrl.PreviewTile.y}) [{okStr}]";
+        }
+
+        private void RefreshInspector()
+        {
+            if (_inspectorPanel == null) return;
+            for (int i = _inspectorActions.childCount - 1; i >= 0; i--)
+                Destroy(_inspectorActions.GetChild(i).gameObject);
+
+            if (_renderer.SelectedShrimpId >= 0)
+            {
+                var s = _sim.GetShrimp(_renderer.SelectedShrimpId);
+                if (s != null)
+                {
+                    _inspectorPanel.SetActive(true);
+                    string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
+                    _inspectorTitle.text = $"{s.Name} ({spName})";
+                    string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
+                    _inspectorBody.text =
+                        $"状態: {s.StatusText}\n" +
+                        $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2}\n" +
+                        $"所持品: {carry}\n" +
+                        $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%";
+                    CreateButton(_inspectorActions, "担当変更", new Color(0.32f, 0.46f, 0.56f), 90, () =>
+                    {
+                        s.AssignedJob = (JobType)(((int)s.AssignedJob + 1) % 6);
+                        RefreshInspector();
+                    });
+                    CreateButton(_inspectorActions, "ケアする", new Color(0.28f, 0.58f, 0.46f), 90, () =>
+                    {
+                        _sim.CareForShrimp(s.Id);
+                        ShowToast($"{s.Name} を励まして体力・満足度を回復しました");
+                        RefreshInspector();
+                    });
+                    return;
+                }
+            }
+
+            if (_renderer.SelectedBuildingId >= 0)
+            {
+                var b = _sim.GetBuilding(_renderer.SelectedBuildingId);
+                if (b != null && _sim.Config.Buildings.TryGetValue(b.DefId, out var def))
+                {
+                    _inspectorPanel.SetActive(true);
+                    _inspectorTitle.text = $"{def.name} [{BuildingStateToJapanese(b.State)}]";
+                    string extra = "";
+                    if (b.State == BuildingState.Planned || b.State == BuildingState.UnderConstruction)
+                    {
+                        float pct = Mathf.Clamp01(b.BuildProgress / Mathf.Max(0.1f, b.BuildTimeSec)) * 100f;
+                        extra = $"建築進捗: {pct:F0}%\n";
+                        foreach (var c in def.buildCost)
+                            extra += $"  {_sim.Config.GetResourceName(c.resourceId)}: {b.GetDelivered(c.resourceId)}/{c.amount}\n";
+                    }
+                    else if (b.DefId == "warehouse")
+                    {
+                        extra = $"保管合計: {b.GetTotalStored()}/{def.storageCapacity}";
+                    }
+                    else if (def.category == "process")
+                    {
+                        extra = $"原料バッファ: {b.InputBufferCount}  生産物バッファ: {b.OutputBufferCount}";
+                    }
+                    else if (b.DefId == "factory")
+                    {
+                        extra = $"生産キュー: {_sim.Factory.Queue.Count}件 / 累計: {_sim.Factory.TotalProducedCount}体";
+                    }
+                    _inspectorBody.text = $"{def.description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
+
+                    if (b.DefId == "factory")
+                    {
+                        CreateButton(_inspectorActions, "生産画面を開く", new Color(0.75f, 0.34f, 0.38f), 120, () =>
+                        {
+                            RefreshFactoryContent();
+                            ToggleModal(_factoryModal);
+                        });
+                    }
+                    else if (b.State == BuildingState.Active || b.State == BuildingState.Paused)
+                    {
+                        CreateButton(_inspectorActions, b.IsEnabled ? "稼働停止" : "稼働再開", new Color(0.45f, 0.40f, 0.32f), 100, () =>
+                        {
+                            b.IsEnabled = !b.IsEnabled;
+                            RefreshInspector();
+                        });
+                    }
+                    return;
+                }
+            }
+
+            _inspectorPanel.SetActive(false);
+        }
+
+        private void ToggleModal(GameObject modal)
+        {
+            bool next = !modal.activeSelf;
+            CloseAllModals();
+            modal.SetActive(next);
+            if (next && modal == _resourceModal) RefreshResourceDetail();
+        }
+
+        private void CloseAllModals()
+        {
+            _buildDrawer.SetActive(false);
+            _factoryModal.SetActive(false);
+            _resourceModal.SetActive(false);
+            _shrimpListModal.SetActive(false);
+            _helpModal.SetActive(false);
+            if (_upgradeModal != null) _upgradeModal.SetActive(false);
+            if (_automationModal != null) _automationModal.SetActive(false);
+            if (_clearModal != null) _clearModal.SetActive(false);
+        }
+
+        private string FormatCost(List<ResourceAmount> cost)
+        {
+            if (cost == null || cost.Count == 0) return "無料";
+            var parts = new List<string>();
+            foreach (var c in cost) parts.Add($"{_sim.Config.GetResourceName(c.resourceId)}x{c.amount}");
+            return string.Join(" ", parts);
+        }
+
+        private static string JobToJapanese(JobType j)
+        {
+            switch (j)
+            {
+                case JobType.Auto: return "おまかせ";
+                case JobType.Gather: return "採集";
+                case JobType.Haul: return "運搬";
+                case JobType.Build: return "建築";
+                case JobType.Process: return "加工";
+                case JobType.Farm: return "農作業";
+                default: return "おまかせ";
+            }
+        }
+
+        private static string BuildingStateToJapanese(BuildingState s)
+        {
+            switch (s)
+            {
+                case BuildingState.Planned: return "建築予定";
+                case BuildingState.UnderConstruction: return "建築中";
+                case BuildingState.Active: return "稼働中";
+                case BuildingState.Paused: return "停止中";
+                default: return s.ToString();
+            }
+        }
+
+        // UI construction helpers
+        private static GameObject CreatePanel(Transform parent, string name, Color color)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = color;
+            return go;
+        }
+
+        private GameObject CreateCenteredModal(string name, string title, float w, float h, out Transform body)
+        {
+            var modal = CreatePanel(_safeAreaRoot, name, new Color(0.10f, 0.14f, 0.20f, 0.96f));
+            var rt = modal.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(w, h);
+
+            var titleText = CreateText(modal.transform, "Title", title, 17, new Color(1f, 0.9f, 0.55f), w - 90f, 30f);
+            var trt = titleText.GetComponent<RectTransform>();
+            trt.anchorMin = new Vector2(0f, 1f);
+            trt.anchorMax = new Vector2(1f, 1f);
+            trt.pivot = new Vector2(0f, 1f);
+            trt.anchoredPosition = new Vector2(14f, -10f);
+
+            var closeBtn = CreateButton(modal.transform, "閉じる", new Color(0.55f, 0.26f, 0.28f), 74, () => modal.SetActive(false), 30f);
+            var crt = closeBtn.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(1f, 1f);
+            crt.anchorMax = new Vector2(1f, 1f);
+            crt.pivot = new Vector2(1f, 1f);
+            crt.anchoredPosition = new Vector2(-10f, -8f);
+
+            var bodyGo = new GameObject("Body");
+            bodyGo.transform.SetParent(modal.transform, false);
+            var brt = bodyGo.AddComponent<RectTransform>();
+            brt.anchorMin = Vector2.zero;
+            brt.anchorMax = Vector2.one;
+            brt.offsetMin = new Vector2(14f, 12f);
+            brt.offsetMax = new Vector2(-14f, -46f);
+            body = bodyGo.transform;
+            return modal;
+        }
+
+        private static Transform CreateScrollArea(Transform parent, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            var scrollGo = new GameObject("ScrollView");
+            scrollGo.transform.SetParent(parent, false);
+            var srt = scrollGo.AddComponent<RectTransform>();
+            srt.anchorMin = Vector2.zero;
+            srt.anchorMax = Vector2.one;
+            srt.offsetMin = offsetMin;
+            srt.offsetMax = offsetMax;
+            var sr = scrollGo.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            scrollGo.AddComponent<RectMask2D>();
+
+            var contentGo = new GameObject("Content");
+            contentGo.transform.SetParent(scrollGo.transform, false);
+            var crt = contentGo.AddComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0f, 1f);
+            crt.anchorMax = new Vector2(1f, 1f);
+            crt.pivot = new Vector2(0.5f, 1f);
+            crt.sizeDelta = new Vector2(0f, 0f);
+            var vlg = contentGo.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 6;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            var csf = contentGo.AddComponent<ContentSizeFitter>();
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            sr.content = crt;
+            return contentGo.transform;
+        }
+
+        private static Text CreateText(Transform parent, string name, string content, int fontSize, Color color, float width, float height = 36f)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(width, height);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = width;
+            le.preferredHeight = height;
+
+            var txt = go.AddComponent<Text>();
+            txt.font = UIFontHelper.GetJapaneseFont();
+            txt.fontSize = fontSize;
+            txt.color = color;
+            txt.text = content;
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.horizontalOverflow = HorizontalWrapMode.Wrap;
+            txt.verticalOverflow = VerticalWrapMode.Overflow;
+            return txt;
+        }
+
+        private static Button CreateButton(Transform parent, string label, Color bg, float width, Action onClick, float height = 36f)
+        {
+            var go = new GameObject("Btn_" + label);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(width, height);
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = width;
+            le.preferredHeight = height;
+
+            var img = go.AddComponent<Image>();
+            img.color = bg;
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.onClick.AddListener(() => onClick?.Invoke());
+
+            var tGo = new GameObject("Label");
+            tGo.transform.SetParent(go.transform, false);
+            var trt = tGo.AddComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(6f, 2f);
+            trt.offsetMax = new Vector2(-6f, -2f);
+            var txt = tGo.AddComponent<Text>();
+            txt.font = UIFontHelper.GetJapaneseFont();
+            txt.fontSize = 14;
+            txt.color = Color.white;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.text = label;
+            return btn;
+        }
+    }
+}

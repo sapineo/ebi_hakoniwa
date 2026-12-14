@@ -1,0 +1,100 @@
+{
+  "species": [
+    {
+      "id": "ebifly",
+      "name": "えび",
+      "role": "Worker",
+      "description": "基本種のえび。バランスの良い働き者で、ころものおふとんがトレードマーク。",
+      "assetPrefix": "shrimp_ebifly",
+      "moveSpeed": 2.4,
+      "workSpeed": 1.0,
+      "carryCapacity": 2,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "commander_ebi",
+      "name": "指揮官えび",
+      "role": "Commander",
+      "description": "村の発展方針を考え、住宅や生産・生活施設の建築予定を自動で指示してくれるえび。",
+      "assetPrefix": "shrimp_commander_ebi",
+      "moveSpeed": 2.3,
+      "workSpeed": 1.15,
+      "carryCapacity": 2,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "traffic_ebi",
+      "name": "交通えび",
+      "role": "Traffic",
+      "description": "えびたちの移動と渋滞を監視し、必要な場所へ水路を自動で敷設・バイパス化してくれるえび。",
+      "assetPrefix": "shrimp_traffic_ebi",
+      "moveSpeed": 2.8,
+      "workSpeed": 1.1,
+      "carryCapacity": 2,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "mama_ebi",
+      "name": "ままえび",
+      "role": "Mama",
+      "description": "倉庫の余剰資材と住居空きを確認し、えび生産工場へ新しいえびの生産を自動で頼んでくれるえび。",
+      "assetPrefix": "shrimp_mama_ebi",
+      "moveSpeed": 2.25,
+      "workSpeed": 1.2,
+      "carryCapacity": 3,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "sakuraebi",
+      "name": "さくらえび",
+      "role": "Worker",
+      "description": "桜色のころもをまとったえび。移動が少し軽快。",
+      "assetPrefix": "shrimp_sakuraebi",
+      "moveSpeed": 2.7,
+      "workSpeed": 1.05,
+      "carryCapacity": 2,
+      "prototypePath": "Prototypes/sakuraebi_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "black_tiger",
+      "name": "ぶらっくたいがー",
+      "role": "Worker",
+      "description": "しましま模様が凛々しいえび。資材運搬と建築が得意。",
+      "assetPrefix": "shrimp_black_tiger",
+      "moveSpeed": 2.3,
+      "workSpeed": 1.2,
+      "carryCapacity": 3,
+      "prototypePath": "Prototypes/black_tiger_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "kurumaebi",
+      "name": "くるまえび",
+      "role": "Worker",
+      "description": "紅白のしま模様が華やかなえび。農作業と加工が得意。",
+      "assetPrefix": "shrimp_kurumaebi",
+      "moveSpeed": 2.5,
+      "workSpeed": 1.15,
+      "carryCapacity": 2,
+      "prototypePath": "Prototypes/kurumaebi_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "ise_ebi",
+      "name": "いせえび",
+      "role": "Worker",
+      "description": "重厚な赤い甲殻のえび。高い作業熟練と運搬力を持つ。",
+      "assetPrefix": "shrimp_ise_ebi",
+      "moveSpeed": 2.2,
+      "workSpeed": 1.35,
+      "carryCapacity": 4,
+      "prototypePath": "Prototypes/ise_ebi_proto",
+      "unlockedByDefault": true
+    }
+  ]
+}

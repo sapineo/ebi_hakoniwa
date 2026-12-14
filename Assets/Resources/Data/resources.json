@@ -1,0 +1,76 @@
+{
+  "resources": [
+    {
+      "id": "raw_wood",
+      "name": "原木",
+      "category": "raw",
+      "colorHex": "#8B5A2B",
+      "edible": false,
+      "foodValue": 0,
+      "initialAmount": 8
+    },
+    {
+      "id": "lumber",
+      "name": "木材",
+      "category": "processed",
+      "colorHex": "#D29B56",
+      "edible": false,
+      "foodValue": 0,
+      "initialAmount": 24
+    },
+    {
+      "id": "koromo_wheat",
+      "name": "ころも麦",
+      "category": "raw",
+      "colorHex": "#E8B948",
+      "edible": true,
+      "foodValue": 30,
+      "initialAmount": 10
+    },
+    {
+      "id": "koromo_flour",
+      "name": "ころも粉",
+      "category": "processed",
+      "colorHex": "#FFF1B8",
+      "edible": true,
+      "foodValue": 65,
+      "initialAmount": 16
+    },
+    {
+      "id": "raw_water",
+      "name": "原水",
+      "category": "raw",
+      "colorHex": "#4CA8E0",
+      "edible": false,
+      "foodValue": 0,
+      "initialAmount": 8
+    },
+    {
+      "id": "purupuru_water",
+      "name": "ぷるぷる水",
+      "category": "processed",
+      "colorHex": "#8CE4FF",
+      "edible": true,
+      "foodValue": 20,
+      "initialAmount": 16
+    },
+    {
+      "id": "raw_stone",
+      "name": "原石",
+      "category": "raw",
+      "colorHex": "#8E96A0",
+      "edible": false,
+      "foodValue": 0,
+      "initialAmount": 8
+    },
+    {
+      "id": "life_crystal",
+      "name": "生命結晶",
+      "category": "processed",
+      "colorHex": "#6EE7F9",
+      "edible": false,
+      "foodValue": 0,
+      "initialAmount": 4
+    }
+  ]
+}
