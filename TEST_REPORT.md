@@ -16,18 +16,21 @@
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
 - 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **14 / 14 全件合格（失敗 0 / スキップ 0 / 所要時間 0.764s）**
-  - 既存 9 件（Phase 1.5–2）すべて合格（`ColonyFullGrowth_3To10_NoCheats` は水路オフ減速下でも `923.2` シミュレーション秒・6日目で人口 10 体達成）
-  - **新規 Stage 1 テスト 5 件**:
-    1. `Waterway_SpeedAndCongestion_AndThreeLayerDataModel` — **Passed**（3層データモデル、`FindPath3D`、地上限定UIゲート、水路加速・オフ水路低速、渋滞減速＆交通種耐性を検証）
-    2. `Resident_Immortality_Immobilization_AndRecovery` — **Passed**（体力0・不満MAXで死亡せず `Immobilized` へ移行し、`CareForShrimp` 等で復帰することを検証）
-    3. `SpeciesUpgradeTree_AppliesSharedBonuses_AndPersists` — **Passed**（`ebifly_t1_swim` 解放の資材消費・同種族全体共有適用・他種非影響・Save v2 往復を検証）
-    4. `AutomationRoles_FullIdleGrowth_AndDisableToggles` — **Passed**（`AllowAutoBuild/Waterway/Produce` OFF による禁止尊重、および ON 時の指揮官/交通/まま自律動作を検証）
-    5. `Stage1_ClearCondition_FullPlaythrough` — **Passed**（工場から専門職3種を生産・自律発展し、人口 `>= 20`・平均満足度 `>= 80%`・行動不能 `0` で `IsStageCleared == true` 達成）
+- 結果: **21 / 21 全件合格（失敗 0 / スキップ 0 / 所要時間 3.103s）**
+  - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
+  - **監査対応・無チート化＆回帰テスト 8 件**:
+    1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）
+    2. `IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding` — **Passed**（1時間実時間相当で 完全放置=健康維持>=55% / 指揮官のみ=`koromo_flour<200`蓄積抑制 / 指揮官+まま＆まま+指揮官=両方クリア達成）
+    3. `OfflineProgress_ScalesUpTo24Hours_AndRespectsPause` — **Passed**（10分・1時間・8時間・24時間比例進行＋48時間時の24時間上限＋一時停止 `0x` 無進行）
+    4. `SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved` — **Passed**（水路全撤去維持・`0x`一時停止維持・運搬移動状態復元）
+    5. `SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines` — **Passed**（破損JSON/`schemaVersion=99` 拒否＋原本無傷退避）
+    6. `StageClear_RequiresContinuousHold_AndDayTimeSynced` — **Passed**（クリア条件割れ時即リセット＋`Day`/`TimeOfDay` 完全同期）
+    7. `Factory_UnifiedHousingCap_FoodReserve_AndMultiFactoryParallel` — **Passed**（手動生産の住宅制限・食料予備保護・2工場同時並列生産）
+    8. `TrafficShrimp_BuildsWaterwaysOnlyOnDemand` — **Passed**（無需要時0マス拡張・歩行負荷検知時ピンポイント敷設）
 
 ### C. Windows x64 ビルド & Android APK 再ビルド
-- Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe) (`667,136` bytes ランチャ＋最新PlayerData)
-- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,988,249` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
+- Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)
+- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,989,965` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
 
 ### D. Windows GPU 実画面 & Stage 1 UI 目視検証
 `Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み:

@@ -438,6 +438,7 @@ namespace EbiHakoniwa.Presentation
             CreateButton(_topRow1, "保存", new Color(0.25f, 0.42f, 0.62f), 46, () =>
             {
                 bool ok = SaveManager.SaveAtomic(_sim);
+                if (ok) GetComponent<GameBootstrap>()?.NotifyManualSaveConfirmed();
                 ShowToast(ok ? "箱庭を保存しました" : "保存に失敗しました");
             });
             CreateButton(_topRow1, "読込", new Color(0.32f, 0.38f, 0.54f), 46, () =>

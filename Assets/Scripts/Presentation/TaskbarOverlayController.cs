@@ -87,6 +87,7 @@ namespace EbiHakoniwa.Presentation
         {
             if (IsTaskbarMode == enabled) return;
             IsTaskbarMode = enabled;
+            Application.targetFrameRate = enabled ? 24 : 60;
 
             if (applyOsWindowChange)
             {
@@ -106,14 +107,11 @@ namespace EbiHakoniwa.Presentation
 
             if (dock)
             {
-                if (!_hasSavedWindowState)
-                {
-                    _savedStyle = GetWindowLong(hwnd, GWL_STYLE);
-                    GetWindowRect(hwnd, out _savedRect);
-                    _savedResW = Mathf.Max(640, Screen.width);
-                    _savedResH = Mathf.Max(480, Screen.height);
-                    _hasSavedWindowState = true;
-                }
+                _savedStyle = GetWindowLong(hwnd, GWL_STYLE);
+                GetWindowRect(hwnd, out _savedRect);
+                _savedResW = Mathf.Max(640, Screen.width);
+                _savedResH = Mathf.Max(480, Screen.height);
+                _hasSavedWindowState = true;
 
                 Screen.SetResolution(DockWidth, DockHeight, FullScreenMode.Windowed);
                 int borderless = (_savedStyle & ~(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP;

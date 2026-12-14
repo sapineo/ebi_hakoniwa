@@ -25,7 +25,7 @@
       "colorHex": "#E8B948",
       "edible": true,
       "foodValue": 30,
-      "initialAmount": 10
+      "initialAmount": 12
     },
     {
       "id": "koromo_flour",
@@ -34,7 +34,7 @@
       "colorHex": "#FFF1B8",
       "edible": true,
       "foodValue": 65,
-      "initialAmount": 16
+      "initialAmount": 20
     },
     {
       "id": "raw_water",
@@ -52,7 +52,7 @@
       "colorHex": "#8CE4FF",
       "edible": true,
       "foodValue": 20,
-      "initialAmount": 16
+      "initialAmount": 20
     },
     {
       "id": "raw_stone",

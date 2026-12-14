@@ -57,6 +57,14 @@ namespace EbiHakoniwa.Simulation
         public int facing;
         public int homeBuildingId;
         public int assignedJob;
+        public int activityState;
+        public int targetBuildingId = -1;
+        public int targetTileX = -1;
+        public int targetTileY = -1;
+        public string pendingResourceId;
+        public int pendingAmount;
+        public float actionTimer;
+        public string statusText;
         public string carriedResourceId;
         public int carriedAmount;
         public float hunger;
@@ -67,6 +75,15 @@ namespace EbiHakoniwa.Simulation
         public int currentLayer;
         public float happiness;
         public float workSkill;
+    }
+
+    public enum SaveLoadStatus
+    {
+        Loaded = 0,
+        LoadedFromBackup = 1,
+        NotFound = 2,
+        FailedCorrupt = 3,
+        FailedUnsupportedVersion = 4
     }
 
     [Serializable]
@@ -81,7 +98,7 @@ namespace EbiHakoniwa.Simulation
     [Serializable]
     public class SaveDataV1
     {
-        public int schemaVersion = 2;
+        public int schemaVersion = 3;
         public string savedAtIso;
         public string stageId = "stage1_koromo_canal";
         public bool isStageCleared;
@@ -94,6 +111,7 @@ namespace EbiHakoniwa.Simulation
         public int day;
         public float timeOfDay;
         public float simSpeed;
+        public bool hasSimSpeed;
         public int nextBuildingId;
         public int nextShrimpId;
         public int nextOrderId;
@@ -111,7 +129,7 @@ namespace EbiHakoniwa.Simulation
 
     public static class SaveManager
     {
-        public const int CurrentSchemaVersion = 2;
+        public const int CurrentSchemaVersion = 3;
         public static string LastLoadedSavedAtIso { get; private set; }
 
         public static string DefaultSavePath =>
@@ -160,28 +178,87 @@ namespace EbiHakoniwa.Simulation
 
         public static bool TryLoadWithBackup(SimulationEngine sim, string path, out bool usedBackup, out string message)
         {
-            usedBackup = false;
+            bool ok = TryLoadWithStatus(sim, path, out var status, out message);
+            usedBackup = status == SaveLoadStatus.LoadedFromBackup;
+            return ok;
+        }
+
+        public static bool TryLoadWithStatus(SimulationEngine sim, string path, out SaveLoadStatus status, out string message)
+        {
             string target = string.IsNullOrEmpty(path) ? DefaultSavePath : path;
             string bak = BackupPathFor(target);
+            bool hasPrimary = File.Exists(target);
+            bool hasBak = File.Exists(bak);
+            message = string.Empty;
 
-            if (TryLoadFile(sim, target, out message))
-                return true;
-
-            if (File.Exists(bak) && TryLoadFile(sim, bak, out var bakMsg))
+            if (!hasPrimary && !hasBak)
             {
-                usedBackup = true;
-                message = $"メインセーブが破損していたためバックアップから復元しました ({bakMsg})";
+                status = SaveLoadStatus.NotFound;
+                message = "セーブファイルが存在しません。";
+                return false;
+            }
+
+            SaveLoadStatus primaryErrStatus = SaveLoadStatus.NotFound;
+            if (hasPrimary && TryLoadFile(sim, target, out primaryErrStatus, out message))
+            {
+                status = SaveLoadStatus.Loaded;
                 return true;
             }
+
+            SaveLoadStatus bakErrStatus = SaveLoadStatus.NotFound;
+            string bakMsg = string.Empty;
+            if (hasBak && TryLoadFile(sim, bak, out bakErrStatus, out bakMsg))
+            {
+                status = SaveLoadStatus.LoadedFromBackup;
+                message = $"メインセーブの読込に失敗したためバックアップから復元しました ({bakMsg})";
+                return true;
+            }
+            else if (hasBak && string.IsNullOrEmpty(message))
+            {
+                message = bakMsg;
+            }
+
+            if (primaryErrStatus == SaveLoadStatus.FailedUnsupportedVersion || bakErrStatus == SaveLoadStatus.FailedUnsupportedVersion)
+                status = SaveLoadStatus.FailedUnsupportedVersion;
+            else
+                status = SaveLoadStatus.FailedCorrupt;
 
             return false;
         }
 
-        private static bool TryLoadFile(SimulationEngine sim, string filePath, out string message)
+        public static string QuarantineCorruptFile(string savePath = null)
+        {
+            string target = string.IsNullOrEmpty(savePath) ? DefaultSavePath : savePath;
+            string stamp = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
+            string dest = string.Empty;
+            try
+            {
+                if (File.Exists(target))
+                {
+                    dest = $"{target}.quarantine_{stamp}.bak";
+                    File.Copy(target, dest, overwrite: false);
+                }
+                string bak = BackupPathFor(target);
+                if (File.Exists(bak))
+                {
+                    string bakDest = $"{bak}.quarantine_{stamp}.bak";
+                    File.Copy(bak, bakDest, overwrite: false);
+                    if (string.IsNullOrEmpty(dest)) dest = bakDest;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SaveManager] Quarantine copy failed: {ex.Message}");
+            }
+            return dest;
+        }
+
+        private static bool TryLoadFile(SimulationEngine sim, string filePath, out SaveLoadStatus status, out string message)
         {
             message = string.Empty;
             if (!File.Exists(filePath))
             {
+                status = SaveLoadStatus.NotFound;
                 message = "セーブファイルが存在しません。";
                 return false;
             }
@@ -191,6 +268,7 @@ namespace EbiHakoniwa.Simulation
                 string json = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
                 if (string.IsNullOrWhiteSpace(json))
                 {
+                    status = SaveLoadStatus.FailedCorrupt;
                     message = "空のセーブファイルです。";
                     return false;
                 }
@@ -198,23 +276,27 @@ namespace EbiHakoniwa.Simulation
                 var data = JsonUtility.FromJson<SaveDataV1>(json);
                 if (data == null || data.schemaVersion <= 0 || data.buildings == null || data.shrimp == null)
                 {
+                    status = SaveLoadStatus.FailedCorrupt;
                     message = "セーブデータの構造が不正です。";
                     return false;
                 }
 
                 if (data.schemaVersion > CurrentSchemaVersion)
                 {
+                    status = SaveLoadStatus.FailedUnsupportedVersion;
                     message = $"未対応のセーブバージョンです (v{data.schemaVersion})";
                     return false;
                 }
 
                 LastLoadedSavedAtIso = data.savedAtIso;
                 sim.RestoreFromSaveData(data);
+                status = SaveLoadStatus.Loaded;
                 message = $"ロード成功 (v{data.schemaVersion}, Day {data.day})";
                 return true;
             }
             catch (Exception ex)
             {
+                status = SaveLoadStatus.FailedCorrupt;
                 message = $"セーブ読み込み失敗: {ex.Message}";
                 return false;
             }

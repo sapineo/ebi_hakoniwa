@@ -15,8 +15,8 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
   - 水路システム（3層データ構造 `Underground / Surface / Elevated`＋Stage 1地上水路UI＋通過人数による渋滞減速・色/警告表示・経路回避・地上移動速度低下 `0.40x`）
   - 専門職えび（`commander_ebi` 指揮官えび / `traffic_ebi` 交通えび / `mama_ebi` ままえび）の早期生産レシピと自動行動、および各機能のプレイヤーON/OFF禁止トグル（`AutomationPolicy`）
   - 種族別・同種族全体共有の 3段階強化ツリー（`UpgradeTreeSystem` + `upgrade_trees.json`）
-  - Windows タスクバー常駐コンパクトモード（`TaskbarOverlayController` + `TaskbarMiniHud`）
-  - オフライン・バックグラウンド経過時間シミュレーション（`SaveManager` v2 + `SimulationEngine.ApplyOfflineProgress`）
+  - Windows タスクバー常駐コンパクトモード（`TaskbarOverlayController` + `TaskbarMiniHud`、常駐時24FPS省電力・開始直前のウィンドウ位置記録）
+  - バックグラウンド動作 (`Application.runInBackground = true`) ＋ 最大24時間適応オフライン進行・一時停止尊重・セーブ保護 (`SaveManager` v3 退避退護＋60秒自動保存)
 
 ---
 
@@ -26,7 +26,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全14件) | ロジック変更・機能追加時は必ずテスト追加＆全件合格を維持 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全21件) | ロジック変更・機能追加時は必ずテスト追加＆全件合格を維持 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -56,7 +56,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（14件）
+### EditMode 自動テスト（21件）
 ```powershell
 $p = Start-Process -FilePath "C:\Program Files\Unity20200101\6000.3.28f1\Editor\Unity.exe" -ArgumentList "-batchmode -nographics -projectPath c:\Users\PLAYER10\Projects\Ebi_hakoniwa -runTests -testPlatform EditMode -testResults c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\editmode_results.xml -logFile c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\UnityEditModeTest.log" -Wait -PassThru
 $p.ExitCode
@@ -92,4 +92,4 @@ python Tools\asset_pipeline\generate_stage1_placeholders.py
    - `Assets/Resources/Sprites/` の既存 `pixellab_*` ファイルと `asset_manifest.json` の `is_pixellab_generated: true` (55件) を上書き・削除しない。
    - `C:\Users\PLAYER10\Projects\EbiEscape` は引き続き **完全 Read-Only**。
    - APIキー・トークンを Git 管理対象に絶対に含めない。
-   - コミット前には必ず `EditMode` 全テスト (`14/14`+) の合格を確認すること。
+   - コミット前には必ず `EditMode` 全テスト (`21/21`+) の合格を確認すること。

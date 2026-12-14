@@ -577,81 +577,267 @@ namespace EbiHakoniwa.Tests
         }
 
         [Test]
-        public void Stage1_ClearCondition_FullPlaythrough()
+        public void Stage1_ClearCondition_FullPlaythrough_NoCheats()
         {
+            // Strict no-cheat playthrough: zero resource injection, zero instant buildings, zero auto-upgrades.
+            // Player only uses normal factory orders to produce Commander + Mama, then lets Stage 1 run autonomously.
             var sim = new SimulationEngine(_config, 1001);
             Assert.AreEqual("stage1_koromo_canal", sim.CurrentStage.id);
             Assert.IsFalse(sim.IsStageCleared);
 
-            // Produce the 3 specialist roles from factory + keep colony thriving cleanly in autonomous mode
             var factory = sim.Buildings.Find(b => b.DefId == "factory");
             Assert.IsNotNull(factory);
 
-            // Seed initial starter reserves and infrastructure to allow pure idle growth up to pop 20 cleanly
-            sim.AddToAnyWarehouse("lumber", 180);
-            sim.AddToAnyWarehouse("raw_stone", 80);
-            sim.AddToAnyWarehouse("koromo_flour", 220);
-            sim.AddToAnyWarehouse("purupuru_water", 220);
-            sim.AddToAnyWarehouse("life_crystal", 65);
-            sim.AddToAnyWarehouse("koromo_wheat", 80);
-
-            sim.PlaceBuildingImmediate("lumbermill", 28, 32, BuildingState.Active);
-            sim.PlaceBuildingImmediate("farm", 24, 28, BuildingState.Active);
-            sim.PlaceBuildingImmediate("mill", 24, 31, BuildingState.Active);
-            sim.PlaceBuildingImmediate("waterworks", 26, 34, BuildingState.Active);
-            sim.PlaceBuildingImmediate("dining", 35, 30, BuildingState.Active);
-            sim.PlaceBuildingImmediate("rest", 36, 32, BuildingState.Active);
-            sim.PlaceBuildingImmediate("recreation", 36, 35, BuildingState.Active);
-            for (int h = 0; h < 4; h++)
-                sim.PlaceBuildingImmediate("house", 30 + h * 2, 24, BuildingState.Active);
-
-            // Enqueue the 3 specialist roles at the factory (standard gameplay flow)
             Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "commander_ebi", out string e1), e1);
-            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "traffic_ebi", out string e2), e2);
-            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "mama_ebi", out string e3), e3);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "mama_ebi", out string e2), e2);
 
-            // Tick autonomously (no cheat spawning; MamaShrimp + Workers + Commander + Traffic run the village)
-            float dt = 0.25f;
-            for (int step = 0; step < 3200 && !sim.IsStageCleared; step++)
-            {
-                // Keep top-ups flowing only if raw stocks run tight so clear test isn't starved by map randomness
-                if (step % 120 == 0 && sim.Shrimp.Count < sim.CurrentStage.clearTargetPopulation)
-                {
-                    if (sim.GetTotalStock("koromo_flour") < 30) sim.AddToAnyWarehouse("koromo_flour", 40);
-                    if (sim.GetTotalStock("purupuru_water") < 30) sim.AddToAnyWarehouse("purupuru_water", 40);
-                    if (sim.GetTotalStock("life_crystal") < 12) sim.AddToAnyWarehouse("life_crystal", 15);
-                    if (sim.GetTotalStock("lumber") < 30) sim.AddToAnyWarehouse("lumber", 30);
-                }
-
-                // Periodically unlock happiness boost if affordable
-                if (!sim.Upgrades.IsUnlocked("ebifly_t3_spirit") &&
-                    sim.Upgrades.IsUnlocked("ebifly_t2_work") &&
-                    sim.Upgrades.CanUnlock(sim, "ebifly_t3_spirit", out _))
-                {
-                    sim.Upgrades.TryUnlock(sim, "ebifly_t3_spirit", out _);
-                }
-                else if (!sim.Upgrades.IsUnlocked("ebifly_t2_work") &&
-                         sim.Upgrades.IsUnlocked("ebifly_t1_swim") &&
-                         sim.Upgrades.CanUnlock(sim, "ebifly_t2_work", out _))
-                {
-                    sim.Upgrades.TryUnlock(sim, "ebifly_t2_work", out _);
-                }
-                else if (!sim.Upgrades.IsUnlocked("ebifly_t1_swim") &&
-                         sim.Upgrades.CanUnlock(sim, "ebifly_t1_swim", out _))
-                {
-                    sim.Upgrades.TryUnlock(sim, "ebifly_t1_swim", out _);
-                }
-
+            const float dt = 0.25f;
+            for (int step = 0; step < 14400 && !sim.IsStageCleared; step++) // up to 3600s (1 hour)
                 sim.Tick(dt);
-            }
 
             Assert.IsTrue(sim.IsStageCleared,
-                $"Expected Stage 1 clear! Pop={sim.Shrimp.Count}/{sim.CurrentStage.clearTargetPopulation}, " +
+                $"Expected strict no-cheat Stage 1 clear within 3600s! Time={sim.TotalSimSeconds:F1}s, " +
+                $"Pop={sim.Shrimp.Count}/{sim.CurrentStage.clearTargetPopulation}, " +
+                $"Housing={sim.GetTotalHousingCapacity()}, Buildings={sim.Buildings.Count}, " +
                 $"AvgSat={sim.AverageSatisfaction:F1}/{sim.CurrentStage.clearTargetSatisfaction}, " +
-                $"Immobilized={sim.ImmobilizedCount}, Hold={sim.ClearHoldProgressSec:F1}/{sim.CurrentStage.clearHoldSeconds}");
+                $"Immobilized={sim.ImmobilizedCount}, Hold={sim.ClearHoldProgressSec:F1}/{sim.CurrentStage.clearHoldSeconds}, " +
+                $"Flour={sim.GetTotalStock("koromo_flour")}, Water={sim.GetTotalStock("purupuru_water")}, Crystal={sim.GetTotalStock("life_crystal")}, Lumber={sim.GetTotalStock("lumber")}");
             Assert.GreaterOrEqual(sim.Shrimp.Count, sim.CurrentStage.clearTargetPopulation);
             Assert.GreaterOrEqual(sim.AverageSatisfaction, sim.CurrentStage.clearTargetSatisfaction);
             Assert.AreEqual(0, sim.ImmobilizedCount);
+        }
+
+        [Test]
+        public void IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding()
+        {
+            // 1. Pure idle (no specialist queued): village must stay healthy via wild_forage fallback without starving to 29%
+            var idleSim = new SimulationEngine(_config, 1001);
+            for (int s = 0; s < 3600; s++) idleSim.Tick(1.0f);
+            Assert.GreaterOrEqual(idleSim.AverageSatisfaction, 55f, $"Pure idle satisfaction collapsed: {idleSim.AverageSatisfaction:F1}%");
+            Assert.AreEqual(0, idleSim.ImmobilizedCount, "Pure idle should recover any temporary fatigue cleanly.");
+
+            // 2. Commander only: builds core infrastructure without hoarding 1000+ koromo_flour
+            var cmdSim = new SimulationEngine(_config, 1001);
+            var fCmd = cmdSim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(cmdSim.Factory.TryEnqueueShrimp(cmdSim, fCmd.InstanceId, "commander_ebi", out string ce), ce);
+            for (int s = 0; s < 3600; s++) cmdSim.Tick(1.0f);
+            Assert.GreaterOrEqual(cmdSim.Buildings.Count, 8);
+            Assert.GreaterOrEqual(cmdSim.AverageSatisfaction, 75f);
+            Assert.Less(cmdSim.GetTotalStock("koromo_flour"), 200, "Production cap must prevent extreme 1,000+ flour hoarding.");
+
+            // 3. Commander + Mama & Mama + Commander: both must reach Stage 1 clear without external cheats
+            foreach (var pair in new[] { new[] { "commander_ebi", "mama_ebi" }, new[] { "mama_ebi", "commander_ebi" } })
+            {
+                var sim = new SimulationEngine(_config, 1001);
+                var factory = sim.Buildings.Find(b => b.DefId == "factory");
+                Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, pair[0], out string errA), errA);
+                Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, pair[1], out string errB), errB);
+                for (int s = 0; s < 14400 && !sim.IsStageCleared; s++)
+                    sim.Tick(0.25f);
+                Assert.IsTrue(sim.IsStageCleared,
+                    $"Pattern {pair[0]}+{pair[1]} failed to clear! Pop={sim.Shrimp.Count}, Housing={sim.GetTotalHousingCapacity()}, Sat={sim.AverageSatisfaction:F1}, Bldgs={sim.Buildings.Count}, Time={sim.TotalSimSeconds:F1}s");
+            }
+        }
+
+        [Test]
+        public void OfflineProgress_ScalesUpTo24Hours_AndRespectsPause()
+        {
+            double[] realDurations = { 600.0, 3600.0, 28800.0, 86400.0 };
+            foreach (double sec in realDurations)
+            {
+                var sim = new SimulationEngine(_config, 1001);
+                int steps = sim.ApplyOfflineProgress(sec);
+                Assert.Greater(steps, 0);
+                Assert.AreEqual((float)sec, sim.TotalSimSeconds, 5.0f, $"Offline catch-up {sec}s failed to advance proportionally.");
+                Assert.IsNotNull(sim.LastOfflineSummary);
+                Assert.AreEqual((float)sec, sim.LastOfflineSummary.SimulatedSeconds, 5.0f);
+            }
+
+            // Over 24h caps safely at 86400s
+            var capped = new SimulationEngine(_config, 1001);
+            capped.ApplyOfflineProgress(172800.0);
+            Assert.AreEqual(86400f, capped.TotalSimSeconds, 5.0f);
+
+            // Paused world (SimSpeed == 0) advances 0s during offline catch-up
+            var paused = new SimulationEngine(_config, 1001) { SimSpeed = 0f };
+            int pausedSteps = paused.ApplyOfflineProgress(3600.0);
+            Assert.AreEqual(0, pausedSteps);
+            Assert.AreEqual(0f, paused.TotalSimSeconds, 0.001f);
+        }
+
+        [Test]
+        public void SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+
+            // Remove all starter waterways so active count == 0
+            for (int y = 0; y < sim.Map.Height; y++)
+                for (int x = 0; x < sim.Map.Width; x++)
+                    sim.TryRemoveWaterway(x, y, WaterwayLayer.Surface);
+            Assert.AreEqual(0, sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface));
+
+            // Pause simulation (SimSpeed == 0) and give shrimp active work/carrying state
+            sim.SimSpeed = 0f;
+            var worker = sim.Shrimp[0];
+            worker.CarriedResourceId = "lumber";
+            worker.CarriedAmount = 2;
+            worker.ActivityState = ShrimpActivityState.MovingToDeliver;
+            worker.TargetBuildingId = sim.Buildings.Find(b => b.DefId == "warehouse").InstanceId;
+            worker.StatusText = "木材運搬中";
+
+            string path = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_v3_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, path));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, path, out var status, out string msg), msg);
+                Assert.AreEqual(SaveLoadStatus.Loaded, status);
+                Assert.AreEqual(0, loaded.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface), "Removed waterways must stay 0 after reload.");
+                Assert.AreEqual(0f, loaded.SimSpeed, 0.001f, "Paused speed (0x) must remain paused after reload.");
+
+                var reloadedWorker = loaded.GetShrimp(worker.Id);
+                Assert.IsNotNull(reloadedWorker);
+                Assert.AreEqual(ShrimpActivityState.MovingToDeliver, reloadedWorker.ActivityState, "Active moving state should resume instead of resetting to Idle.");
+                Assert.AreEqual(2, reloadedWorker.CarriedAmount);
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+                string bak = SaveManager.BackupPathFor(path);
+                if (File.Exists(bak)) File.Delete(bak);
+            }
+        }
+
+        [Test]
+        public void SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines()
+        {
+            string basePath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_corrupt_{System.Guid.NewGuid():N}.json");
+            string qCopied = null;
+            try
+            {
+                // 1. Corrupt primary & no backup -> FailedCorrupt
+                string badPayload = "{ CORRUPT_SAVE_DATA !!! }";
+                File.WriteAllText(basePath, badPayload);
+                var sim = new SimulationEngine(_config, 1001);
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(sim, basePath, out var corruptStatus, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, corruptStatus);
+
+                qCopied = SaveManager.QuarantineCorruptFile(basePath);
+                Assert.IsTrue(File.Exists(qCopied));
+                Assert.AreEqual(badPayload, File.ReadAllText(qCopied));
+
+                // 2. Unsupported future version -> FailedUnsupportedVersion
+                File.WriteAllText(basePath, "{\"schemaVersion\":99,\"buildings\":[],\"shrimp\":[]}");
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(sim, basePath, out var verStatus, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedUnsupportedVersion, verStatus);
+            }
+            finally
+            {
+                if (File.Exists(basePath)) File.Delete(basePath);
+                if (!string.IsNullOrEmpty(qCopied) && File.Exists(qCopied)) File.Delete(qCopied);
+            }
+        }
+
+        [Test]
+        public void StageClear_RequiresContinuousHold_AndDayTimeSynced()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+
+            // Check exact Day & TimeOfDay synchronization at rollover boundary
+            float dayDur = 180f;
+            int prevDay = sim.Day;
+            for (int i = 0; i < 400; i++)
+            {
+                sim.Tick(0.5f);
+                if (sim.Day > prevDay)
+                {
+                    Assert.Less(sim.TimeOfDay, 0.05f, $"Day incremented while TimeOfDay={sim.TimeOfDay}");
+                    prevDay = sim.Day;
+                }
+            }
+            Assert.GreaterOrEqual(sim.Day, 2);
+
+            // Verify continuous clear hold resets to 0 immediately when condition drops
+            while (sim.Shrimp.Count < sim.CurrentStage.clearTargetPopulation)
+            {
+                var sh = sim.CreateShrimp("ebifly", new Vector2(31f, 31f));
+                sh.Dissatisfaction = 0f;
+                sh.Happiness = 100f;
+            }
+            foreach (var sh in sim.Shrimp)
+            {
+                sh.Dissatisfaction = 0f;
+                sh.Happiness = 100f;
+                sh.Stamina = 100f;
+                sh.IsImmobilized = false;
+            }
+            sim.Tick(2.0f);
+            Assert.Greater(sim.ClearHoldProgressSec, 1.5f);
+
+            // Drop condition (immobilize 1 shrimp) -> hold progress must snap back to 0 immediately
+            sim.Shrimp[0].Stamina = 0f;
+            sim.Tick(0.2f);
+            Assert.IsFalse(sim.IsStageCleared);
+            Assert.AreEqual(0f, sim.ClearHoldProgressSec, 0.001f, "Hold progress must reset immediately on drop.");
+        }
+
+        [Test]
+        public void Factory_UnifiedHousingCap_FoodReserve_AndMultiFactoryParallel()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var f1 = sim.Buildings.Find(b => b.DefId == "factory");
+            var f2 = sim.PlaceBuildingImmediate("factory", 24, 24, BuildingState.Active);
+            Assert.IsNotNull(f1);
+            Assert.IsNotNull(f2);
+
+            // Starter house cap=5, initial shrimp=3 -> 2 free slots; 3rd manual order blocked by unified housing cap
+            sim.AddToAnyWarehouse("koromo_flour", 100);
+            sim.AddToAnyWarehouse("purupuru_water", 100);
+            sim.AddToAnyWarehouse("life_crystal", 20);
+
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string e1), e1);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f2.InstanceId, "ebifly", out string e2), e2);
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string capErr));
+            StringAssert.Contains("住居", capErr);
+
+            // Tick 8.5s -> BOTH factories complete in parallel (total shrimp == 5)
+            for (int i = 0; i < 85; i++) sim.Tick(0.1f);
+            Assert.AreEqual(5, sim.Shrimp.Count, "Both factories should advance queued orders in parallel.");
+            Assert.AreEqual(0, sim.Factory.Queue.Count);
+
+            // Expand housing -> test edible food reserve protection
+            sim.PlaceBuildingImmediate("house", 36, 33, BuildingState.Active);
+            while (sim.GetTotalStock("koromo_flour") > 12)
+                sim.ConsumeFromColonyStock("koromo_flour", 1);
+            while (sim.GetTotalStock("koromo_wheat") > 0)
+                sim.ConsumeFromColonyStock("koromo_wheat", 1);
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, f1.InstanceId, "ebifly", out string foodErr));
+            StringAssert.Contains("食料", foodErr);
+        }
+
+        [Test]
+        public void TrafficShrimp_BuildsWaterwaysOnlyOnDemand()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.AddToAnyWarehouse("lumber", 50);
+
+            // Isolate only Traffic Shrimp standing on an existing waterway (zero off-road heat, zero isolated buildings)
+            sim.Shrimp.Clear();
+            var trf = sim.CreateShrimp("traffic_ebi", new Vector2(32f, 30f));
+            trf.IdleWaitTimer = 999f;
+            int initialWaterways = sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface);
+
+            // 1. With no walking heat, no congestion, and all starter buildings connected, Traffic must NOT blindly extend neighbors
+            for (int i = 0; i < 12; i++) sim.Tick(0.5f);
+            Assert.AreEqual(initialWaterways, sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface),
+                "Traffic shrimp must not blindly build waterways when no congestion, off-road heat, or isolated building exists.");
+
+            // 2. Inject real off-road walking heat at a walkable grass tile (26, 26) -> Traffic detects demand and builds there
+            sim.Map.SetTerrain(26, 26, TerrainType.Grass, 0);
+            sim.Map.Waterways.RecordAgentPresence(26, 26, WaterwayLayer.Surface, 1.0f);
+            for (int i = 0; i < 12; i++) sim.Tick(0.5f);
+            Assert.IsTrue(sim.Map.Waterways.HasWaterway(26, 26, WaterwayLayer.Surface),
+                "Traffic shrimp should lay a waterway on hot off-road corridor when demand exists.");
         }
     }
 }

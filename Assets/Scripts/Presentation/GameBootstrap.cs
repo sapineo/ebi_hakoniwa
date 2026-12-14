@@ -42,10 +42,23 @@ namespace EbiHakoniwa.Presentation
         private bool _captureTriggered;
         private bool _isCaptureMode;
         private bool _disableAutoSimInUpdate;
+        private bool _autoSaveSuppressed;
+        private float _autoSaveTimer;
+        private DateTime _lastActiveUtc;
+        private float _activeTimeCheckAccum;
+        private string _startupNotice;
+
+        public void NotifyManualSaveConfirmed()
+        {
+            _autoSaveSuppressed = false;
+            _autoSaveTimer = 0f;
+        }
 
         private void Awake()
         {
+            Application.runInBackground = true;
             Application.targetFrameRate = 60;
+            _lastActiveUtc = DateTime.UtcNow;
             ParseCaptureArgs();
 
             var config = GameConfigDatabase.LoadFromResources();
@@ -55,16 +68,36 @@ namespace EbiHakoniwa.Presentation
                 (File.Exists(SaveManager.DefaultSavePath) ||
                  File.Exists(SaveManager.BackupPathFor(SaveManager.DefaultSavePath))))
             {
-                if (SaveManager.TryLoadWithBackup(Sim, null, out _, out _) &&
-                    DateTime.TryParse(
-                        SaveManager.LastLoadedSavedAtIso,
-                        CultureInfo.InvariantCulture,
-                        DateTimeStyles.RoundtripKind,
-                        out DateTime savedAtUtc))
+                bool loaded = SaveManager.TryLoadWithStatus(Sim, null, out var loadStatus, out string loadMsg);
+                if (!loaded && (loadStatus == SaveLoadStatus.FailedCorrupt || loadStatus == SaveLoadStatus.FailedUnsupportedVersion))
                 {
-                    double elapsed = (DateTime.UtcNow - savedAtUtc.ToUniversalTime()).TotalSeconds;
-                    if (elapsed > 1.0)
-                        Sim.ApplyOfflineProgress(elapsed);
+                    string qPath = SaveManager.QuarantineCorruptFile(SaveManager.DefaultSavePath);
+                    _autoSaveSuppressed = true;
+                    _startupNotice = $"既存セーブ保護のため自動保存を停止しました ({loadMsg})";
+                    UnityEngine.Debug.LogWarning($"[GameBootstrap] {loadMsg} (quarantined: {qPath})");
+                }
+                else if (loaded)
+                {
+                    if (loadStatus == SaveLoadStatus.LoadedFromBackup)
+                        _startupNotice = loadMsg;
+
+                    if (DateTime.TryParse(
+                            SaveManager.LastLoadedSavedAtIso,
+                            CultureInfo.InvariantCulture,
+                            DateTimeStyles.RoundtripKind,
+                            out DateTime savedAtUtc))
+                    {
+                        double elapsed = (DateTime.UtcNow - savedAtUtc.ToUniversalTime()).TotalSeconds;
+                        if (elapsed > 1.0 && Sim.SimSpeed > 0f)
+                        {
+                            Sim.ApplyOfflineProgress(elapsed);
+                            var sum = Sim.LastOfflineSummary;
+                            if (sum != null && sum.SimulatedSeconds >= 30f)
+                            {
+                                _startupNotice = $"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})";
+                            }
+                        }
+                    }
                 }
             }
 
@@ -97,6 +130,8 @@ namespace EbiHakoniwa.Presentation
 
             _ui = gameObject.AddComponent<HakoniwaUIManager>();
             _ui.Initialize(Sim, Catalog, _cameraCtrl, _renderer, _devTools, _taskbar);
+            if (!string.IsNullOrEmpty(_startupNotice))
+                _ui.ShowToast(_startupNotice);
 
             _renderer.SyncVisuals();
 
@@ -646,6 +681,23 @@ namespace EbiHakoniwa.Presentation
         {
             if (Sim == null || _disableAutoSimInUpdate) return;
 
+            _activeTimeCheckAccum += Time.unscaledDeltaTime;
+            if (_activeTimeCheckAccum >= 1.0f)
+            {
+                _activeTimeCheckAccum = 0f;
+                _lastActiveUtc = DateTime.UtcNow;
+            }
+
+            if (!_isCaptureMode && !_autoSaveSuppressed)
+            {
+                _autoSaveTimer += Time.unscaledDeltaTime;
+                if (_autoSaveTimer >= 60f)
+                {
+                    _autoSaveTimer = 0f;
+                    SaveManager.SaveAtomic(Sim);
+                }
+            }
+
             if (Sim.SimSpeed > 0f)
             {
                 _simAccumulator += Mathf.Min(Time.deltaTime, 0.1f) * Sim.SimSpeed;
@@ -665,15 +717,45 @@ namespace EbiHakoniwa.Presentation
             _renderer.SyncVisuals();
         }
 
+        private void ApplyWallClockGapIfSuspended()
+        {
+            if (Sim == null || _isCaptureMode || _disableAutoSimInUpdate) return;
+            double gap = (DateTime.UtcNow - _lastActiveUtc).TotalSeconds;
+            _lastActiveUtc = DateTime.UtcNow;
+            if (gap > 5.0 && Sim.SimSpeed > 0f)
+            {
+                Sim.ApplyOfflineProgress(gap);
+                _renderer?.SyncVisuals();
+                var sum = Sim.LastOfflineSummary;
+                if (_ui != null && sum != null && sum.SimulatedSeconds >= 30f)
+                    _ui.ShowToast($"復帰補正 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})");
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus)
+                ApplyWallClockGapIfSuspended();
+            else if (Sim != null && !_isCaptureMode && !_autoSaveSuppressed)
+                SaveManager.SaveAtomic(Sim);
+        }
+
         private void OnApplicationPause(bool pauseStatus)
         {
-            if (pauseStatus && Sim != null && !_isCaptureMode)
-                SaveManager.SaveAtomic(Sim);
+            if (pauseStatus)
+            {
+                if (Sim != null && !_isCaptureMode && !_autoSaveSuppressed)
+                    SaveManager.SaveAtomic(Sim);
+            }
+            else
+            {
+                ApplyWallClockGapIfSuspended();
+            }
         }
 
         private void OnApplicationQuit()
         {
-            if (Sim != null && !_isCaptureMode)
+            if (Sim != null && !_isCaptureMode && !_autoSaveSuppressed)
                 SaveManager.SaveAtomic(Sim);
         }
     }

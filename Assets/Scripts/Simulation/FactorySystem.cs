@@ -76,6 +76,12 @@ namespace EbiHakoniwa.Simulation
                 failureReason = "えび生産工場が稼働状態ではありません。";
                 return false;
             }
+            int housingCap = sim.GetTotalHousingCapacity();
+            if (sim.Shrimp.Count + Queue.Count >= housingCap)
+            {
+                failureReason = $"住居の空きが足りません（{sim.Shrimp.Count + Queue.Count}/{housingCap}）。えびの家を建ててください。";
+                return false;
+            }
             if (!sim.Config.Recipes.TryGetValue(speciesId, out var recipe))
             {
                 failureReason = $"未登録の生産レシピです: {speciesId}";
@@ -83,6 +89,11 @@ namespace EbiHakoniwa.Simulation
             }
 
             // Check all ingredients first (atomic verification before any deduction)
+            // Also keep a minimum food reserve so production cannot starve living shrimp
+            int flourCount = sim.GetTotalStock("koromo_flour");
+            int wheatCount = sim.GetTotalStock("koromo_wheat");
+            int minFoodReserve = Math.Max(4, sim.Shrimp.Count);
+
             var shortages = new List<string>();
             for (int i = 0; i < recipe.ingredients.Count; i++)
             {
@@ -92,6 +103,14 @@ namespace EbiHakoniwa.Simulation
                 {
                     string rName = sim.Config.GetResourceName(ing.resourceId);
                     shortages.Add($"{rName} (保有 {held} / 必要 {ing.amount})");
+                }
+                else if (ing.resourceId == "koromo_flour")
+                {
+                    int remainingEdible = (flourCount - ing.amount) + wheatCount;
+                    if (remainingEdible < minFoodReserve)
+                    {
+                        shortages.Add($"食料予備不足 (ころも粉+麦を生産後 {minFoodReserve} 以上残す必要があります)");
+                    }
                 }
             }
 
@@ -132,21 +151,32 @@ namespace EbiHakoniwa.Simulation
         {
             if (Queue.Count == 0) return;
 
-            var activeOrder = Queue[0];
-            var factory = sim.GetBuilding(activeOrder.FactoryBuildingId);
-            if (factory == null || factory.State != BuildingState.Active)
-                return;
+            float paceScale = Math.Max(0.05f, sim.CurrentStage != null ? sim.CurrentStage.progressionPaceScale : 1.0f);
+            float effectiveDt = dt * sim.DebugSettings.WorkSpeedMultiplier * paceScale;
 
-            activeOrder.ProgressSec += dt * sim.DebugSettings.WorkSpeedMultiplier;
-            if (activeOrder.ProgressSec >= activeOrder.DurationSec)
+            var tickedFactories = new HashSet<int>();
+            for (int i = 0; i < Queue.Count; i++)
             {
-                Queue.RemoveAt(0);
-                if (activeOrder.MaterialsCommitted)
+                var order = Queue[i];
+                if (!tickedFactories.Add(order.FactoryBuildingId))
+                    continue;
+
+                var factory = sim.GetBuilding(order.FactoryBuildingId);
+                if (factory == null || factory.State != BuildingState.Active)
+                    continue;
+
+                order.ProgressSec += effectiveDt;
+                if (order.ProgressSec >= order.DurationSec)
                 {
-                    var born = sim.SpawnProducedShrimp(activeOrder.SpeciesId, factory);
-                    TotalProducedCount++;
-                    LastBirthSimTime = sim.TotalSimSeconds;
-                    LastBornShrimpId = born != null ? born.Id : -1;
+                    Queue.RemoveAt(i);
+                    i--;
+                    if (order.MaterialsCommitted)
+                    {
+                        var born = sim.SpawnProducedShrimp(order.SpeciesId, factory);
+                        TotalProducedCount++;
+                        LastBirthSimTime = sim.TotalSimSeconds;
+                        LastBornShrimpId = born != null ? born.Id : -1;
+                    }
                 }
             }
         }

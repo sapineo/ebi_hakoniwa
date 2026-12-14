@@ -79,7 +79,7 @@ namespace EbiHakoniwa.Simulation
 
             int underConst = 0;
             int lumbermills = 0, farms = 0, mills = 0, waterworks = 0, refineries = 0, quarries = 0;
-            int dining = 0, rest = 0, recreation = 0;
+            int dining = 0, rest = 0, recreation = 0, warehouses = 0;
 
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
@@ -97,36 +97,35 @@ namespace EbiHakoniwa.Simulation
                     case "dining": dining++; break;
                     case "rest": rest++; break;
                     case "recreation": recreation++; break;
+                    case "warehouse": warehouses++; break;
                 }
-            }
-
-            if (underConst >= 2)
-            {
-                LastCommanderNote = "建築現場の完了を待機中";
-                return;
             }
 
             string pickDefId = null;
             int housingCap = sim.GetTotalHousingCapacity();
             int pendingQueued = sim.Factory.Queue.Count;
-            if (housingCap < sim.Shrimp.Count + pendingQueued + 2 && sim.GetTotalStock("lumber") >= 4)
-            {
-                pickDefId = "house";
-            }
-            else if (lumbermills == 0) pickDefId = "lumbermill";
+            int lumberStock = sim.GetTotalStock("lumber");
+            int stoneStock = sim.GetTotalStock("raw_stone");
+
+            // Prioritize essential supply chain before burning lumber on surplus houses
+            if (lumbermills == 0) pickDefId = "lumbermill";
+            else if (housingCap <= sim.Shrimp.Count && lumberStock >= 6) pickDefId = "house";
             else if (farms == 0) pickDefId = "farm";
             else if (mills == 0) pickDefId = "mill";
             else if (waterworks == 0) pickDefId = "waterworks";
+            else if (housingCap < sim.Shrimp.Count + pendingQueued + 2 && lumberStock >= 6) pickDefId = "house";
+            else if (quarries == 0) pickDefId = "quarry";
             else if (refineries == 0) pickDefId = "refinery";
             else if (dining == 0 && sim.Shrimp.Count >= 4) pickDefId = "dining";
             else if (rest == 0 && sim.Shrimp.Count >= 5) pickDefId = "rest";
-            else if (recreation == 0 && sim.Shrimp.Count >= 7) pickDefId = "recreation";
-            else if (quarries == 0 && sim.Shrimp.Count >= 8) pickDefId = "quarry";
-            else if (farms < 2 && sim.Shrimp.Count >= 10) pickDefId = "farm";
-            else if (housingCap < sim.CurrentStage.clearTargetPopulation && sim.GetTotalStock("lumber") >= 6)
-            {
+            else if (recreation == 0 && sim.Shrimp.Count >= 6) pickDefId = "recreation";
+            else if (warehouses == 1 && sim.GetTotalColonyStoredItems() > 220 && lumberStock >= 8) pickDefId = "warehouse";
+            else if (farms < 2 && sim.Shrimp.Count >= 9) pickDefId = "farm";
+            else if (waterworks < 2 && sim.Shrimp.Count >= 10) pickDefId = "waterworks";
+            else if (lumbermills < 2 && sim.Shrimp.Count >= 12) pickDefId = "lumbermill";
+            else if (refineries < 2 && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
+            else if (housingCap < Math.Max(sim.CurrentStage.clearTargetPopulation + 2, sim.Shrimp.Count + 4) && lumberStock >= 6)
                 pickDefId = "house";
-            }
 
             if (string.IsNullOrEmpty(pickDefId))
             {
@@ -134,8 +133,22 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            if (TryFindBuildSpotNearCenter(sim, pickDefId, out int gx, out int gy) &&
-                sim.TryPlacePlannedBuilding(pickDefId, gx, gy, out var bldg, out _))
+            bool isUrgentBottleneck = pickDefId == "lumbermill" || (pickDefId == "house" && housingCap <= sim.Shrimp.Count);
+            if (underConst >= (isUrgentBottleneck ? 3 : 2))
+            {
+                LastCommanderNote = "建築現場の完了を待機中";
+                return;
+            }
+
+            // Avoid stalling queue with unaffordable projects when at least 1 construction is already queued
+            if (underConst >= 1 && !CanMostlyAffordSoon(sim, pickDefId))
+            {
+                LastCommanderNote = $"{pickDefId}の資材確保を待機中";
+                return;
+            }
+
+            if (TryFindDistributedBuildSpot(sim, pickDefId, sim.Buildings.Count, out int gx, out int gy) &&
+                sim.TryPlacePlannedBuilding(pickDefId, gx, gy, out _, out _))
             {
                 AutoBuildsOrderedCount++;
                 string bName = sim.Config.Buildings[pickDefId].name;
@@ -167,7 +180,7 @@ namespace EbiHakoniwa.Simulation
             Vector2Int bestTile = new Vector2Int(-1, -1);
             float bestScore = 0.05f;
 
-            // 1. Score hot off-waterway walking corridors and congested bypass tiles
+            // Only build waterways where real pedestrian/congestion demand exists (never endlessly extend idle neighbors)
             int minC = 18;
             int maxC = Math.Min(sim.Map.Width - 4, 46);
             for (int y = minC; y <= maxC; y++)
@@ -181,9 +194,10 @@ namespace EbiHakoniwa.Simulation
                     int congestedNeighbor = HasCongestedWaterwayNeighbor(sim, x, y) ? 1 : 0;
                     int nearBldg = HasAdjacentBuilding(sim.Map, x, y) ? 1 : 0;
 
-                    float score = heat * 2.0f + congestedNeighbor * 4.5f + nearBldg * 1.6f + (wwNeighbors > 0 ? 0.8f : 0f);
-                    if (wwNeighbors == 0 && heat < 0.3f && nearBldg == 0) continue;
+                    bool needsBldgLink = nearBldg > 0 && BuildingNeedsWaterwayConnector(sim.Map, x, y);
+                    if (heat < 0.45f && congestedNeighbor == 0 && !needsBldgLink) continue;
 
+                    float score = heat * 2.2f + congestedNeighbor * 4.5f + (needsBldgLink ? 1.8f : 0f) + (wwNeighbors > 0 ? 0.6f : 0f);
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -212,12 +226,6 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            if (sim.Factory.Queue.Count >= 2)
-            {
-                LastMamaNote = "工場生産中のため待機";
-                return;
-            }
-
             int cap = sim.GetTotalHousingCapacity();
             if (sim.Shrimp.Count + sim.Factory.Queue.Count >= cap)
             {
@@ -225,15 +233,40 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            var factory = sim.Buildings.Find(b => b.DefId == "factory" && b.State == BuildingState.Active);
+            BuildingInstance factory = null;
+            int activeFactories = 0;
+            int bestQueueCount = int.MaxValue;
+            for (int i = 0; i < sim.Buildings.Count; i++)
+            {
+                var b = sim.Buildings[i];
+                if (b.DefId != "factory" || b.State != BuildingState.Active) continue;
+                activeFactories++;
+                int qCount = 0;
+                for (int q = 0; q < sim.Factory.Queue.Count; q++)
+                {
+                    if (sim.Factory.Queue[q].FactoryBuildingId == b.InstanceId) qCount++;
+                }
+                if (qCount < bestQueueCount)
+                {
+                    bestQueueCount = qCount;
+                    factory = b;
+                }
+            }
             if (factory == null)
             {
                 LastMamaNote = "稼働中の工場なし";
                 return;
             }
 
+            int maxQueue = Math.Max(2, activeFactories * 2);
+            if (sim.Factory.Queue.Count >= maxQueue)
+            {
+                LastMamaNote = "工場生産中のため待機";
+                return;
+            }
+
             string targetSpecies = PickNextMamaSpecies(sim);
-            if (!sim.Config.Recipes.TryGetValue(targetSpecies, out var rec))
+            if (string.IsNullOrEmpty(targetSpecies) || !sim.Config.Recipes.TryGetValue(targetSpecies, out var rec))
                 return;
 
             // Require surplus buffer (+4 flour & +4 water beyond recipe cost) so living residents stay fed
@@ -263,14 +296,20 @@ namespace EbiHakoniwa.Simulation
             int trfCount = CountSpeciesAndQueued(sim, "traffic_ebi");
             int mamaCount = CountSpeciesAndQueued(sim, "mama_ebi");
 
+            if (cmdCount == 0 && CanAffordWithSafety(sim, "commander_ebi")) return "commander_ebi";
+            if (trfCount == 0 && CanAffordWithSafety(sim, "traffic_ebi")) return "traffic_ebi";
+            if (mamaCount == 0 && CanAffordWithSafety(sim, "mama_ebi")) return "mama_ebi";
             if (cmdCount == 0) return "commander_ebi";
             if (trfCount == 0) return "traffic_ebi";
             if (mamaCount == 0) return "mama_ebi";
 
             string[] workers = { "ebifly", "sakuraebi", "black_tiger", "kurumaebi", "ise_ebi" };
-            int idx = (sim.Shrimp.Count + sim.Factory.TotalProducedCount) % workers.Length;
-            string candidate = workers[idx];
-            if (CanAffordWithSafety(sim, candidate)) return candidate;
+            int startIdx = (sim.Shrimp.Count + sim.Factory.TotalProducedCount) % workers.Length;
+            for (int off = 0; off < workers.Length; off++)
+            {
+                string candidate = workers[(startIdx + off) % workers.Length];
+                if (CanAffordWithSafety(sim, candidate)) return candidate;
+            }
             return "ebifly";
         }
 
@@ -297,7 +336,19 @@ namespace EbiHakoniwa.Simulation
             return c;
         }
 
-        private static bool TryFindBuildSpotNearCenter(SimulationEngine sim, string defId, out int outX, out int outY)
+        private static bool CanMostlyAffordSoon(SimulationEngine sim, string defId)
+        {
+            if (!sim.Config.Buildings.TryGetValue(defId, out var def) || def.buildCost == null) return true;
+            for (int i = 0; i < def.buildCost.Count; i++)
+            {
+                var c = def.buildCost[i];
+                if (sim.GetTotalStock(c.resourceId) < Math.Max(1, c.amount / 2))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool TryFindDistributedBuildSpot(SimulationEngine sim, string defId, int buildingCount, out int outX, out int outY)
         {
             outX = 0;
             outY = 0;
@@ -305,7 +356,13 @@ namespace EbiHakoniwa.Simulation
 
             int cx = sim.Map.Width / 2;
             int cy = sim.Map.Height / 2;
-            for (int r = 1; r <= 14; r++)
+            float sectorAngle = ((buildingCount * 137.5f) % 360f) * Mathf.Deg2Rad;
+            Vector2 preferredDir = new Vector2(Mathf.Cos(sectorAngle), Mathf.Sin(sectorAngle));
+
+            float bestScore = float.MaxValue;
+            bool found = false;
+
+            for (int r = 3; r <= 18; r++)
             {
                 for (int dy = -r; dy <= r; dy++)
                 {
@@ -314,14 +371,74 @@ namespace EbiHakoniwa.Simulation
                         if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue;
                         int gx = cx + dx;
                         int gy = cy + dy;
-                        if (sim.Map.CanPlaceBuilding(gx, gy, def.width, def.height))
+                        if (!sim.Map.CanPlaceBuilding(gx, gy, def.width, def.height)) continue;
+
+                        bool crowded = HasBuildingWithinMargin(sim.Map, gx, gy, def.width, def.height);
+                        Vector2 offset = new Vector2(dx, dy);
+                        float sectorAlign = offset.sqrMagnitude > 0.01f
+                            ? 1f - Vector2.Dot(offset.normalized, preferredDir)
+                            : 0f;
+
+                        float score = r + (crowded ? 12f : 0f) + sectorAlign * 3.5f;
+                        if (score < bestScore)
                         {
+                            bestScore = score;
                             outX = gx;
                             outY = gy;
-                            return true;
+                            found = true;
                         }
                     }
                 }
+                if (found && r >= 5) return true;
+            }
+            return found;
+        }
+
+        private static bool HasBuildingWithinMargin(WorldMap map, int gx, int gy, int w, int h)
+        {
+            for (int y = gy - 1; y <= gy + h; y++)
+            {
+                for (int x = gx - 1; x <= gx + w; x++)
+                {
+                    if (!map.InBounds(x, y)) continue;
+                    if (map.GetTile(x, y).HasBuilding) return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool BuildingNeedsWaterwayConnector(WorldMap map, int x, int y)
+        {
+            int[] nx = { 0, 1, 0, -1 };
+            int[] ny = { -1, 0, 1, 0 };
+            for (int i = 0; i < 4; i++)
+            {
+                int bx = x + nx[i];
+                int by = y + ny[i];
+                if (!map.InBounds(bx, by) || !map.GetTile(bx, by).HasBuilding) continue;
+                int bId = map.GetTile(bx, by).OccupyingBuildingId;
+                // Check if this building already touches an existing surface waterway nearby
+                bool hasLink = false;
+                for (int oy = by - 2; oy <= by + 2 && !hasLink; oy++)
+                {
+                    for (int ox = bx - 2; ox <= bx + 2; ox++)
+                    {
+                        if (map.InBounds(ox, oy) &&
+                            map.Waterways.HasWaterway(ox, oy, WaterwayLayer.Surface))
+                        {
+                            // Only count waterways next to this building's own tiles
+                            if ((map.InBounds(ox - 1, oy) && map.GetTile(ox - 1, oy).OccupyingBuildingId == bId) ||
+                                (map.InBounds(ox + 1, oy) && map.GetTile(ox + 1, oy).OccupyingBuildingId == bId) ||
+                                (map.InBounds(ox, oy - 1) && map.GetTile(ox, oy - 1).OccupyingBuildingId == bId) ||
+                                (map.InBounds(ox, oy + 1) && map.GetTile(ox, oy + 1).OccupyingBuildingId == bId))
+                            {
+                                hasLink = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!hasLink) return true;
             }
             return false;
         }

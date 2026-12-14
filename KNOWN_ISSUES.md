@@ -1,22 +1,42 @@
-# KNOWN_ISSUES.md — 既知の問題・改善事項（Phase 1.5–2 更新版）
+# KNOWN_ISSUES.md — 既知の問題・改善事項（Stage 1 監査修正反映版）
 
-## 解消済み項目（Phase 1 → Phase 1.5–2）
-1. ~~`NE` Idle フレーム2〜3の微小ドットノイズ~~ → **解決済み**: `Tools/asset_pipeline/fix_ne_idle_noise.py` にて周辺色補間修復を実施し比較画像で確認済み（追加生成消費 0）。
-2. ~~`1280×720` TopBar 右端のステータスバッジ見切れ~~ → **解決済み**: `HakoniwaUIManager` の `TopBar` を可変レイアウト化＋ステータスバッジを右上ピルへ分離配置し、`16:9 / 18:9 / 19.5:9 / 20:9 / 9:19.5` で見切れゼロを確認。
-3. ~~キャラクターと建物の縮尺アンバランス~~ → **解決済み**: 縮尺比較テスト（`1.00 / 0.85 / 0.75 / 0.68`＋`1×1 / 2×2 / 3×3`）を実施し、`ShrimpVisualScale = 0.75f` を正式採用。
-4. ~~Android APK の PixelLab 組み込み後再ビルド未実施~~ → **解決済み**: Phase 2 全素材組み込み済み APK（`43,978,473` bytes）を再ビルド済み。
-5. ~~資源偏重による無チート成長停滞バグ~~ → **解決済み**: `SimulationEngine` にて加工在庫の過剰ホード抑制と建築/工場需要を考慮した採集優先順位へ改修し、3→10体成長（641.2秒・4日目）を確認。
+最終更新: 2026-12-15
+
+## 解消済み項目（Phase 1 → Stage 1 監査修正）
+1. ~~`NE` Idle フレーム2〜3の微小ドットノイズ~~ → **解決済み**: `Tools/asset_pipeline/fix_ne_idle_noise.py` にて補間修復。
+2. ~~`1280×720` TopBar 右端見切れ / 縮尺アンバランス~~ → **解決済み**: `HakoniwaUIManager` 可変レイアウト化、`ShrimpVisualScale = 0.75f` 採用。
+3. ~~自動発展の途中停止（指揮官＋まま同時導入時の資源枯渇・完全放置30%低下・1,024個過剰蓄積）~~ → **解決済み**:
+   - `AutomationSystem`（指揮官の供給チェーン優先建築・`lumbermill`/`house`優先ボトルネック許可・分散配置、交通えびの需要連動水路敷設、ままえびの最短キュー工場選択・安全予備維持）
+   - `SimulationEngine`（人口連動生産キャップ `GetResourceProductionCap`・不足比優先処理・住宅完成時即入居 `AssignHomelessShrimp`・枯渇時野草採食 `wild_forage` フォールバック）
+   - `FactorySystem`（手動/自動統一の住居上限チェック・食料予備保護・複数工場並列稼働）
+   - 無チート1時間放置テスト（完全放置 / 指揮官のみ / 指揮官+まま / まま+指揮官）全件合格で確認済み。
+4. ~~バックグラウンド停止・オフライン進行10分上限~~ → **解決済み**:
+   - `ProjectSettings.asset` および `GameBootstrap` で `Application.runInBackground = true` を有効化。
+   - `ApplyOfflineProgress` を可変ステップ（`0.5s / 2s / 4s`）で **最大24時間 (`86400s`)** まで拡張し、一時停止（`SimSpeed == 0`）を尊重＋復帰時サマリー通知を実装。
+5. ~~セーブデータ破損/未対応バージョン時の上書き消失危険・ロード時不具合~~ → **解決済み**:
+   - `SaveManager` v3 で `SaveLoadStatus`・壊れたファイル退避 `QuarantineCorruptFile`・自動保存抑制ガード (`_autoSaveSuppressed`)・60秒定期オートセーブを導入。
+   - 水路0マス時の復活バグ、一時停止 (`SimSpeed == 0`) 解除バグ、移動/作業中えびの `Idle` リセット、`Day`/`TimeOfDay` 境界ズレ、クリア維持条件の部分減衰バグ、タスクバー常駐前の現在位置更新漏れ＆24FPS省電力化をすべて修正・単体テスト化。
+6. ~~クリア条件テストのチート補充依存~~ → **解決済み**: `Stage1_ClearCondition_FullPlaythrough_NoCheats` へ置換し、資源補充・即建築・自動強化ゼロの状態で `commander_ebi` + `mama_ebi` 生産のみによるクリア達成を確認済み。
 
 ---
 
-## 現時点の既知の問題・未完了事項
-1. **Android 実機 / エミュレーター実動作確認が未実施**
-   - `adb devices -l` 上 `emulator-5562 offline` かつ Nox/BlueStacks ADB ポート接続不可（`10061`）のため、実機 APK 起動・タッチ操作・30 FPS 目標の実測は未実施です。
-2. **他4種のえび・残り7種建物・専用 Eat/Sleep モーションは未生成**
-   - 基本種 `ebifly` 5モーション×4方向、地形5種＋自動道路16種、主要建物6種、自然物2種＋状態差分は PixelLab で統一済みですが、他4種えび（`sakuraebi` 等）や残り7種施設（`quarry`, `waterworks`, `refinery`, `dining`, `rest`, `recreation`, 工場以外の一部）等は `provisional_placeholder` / 仮素材のまま残っています（残枠 `5/40` 温存、他種画像未送信方針による）。
-3. **通常プレイ中の手動道路敷設UI未実装**
-   - `IsoAutoTiler` と 16パターン道路タイル (`tile_road_mask_00..15`) の自動接続描画は実装・検証済みですが、プレイヤーが建築メニューから任意の道路タイルを敷設する操作項目は次フェーズの拡張候補です。
-4. **`DevToolsPanel` の `OnGUI` 利用**
-   - 開発者検証パネルは独立性維持のため `OnGUI` で構築しており、実機タッチ操作で多用する場合は uGUI 化が望ましいです。
-5. **MP4 動画書き出し未対応**
-   - `ffmpeg` 未導入環境のためデモ動画は 8fps GIF（`gameplay_demo_loop.gif`, `unity_shrimp_birth.gif`）で出力しています。
+## 現時点の既知の問題・次期課題
+
+### 高〜中優先度（ゲーム魅力・長期バランス・UI）
+1. **1ヶ月放置相当の長期バランス曲線の実機/長期検証未実施**
+   - `stages.json` の `progressionPaceScale` は工場・作業速度・専門職間隔へ反映済みだが、実際の1ヶ月想定バランス値の設計・長時間連続稼働検証は未実施。
+2. **魅力・愛着・放置後レポート要素の不足**
+   - 個体ごとの性格・好み・思い出・放置中のタイムライン履歴／ダイジェスト表示画面、景観装飾・施設移設機能、中間マイルストーン目標、Stage 1クリア後の次ステージ導線が未実装。
+3. **グラフィック・視認性・世界観UIの磨き込み**
+   - えび重なり時のオフセット分散、建物半透明時の視認性調整、草地背景の環境バリエーション、えび世界観に合わせたボタン装飾、略称（`木・粉・水・晶`）からツールチップ／アイコン付き表記への改善、本ドット絵への差し替え（現在 PixelLab 追加生成は一時保留中）。
+
+### 技術・保守・実機検証（Phase 8 / Codex 継続課題）
+4. **大規模ファイル分割の余地**
+   - `SimulationEngine.cs`（約1,950行）と `HakoniwaUIManager.cs`（約1,480行）が肥大化しているため、AIディスパッチ・セーブ変換・UIモーダル単位の分割を次段階推奨。
+5. **Windows 常駐モードの実ウィンドウ対話＆Android 実機テスト未実施**
+   - `TaskbarOverlayController` の24FPS切替・終了前位置保存はコード統合・ビルド検証済みだが、実デスクトップ上で複数回ドック移動した際のWin32視覚確認は手動検証待ち。
+   - Android 実機/エミュレーター接続端末不在のため実機APK動作・タッチ・30FPS実測は未実施。
+6. **リリース設定・Steamworks 連携**
+   - Windows / Android ビルドは現在 `BuildOptions.Development`（デバッグ透かし有り）、Steamworks SDK・Steam実績/クラウド対応は未導入。
+7. **通常プレイ中の手動道路敷設UI未実装 & `DevToolsPanel` の `OnGUI` 依存**
+   - 道路16パターン自動接続 (`IsoAutoTiler`) は実装済みだが手動敷設メニューは未追加。`DevToolsPanel` は `OnGUI` のまま。
