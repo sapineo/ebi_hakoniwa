@@ -138,8 +138,11 @@ namespace EbiHakoniwa.Presentation
             CameraController cameraCtrl,
             IsoMapRenderer renderer,
             DevToolsPanel devTools,
-            TaskbarOverlayController taskbar = null)
+            TaskbarOverlayController taskbar = null, bool preview = false)
         {
+            _preview = preview;
+            English = !preview && PlayerPrefs.GetString(LanguageKey,"ja")=="en";
+            _lastMission = sim.Mission;
             _sim = sim;
             _catalog = catalog;
             _cameraCtrl = cameraCtrl;
@@ -235,6 +238,12 @@ namespace EbiHakoniwa.Presentation
 
             switch (mode)
             {
+                case "language":
+                    if (_preview) SwitchLanguage();
+                    break;
+                case "stock":
+                    ToggleModal(_resourceModal);
+                    break;
                 case "construction":
                     ToggleModal(_buildDrawer);
                     break;
@@ -395,6 +404,7 @@ namespace EbiHakoniwa.Presentation
             _newsText.lineSpacing = 1.2f;
             _newspaper.SetActive(false);
             BuildGuidanceBanner();
+            BuildGuideControls();
             BuildToastBanner();
             BuildTaskbarMiniHud();
             BuildLoadingOverlay();
@@ -461,13 +471,14 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-10,isPortrait ? -185 : -105);
+            if (_languageButton != null) _languageButton.anchoredPosition = new Vector2(isPortrait ? -10 : -234, isPortrait ? -142 : -64);
             if (_statusPillRt != null)
                 _statusPillRt.anchoredPosition = new Vector2(-10f, isPortrait ? -102f : -64f);
 
             if (_guidanceBannerRt != null)
             {
                 _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -102f : -64f);
-                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 78f) : new Vector2(580f, 56f);
+                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 78f) : new Vector2(580f, 62f);
             }
 
             if (_toastText != null)
@@ -546,6 +557,7 @@ namespace EbiHakoniwa.Presentation
             _topSummaryText = CreateText(_topRow1, "Summary", "えび: 3/3 | 満足:85% | 1日目", 14, Color.white, 260);
             _topSummaryText.GetComponent<LayoutElement>().minWidth = 222f;
             _topSummaryText.font = VillageSkin.Display;
+            Fit(_topSummaryText);
 
             _topResourcesText = CreateText(_topRow1, "Resources", "木:0 粉:0 水:0 晶:0", 14, new Color(0.96f, 0.92f, 0.72f), 260);
             var resLe = _topResourcesText.GetComponent<LayoutElement>();
@@ -555,7 +567,7 @@ namespace EbiHakoniwa.Presentation
             var stockRow = _topResourcesText.gameObject.AddComponent<HorizontalLayoutGroup>();
             stockRow.childControlWidth = stockRow.childControlHeight = true;
             stockRow.spacing = 4;
-            var labels = new[] { "木材", "粉", "水", "結晶" };
+            var labels = English ? new[] {"Wood","Flour","Water","Gem"} : new[] { "木材", "粉", "水", "結晶" };
             for (int i = 0; i < StockIds.Length; i++)
             {
                 var cell = CreatePanel(_topResourcesText.transform, "StockRow", Color.white);
@@ -570,10 +582,13 @@ namespace EbiHakoniwa.Presentation
                 amount.rectTransform.pivot = new Vector2(0,.5f);
                 amount.rectTransform.anchoredPosition = new Vector2(31,0);
                 amount.font = VillageSkin.Display;
+                amount.rectTransform.sizeDelta = new Vector2(49,46);
+                Fit(amount);
                 _stock[i] = amount;
             }
             _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 100);
             _conditions.alignment = TextAnchor.MiddleCenter;
+            Fit(_conditions);
 
             foreach (int rate in new[] { 0, 1, 2, 4 })
             {
@@ -674,7 +689,10 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
 
-            CreateButton(bar.transform, "建築", new Color(0.76f, 0.44f, 0.22f), 84, () => ToggleModal(_buildDrawer));
+            CreateButton(bar.transform, "建築", new Color(0.76f, 0.44f, 0.22f), 84, () => {
+                if (!_sim.CanBuild) { ShowToast(English?"Check Stock to unlock building.":"「在庫を見る」で建築を解放してください"); return; }
+                ToggleModal(_buildDrawer);
+            });
             CreateButton(bar.transform, "水路敷設", new Color(0.18f, 0.56f, 0.78f), 96, () =>
             {
                 CloseAllModals();
@@ -686,8 +704,7 @@ namespace EbiHakoniwa.Presentation
             });
             CreateButton(bar.transform, "生産工場", new Color(0.82f, 0.32f, 0.38f), 96, () =>
             {
-                RefreshFactoryContent();
-                ToggleModal(_factoryModal);
+                OpenFactory();
             });
             CreateButton(bar.transform, "強化ツリー", new Color(0.56f, 0.38f, 0.72f), 102, () =>
             {
@@ -720,7 +737,7 @@ namespace EbiHakoniwa.Presentation
                     _catalog.GetStaticSprite(icons[i]);
                 Icon(item,sprite,30);
                 label.rectTransform.offsetMin = new Vector2(34,3);
-                item.GetComponent<LayoutElement>().preferredWidth = 50 + label.text.Length * 15;
+                item.GetComponent<LayoutElement>().preferredWidth = English ? 101 : 50 + label.text.Length * 15;
             }
         }
 
@@ -1050,7 +1067,7 @@ namespace EbiHakoniwa.Presentation
             foreach (var def in _sim.Config.BuildingOrder)
             {
                 string costStr = FormatCost(def.buildCost);
-                string label = $"{def.name} ({def.width}x{def.height})  [{costStr}]\n{def.description}";
+                string label = $"{SiteName(def)} ({def.width}x{def.height})  [{costStr}]\n{BuildingHelp(def)}";
                 var bDef = def;
                 var btn = CreateButton(content, label, new Color(0.22f, 0.28f, 0.36f), 490, () =>
                 {
@@ -1058,7 +1075,7 @@ namespace EbiHakoniwa.Presentation
                     _cameraCtrl.EnterBuildMode(bDef.id);
                     _buildConfirmBar.SetActive(true);
                     RefreshBuildConfirmLabel();
-                    ShowToast($"{bDef.name}の配置位置をタップして確定してください");
+                    ShowToast(English?"Choose a tile and confirm.":$"{bDef.name}の配置位置をタップして確定してください");
                 }, 96f);
                 Icon(btn.transform, _catalog.GetStaticSprite(def.assetId), 54).anchoredPosition = new Vector2(36,0);
                 var t = btn.GetComponentInChildren<Text>();
@@ -1088,6 +1105,7 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlHeight = true;
 
             _buildConfirmLabel = CreateText(_buildConfirmBar.transform, "Label", "配置位置: (32, 32)", 14, Color.white, 220);
+            Fit(_buildConfirmLabel);
             CreateButton(_buildConfirmBar.transform, "確定", new Color(0.22f, 0.62f, 0.34f), 100, () =>
             {
                 if (!_cameraCtrl.IsBuildMode) return;
@@ -1118,7 +1136,7 @@ namespace EbiHakoniwa.Presentation
                         out string err))
                 {
                     var def = _sim.Config.Buildings[created.DefId];
-                    ShowToast($"{def.name}を建築予定にしました（えびが資材を運びます）");
+                    ShowToast(English?"Building planned. Shrimp will deliver the materials.":$"{def.name}を建築予定にしました（えびが資材を運びます）");
                     _cameraCtrl.ExitBuildMode();
                     _buildConfirmBar.SetActive(false);
                     _renderer.SelectedBuildingId = created.InstanceId;
@@ -1260,7 +1278,7 @@ namespace EbiHakoniwa.Presentation
                 }, 30f);
             }
             string thawStr = (_expSelectedDir == ExpeditionDirection.North && _sim.WaterFlow.IsNorthRouteThawed) ? " ★温水融雪ボーナス適用！" : "";
-            CreateText(_expeditionContent, "DirReward", $"選択航路の特産: {_sim.Config.GetResourceName(ExpeditionSystem.Specialty(_expSelectedDir))}・{ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
+            CreateText(_expeditionContent, "DirReward", $"選択航路の特産: {ResourceName(ExpeditionSystem.Specialty(_expSelectedDir))}・{ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
 
             // 3. Scale + Focus + AutoRedispatch + Dispatch button
             CreateText(_expeditionContent, "HdrOpt", "【3. 遠征規模・希望資源・自動再出発】", 13, new Color(1f, 0.92f, 0.62f), 620, 22);
@@ -1433,7 +1451,14 @@ namespace EbiHakoniwa.Presentation
                 string shift = sp.id == "ebifly" ? "日勤／夜勤" : SimulationEngine.NightWorker(sp.id,1) ? "夜勤" : "日勤";
                 string details = $"<color=#ffe192><b>{spName}</b>　{shift}　{recipe.productionTimeSec:F0}秒</color>\n{sp.description}\n" +
                     $"<color=#94efd6>基本　移動 {sp.moveSpeed:0.#}　作業 {sp.workSpeed:0.##}倍　運搬 {sp.carryCapacity*(_sim.StandardGrowth?2:1)}個</color>\n";
+                if (English)
+                {
+                    var spec = EnglishSpecies(sp.id);
+                    shift = sp.id=="ebifly"?"Day / Night":SimulationEngine.NightWorker(sp.id,1)?"Night":"Day";
+                    details=$"<color=#ffe192><b>{spec.name}</b>   {shift}   {recipe.productionTimeSec:F0}s</color>\n{spec.role}\n<color=#94efd6>Speed {sp.moveSpeed:0.#}   Work ×{sp.workSpeed:0.##}   Load {sp.carryCapacity*(_sim.StandardGrowth?2:1)}</color>\n";
+                }
                 var info = CreateText(row.transform, "Info", "",16, Color.white, invite ? 365 : 430,156);
+                Fit(info);
                 string targetSpecies = recipe.speciesId;
                 string action = invite ? $"特別招致 ＋1枠\n海塩・薬草 各{SimulationEngine.InvitationCost}個" : "生産指示";
                 var order = CreateButton(row.transform, action, new Color(0.24f, 0.60f, 0.38f), invite ? 176 : 110, () =>
@@ -1442,7 +1467,7 @@ namespace EbiHakoniwa.Presentation
                     if (invite ? _sim.TryInvite(targetSpecies, out reason) :
                         _sim.Factory.TryEnqueueShrimpAutoFactory(_sim, targetSpecies, out reason))
                     {
-                        ShowToast($"{spName}の生産を予約しました！");
+                        ShowToast(English?"Added to the hatchery queue.":$"{spName}の生産を予約しました！");
                         RefreshFactoryContent();
                         RefreshTopBar();
                     }
@@ -1461,7 +1486,7 @@ namespace EbiHakoniwa.Presentation
                     foreach (var ing in recipe.ingredients)
                     {
                         int held = _sim.GetTotalStock(ing.resourceId);
-                        string amount = $"{_sim.Config.GetResourceName(ing.resourceId)} {held}/{ing.amount}";
+                        string amount = $"{ResourceName(ing.resourceId)} {held}/{ing.amount}";
                         ready &= held >= ing.amount;
                         stock += (held < ing.amount ? $"<color=#ffad98>{amount}</color>" : amount) + "  ";
                     }
@@ -1491,6 +1516,12 @@ namespace EbiHakoniwa.Presentation
                 _factoryQueueText.text = $"稼働工場:{activeFactories}基 | 先頭: {spName} ({pct:F0}%) | 待機列: {_sim.Factory.Queue.Count}件 | 累計: {_sim.Factory.TotalProducedCount}体";
             }
 
+            if (English)
+            {
+                _factoryQueueText.text=$"Hatcheries {activeFactories}    Queued {_sim.Factory.Queue.Count}    Hatched {_sim.Factory.TotalProducedCount}";
+                _factoryCapBreakdownText.text=$"Settlement {_sim.Shrimp.Count}/{_sim.GetCurrentSoftPopCap()}   Beds {_sim.GetTotalHousingCapacity()}\nHatching uses flour, water and crystals. Keep spare food.";
+                return;
+            }
             if (_factoryCapBreakdownText != null)
                 _factoryCapBreakdownText.text = _sim.StandardGrowth ? _sim.GrowthReport(compact:true) : _sim.GetPopulationCapBreakdownText();
         }
@@ -1507,6 +1538,24 @@ namespace EbiHakoniwa.Presentation
         {
             if (_resourceDetailText == null) return;
             var sb = new System.Text.StringBuilder();
+            if (_sim.Mission==VillageMission.FinishFarm)
+                sb.AppendLine(English?"Building unlocked! Close this panel and place a farm.":"建築を解放しました！　閉じて農地を配置しましょう。");
+            if (English)
+            {
+                sb.AppendLine("Inventory    /    gathered    /    processed    /    used");
+                foreach (var r in _sim.Config.ResourceOrder)
+                {
+                    _sim.FlowStats.TryGetValue(r.id,out var f);
+                    sb.AppendLine($"{ResourceName(r.id)}   {_sim.GetTotalStock(r.id)}     /     {f?.Gathered??0}     /     {f?.Processed??0}     /     {f?.Consumed??0}");
+                }
+                sb.AppendLine("\nLogs → Sawmill → Wood\nFarm → Grain → Flour mill → Flour\nSpring water → Waterworks → Water\nStone → Refinery → Crystals\nThe warehouse makes small batches until workshops open.");
+                _resourceDetailText.text=sb.ToString();
+                _resourceDetailText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,_resourceDetailText.preferredHeight+32);
+                return;
+            }
+            sb.AppendLine("加工施設がない間は倉庫で10秒ごとに少量加工。");
+            sb.AppendLine("原木→木材36、原水→水30、原石→結晶8まで。");
+            sb.AppendLine("農地がない間は野草から粉24まで補充します。");
             sb.AppendLine($"【倉庫在庫】　地上水路 {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}マス");
             foreach (var r in _sim.Config.ResourceOrder)
             {
@@ -1524,7 +1573,7 @@ namespace EbiHakoniwa.Presentation
             sb.AppendLine("\n【運搬中】");
             foreach (var worker in _sim.Shrimp)
                 if (worker.IsCarrying)
-                    sb.AppendLine($"{worker.Name}　{_sim.Config.GetResourceName(worker.CarriedResourceId)} ×{worker.CarriedAmount}　{worker.StatusText}");
+                    sb.AppendLine($"{worker.Name}　{ResourceName(worker.CarriedResourceId)} ×{worker.CarriedAmount}　{worker.StatusText}");
             _resourceDetailText.text = sb.ToString();
             _resourceDetailText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(340, _resourceDetailText.preferredHeight + 32));
         }
@@ -1603,7 +1652,7 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildHelpModal()
         {
-            _helpModal = CreateCenteredModal("HelpModal", "えび箱庭 — 村の出来事ログ・遊び方ガイド", 600f, 450f, out Transform body);
+            _helpModal = CreateCenteredModal("HelpModal", English?"Guide":"えび箱庭 — 村の出来事ログ・遊び方ガイド", 600f, 450f, out Transform body);
             _helpBodyText = CreateText(CreateScrollArea(body, Vector2.zero, Vector2.zero), "HelpBody", "", 13, Color.white, 560, 380);
             _helpBodyText.alignment = TextAnchor.UpperLeft;
             RefreshHelpModal();
@@ -1613,6 +1662,12 @@ namespace EbiHakoniwa.Presentation
         private void RefreshHelpModal()
         {
             if (_helpBodyText == null || _sim == null) return;
+            if (English)
+            {
+                _helpBodyText.text="Getting started\n1. Open Stock by selecting a resource at the top.\n2. Place a farm on grass and confirm. Wait for construction.\n3. Hatch a Commander for automatic construction. A Mother can queue new shrimp.\n\nSupply chains\nLogs → Sawmill → Wood\nFarm → Grain → Flour mill → Flour\nSpring water → Waterworks → Water\nStone → Refinery → Crystals\n\nSmall batches are made at the warehouse until the workshops are built. Keep spare food for meals.\n\nQ / E rotate, F stops following. X-ray reveals hidden tiles.\n\nEnglish preview: advanced menus, events and some messages are still Japanese.";
+                _helpBodyText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,_helpBodyText.preferredHeight+40);
+                return;
+            }
             var sb = new System.Text.StringBuilder();
             string hint = _sim.GetColonyGuidanceHint();
             if (!string.IsNullOrEmpty(hint))
@@ -1805,8 +1860,10 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
             rt.anchoredPosition = new Vector2(0f, -100f);
-            rt.sizeDelta = new Vector2(540f, 38f);
+            rt.sizeDelta = new Vector2(540f, 56f);
             _toastText = CreateText(toastPanel.transform, "Text", "", 14, new Color(1f, 0.96f, 0.72f), 520, 32);
+            Fit(_toastText);
+            _toastText.rectTransform.sizeDelta = new Vector2(514,46);
             toastPanel.SetActive(false);
         }
 
@@ -1830,12 +1887,14 @@ namespace EbiHakoniwa.Presentation
             RefreshWorkHud();
             string speedLabel = _sim.SimSpeed <= 0f ? "停止" : $"{_sim.SimSpeed:F0}x";
             if (_statusPillRt != null)
-                _statusPillRt.GetComponentInChildren<Text>().text = _sim.GetNextColonyGoalSummary();
+                _statusPillRt.GetComponentInChildren<Text>().text = English ? $"Goal: {_sim.CurrentStage.clearTargetPopulation} shrimp" : _sim.GetNextColonyGoalSummary();
             string sky = $"{_sim.GetSeasonLabel()}・{_sim.GetTimeOfDayLabel()}/{_sim.GetWeatherLabel()}";
             _topSummaryText.text =  $"えび{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}  枠{_sim.GetCurrentSoftPopCap()}  満足{_sim.AverageSatisfaction:F0}%\n{_sim.Day}日目　{sky}";
+            if (English) _topSummaryText.text=$"Shrimp {_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}   Happy {_sim.AverageSatisfaction:F0}%\nDay {_sim.Day}   {(_sim.IsNight?"Night":"Daytime")}   Cap {_sim.GetCurrentSoftPopCap()}";
             for (int i=0; i<_stock.Length; i++)
                 _stock[i].text = _stock[i].name + "\n" + _sim.GetTotalStock(StockIds[i]);
             _conditions.text = $"水質 {_sim.WaterFlow.AverageWaterQuality:F0}%\n知恵 {_sim.Ecosystem.DiscoveredCodex.Count}/12";
+            if (English) _conditions.text=$"Water {_sim.WaterFlow.AverageWaterQuality:F0}%\nLore {_sim.Ecosystem.DiscoveredCodex.Count}/12";
             for (int i=0; i<_speedButtons.Count; i++)
             {
                 bool active = _sim.SimSpeed == (i == 3 ? 4 : i);
@@ -1857,16 +1916,7 @@ namespace EbiHakoniwa.Presentation
                     $"{sh.Name}　{sh.StatusText}　満足 {sh.Satisfaction:F0}%";
             }
 
-            if (_guidanceBanner != null && _guidanceText != null)
-            {
-                bool isTaskbarMode = _taskbar != null && _taskbar.IsTaskbarMode;
-                string hint = _sim.GetColonyGuidanceHint();
-                bool show = !isTaskbarMode && !string.IsNullOrEmpty(hint);
-                if (_guidanceBanner.activeSelf != show)
-                    _guidanceBanner.SetActive(show);
-                if (show)
-                    _guidanceText.text = hint;
-            }
+            RefreshGuide();
         }
 
         private void RefreshBuildConfirmLabel()
@@ -1874,6 +1924,11 @@ namespace EbiHakoniwa.Presentation
             if (_buildConfirmLabel == null || !_cameraCtrl.IsBuildMode) return;
             _sim.Config.Buildings.TryGetValue(_cameraCtrl.ActiveBuildDefId, out var def);
             string okStr = _cameraCtrl.CanPlaceAtPreview() ? "配置可" : "配置不可";
+            if (English && def!=null)
+            {
+                _buildConfirmLabel.text = SiteName(def)+(_cameraCtrl.CanPlaceAtPreview()?" / OK":" / Blocked");
+                return;
+            }
             string prefix = _cameraCtrl.IsRelocateMode ? "移設: " : "";
             _buildConfirmLabel.text = $"{prefix}{def?.name} ({_cameraCtrl.PreviewTile.x},{_cameraCtrl.PreviewTile.y}) [{okStr}]";
         }
@@ -1912,7 +1967,7 @@ namespace EbiHakoniwa.Presentation
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
                     string favBadge = s.IsFavorite ? "★" : "";
                     _inspectorTitle.text = $"{favBadge}{s.Name} ({spName}・{_sim.ShiftLabel(s)})";
-                    string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
+                    string carry = s.IsCarrying ? $"{ResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
                     string friendText = "まだ募集中";
                     var bestFriend = s.GetBestFriend();
                     if (bestFriend != null)
@@ -1988,7 +2043,7 @@ namespace EbiHakoniwa.Presentation
                         float pct = Mathf.Clamp01(b.BuildProgress / Mathf.Max(0.1f, b.BuildTimeSec)) * 100f;
                         extra = $"建築進捗: {pct:F0}%\n";
                         foreach (var c in def.buildCost)
-                            extra += $"  {_sim.Config.GetResourceName(c.resourceId)}: {b.GetDelivered(c.resourceId)}/{c.amount}\n";
+                            extra += $"  {ResourceName(c.resourceId)}: {b.GetDelivered(c.resourceId)}/{c.amount}\n";
                     }
                     else if (b.DefId == "warehouse")
                     {
@@ -2026,8 +2081,7 @@ namespace EbiHakoniwa.Presentation
                     {
                         CreateButton(_inspectorActions, "生産", new Color(0.75f, 0.34f, 0.38f), 84, () =>
                         {
-                            RefreshFactoryContent();
-                            ToggleModal(_factoryModal);
+                            OpenFactory();
                         });
                     }
                     else if (b.DefId == "expedition_port" && b.State == BuildingState.Active)
@@ -2082,7 +2136,17 @@ namespace EbiHakoniwa.Presentation
             bool next = !modal.activeSelf;
             CloseAllModals();
             modal.SetActive(next);
-            if (next && modal == _resourceModal) RefreshResourceDetail();
+            if (next && _toastText != null)
+            {
+                _toastTimer=0;
+                _toastText.transform.parent.gameObject.SetActive(false);
+            }
+            if (next && modal == _resourceModal)
+            {
+                _sim.InspectStock();
+                RefreshResourceDetail();
+                RefreshTopBar();
+            }
         }
 
         private void CloseAllModals()
@@ -2103,7 +2167,7 @@ namespace EbiHakoniwa.Presentation
         {
             if (cost == null || cost.Count == 0) return "無料";
             var parts = new List<string>();
-            foreach (var c in cost) parts.Add($"{_sim.Config.GetResourceName(c.resourceId)}x{c.amount}");
+            foreach (var c in cost) parts.Add($"{ResourceName(c.resourceId)}x{c.amount}");
             return string.Join(" ", parts);
         }
 
@@ -2224,7 +2288,7 @@ namespace EbiHakoniwa.Presentation
             txt.font = UIFontHelper.GetJapaneseFont();
             txt.fontSize = Mathf.Max(16,fontSize);
             txt.color = color;
-            txt.text = content;
+            txt.text = Local(content);
             txt.alignment = TextAnchor.MiddleLeft;
             txt.horizontalOverflow = HorizontalWrapMode.Wrap;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
@@ -2262,7 +2326,7 @@ namespace EbiHakoniwa.Presentation
             txt.resizeTextMaxSize = 16;
             txt.color = Color.white;
             txt.alignment = TextAnchor.MiddleCenter;
-            txt.text = label;
+            txt.text = Local(label);
             VillageSkin.Style(btn, img, txt, bg);
             return btn;
         }

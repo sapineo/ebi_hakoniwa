@@ -130,8 +130,11 @@ namespace EbiHakoniwa.Simulation
         private void AdvanceVillage(float dt)
         {
             int previousDay = (int)(VillageSeconds / DaySeconds);
+            double before = VillageSeconds;
             VillageSeconds += dt;
             if (!StandardGrowth) return;
+            HandProcess(before);
+            CheckFarm();
             SettlementSeconds += dt * SettlementRate();
             if (previousDay == (int)(VillageSeconds / DaySeconds) || !Policy.AllowAutoBuild ||
                 Shrimp.Count < 10 || CountActiveDecorations() >= 3 || GetTotalStock("lumber") < 12) return;

@@ -132,10 +132,19 @@ namespace EbiHakoniwa.Presentation
         private bool _hasSavedWindowState;
 
         private float _nextSizeCheck;
+        private bool _quitting;
+
+        private void OnApplicationQuit()
+        {
+            _quitting = true;
+            // Hide the player before Unity restores the desktop display mode.
+            var hwnd = ResolveWindowHandle();
+            if (hwnd != IntPtr.Zero) ShowWindow(hwnd, 0);
+        }
 
         private void LateUpdate()
         {
-            if (IsTaskbarMode || Screen.fullScreen || Time.unscaledTime < _nextSizeCheck ||
+            if (_quitting || IsTaskbarMode || Screen.fullScreen || Time.unscaledTime < _nextSizeCheck ||
                 Screen.width <= 0 || Screen.height <= 0) return;
             if (Screen.width >= MinWidth && Screen.height >= MinHeight) return;
             var size = WindowSize(Screen.width, Screen.height, 0, false);
@@ -227,7 +236,7 @@ namespace EbiHakoniwa.Presentation
 
         private void OnDestroy()
         {
-            if (IsTaskbarMode && _hasSavedWindowState)
+            if (!_quitting && IsTaskbarMode && _hasSavedWindowState)
                 ApplyWin32DockState(false);
         }
 #endif

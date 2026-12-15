@@ -107,6 +107,7 @@ namespace EbiHakoniwa.Simulation
             out string failureReason)
         {
             failureReason = string.Empty;
+            if (!sim.CanProduce) { failureReason = "農地を完成させると生産が解放されます"; return false; }
             var factory = sim.GetBuilding(factoryBuildingId);
             if (factory == null || factory.DefId != "factory")
             {
@@ -221,6 +222,7 @@ namespace EbiHakoniwa.Simulation
                     {
                         var born = sim.SpawnProducedShrimp(order.SpeciesId, factory);
                         TotalProducedCount++;
+                        sim.OnFirstProduction();
                         LastBirthSimTime = sim.TotalSimSeconds;
                         LastBornShrimpId = born != null ? born.Id : -1;
                     }

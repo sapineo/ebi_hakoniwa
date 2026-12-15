@@ -12,6 +12,72 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [Test]
+        public void Introduction_GatesThenRestoresBuildingAndProduction()
+        {
+            var sim=new SimulationEngine(_config,1001,true);
+            sim.BeginIntroduction();
+            Assert.IsFalse(sim.TryPlacePlannedBuilding("farm",24,24,out _,out _));
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimpAutoFactory(sim,"commander_ebi",out _));
+            Assert.IsTrue(sim.InspectStock());
+            Assert.IsFalse(sim.InspectStock());
+            Assert.IsTrue(sim.TryPlacePlannedBuilding("farm",24,24,out _,out var reason),reason);
+            var saved=JsonUtility.FromJson<SaveDataV1>(JsonUtility.ToJson(sim.CaptureSaveData()));
+            sim.RestoreFromSaveData(saved);
+            Assert.AreEqual(VillageMission.FinishFarm,sim.Mission);
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimpAutoFactory(sim,"commander_ebi",out _));
+            for (int i=0;i<1800 && !sim.CanProduce;i++) sim.Tick(.1f);
+            Assert.AreEqual(VillageMission.ProduceShrimp,sim.Mission);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim,"commander_ebi",out reason),reason);
+            for (int i=0;i<120;i++) sim.Tick(.1f);
+            Assert.AreEqual(VillageMission.Complete,sim.Mission);
+            sim.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.AreEqual(VillageMission.Complete,sim.Mission);
+        }
+
+        [Test]
+        public void LegacyVillage_RecoversEvenWithoutProcessors()
+        {
+            var sim=new SimulationEngine(_config,1001,true);
+            var mill=sim.Buildings.Find(b=>b.DefId=="lumbermill");
+            Assert.IsTrue(sim.TryDemolishBuilding(mill.InstanceId,out _,out _));
+            var wh=sim.Buildings.Find(b=>b.DefId=="warehouse");
+            wh.LocalStorage.Clear();
+            wh.AddStored("raw_wood",130);
+            wh.AddStored("raw_water",154);
+            wh.AddStored("raw_stone",158);
+            wh.AddStored("lumber",2);
+            wh.AddStored("purupuru_water",3);
+            var legacy=sim.CaptureSaveData();
+            sim.BeginIntroduction();
+            sim.RestoreFromSaveData(legacy);
+            Assert.IsTrue(sim.CanBuild && sim.CanProduce);
+            for(int i=0;i<3600;i++) sim.Tick(.1f);
+            Assert.AreEqual(36,sim.GetTotalStock("lumber"));
+            Assert.AreEqual(113,sim.GetTotalStock("raw_wood"));
+            Assert.AreEqual(30,sim.GetTotalStock("purupuru_water"));
+            Assert.AreEqual(8,sim.GetTotalStock("life_crystal"));
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim,"commander_ebi",out var reason),reason);
+        }
+
+        [Test]
+        public void HandProcessing_RespectsReservationsAndPausedWorkshop()
+        {
+            var sim=new SimulationEngine(_config,1001,true);
+            var mill=sim.Buildings.Find(b=>b.DefId=="lumbermill");
+            sim.SetBuildingEnabled(mill,false);
+            var wh=sim.Buildings.Find(b=>b.DefId=="warehouse");
+            wh.LocalStorage.Clear();
+            wh.AddStored("raw_wood",1);
+            sim.Tick(10);
+            Assert.AreEqual(0,sim.GetTotalStock("lumber"));
+            Assert.IsTrue(sim.TryDemolishBuilding(mill.InstanceId,out _,out _));
+            int stock=sim.GetTotalStock("lumber");
+            Assert.IsTrue(sim.Reservations.TryReserveStock(wh.InstanceId,"raw_wood",999,1,1));
+            sim.Tick(10);
+            Assert.AreEqual(stock,sim.GetTotalStock("lumber"));
+        }
+
         [TestCase("explorer_ebi", 240, 12, 2)]
         [TestCase("carrier_ebi", 300, 36, 3)]
         public void RoleUpgrades_AffectVoyageAndReward(string species,int seconds,int water,int salt)

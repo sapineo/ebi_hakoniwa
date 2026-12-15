@@ -67,6 +67,7 @@ namespace EbiHakoniwa.Presentation
             bool dockPreview = OffscreenCapture && !string.IsNullOrEmpty(_captureMilestone3Dir);
             Sim = new SimulationEngine(config, 1001, useStagePace: !_isCaptureMode || dockPreview);
 
+            if (!_isCaptureMode || dockPreview) Sim.BeginIntroduction();
             if (!_isCaptureMode &&
                 (File.Exists(SaveManager.DefaultSavePath) ||
                  File.Exists(SaveManager.BackupPathFor(SaveManager.DefaultSavePath))))
@@ -142,7 +143,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             _ui = gameObject.AddComponent<HakoniwaUIManager>();
-            _ui.Initialize(Sim, Catalog, _cameraCtrl, _renderer, _devTools, _taskbar);
+            _ui.Initialize(Sim, Catalog, _cameraCtrl, _renderer, _devTools, _taskbar, _isCaptureMode);
             if (!string.IsNullOrEmpty(_startupNotice))
                 _ui.ShowToast(_startupNotice);
 
@@ -647,8 +648,18 @@ namespace EbiHakoniwa.Presentation
             {
                 if (OffscreenCapture)
                 {
+                    Sim.BeginIntroduction();
                     yield return new WaitForSecondsRealtime(.6f);
                     yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "overview.png"));
+                    foreach (string view in new[]{"language","stock","normal","construction","factory","language"})
+                    {
+                        _ui.OpenCaptureView(view);
+                        yield return new WaitForSecondsRealtime(.45f);
+                        yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"intro-"+view+(Sim.CanBuild?"-2":"-1")+".png"));
+                    }
+                    Sim.InitializeNewWorld(1001);
+                    _renderer.RefreshAfterWorldReset();
+                    _renderer.SyncVisuals();
                     foreach (string mode in new[] {"upgrades","factory","construction","tracking","normal"})
                     {
                         _ui.OpenCaptureView(mode);

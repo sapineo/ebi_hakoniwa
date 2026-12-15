@@ -165,6 +165,7 @@ namespace EbiHakoniwa.Simulation
         public float totalSimSeconds;
         public double settlementSeconds;
         public double villageSeconds;
+        public int missionStep;
         public string villageNews;
         public string villageGarden;
         public int naturalPathsFormedCount;

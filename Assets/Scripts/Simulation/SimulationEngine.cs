@@ -158,6 +158,8 @@ namespace EbiHakoniwa.Simulation
 
         public void InitializeNewWorld(int mapSeed = 1001, string stageId = null)
         {
+            Mission = VillageMission.Free;
+            LastHandProcess = -100;
             CurrentStage = ResolveStage(stageId, mapSeed);
             Map = new WorldMap(CurrentStage.mapWidth > 0 ? CurrentStage.mapWidth : WorldMap.DefaultSize,
                                CurrentStage.mapHeight > 0 ? CurrentStage.mapHeight : WorldMap.DefaultSize,
@@ -271,6 +273,7 @@ namespace EbiHakoniwa.Simulation
         public bool TryPlacePlannedBuilding(string defId, int gx, int gy, out BuildingInstance created, out string error)
         {
             created = null;
+            if (!CanBuild) { error = "上部の資材を押して建築を解放してください"; return false; }
             if (!Config.Buildings.TryGetValue(defId, out var def))
             {
                 error = $"未定義の建物IDです: {defId}";
@@ -945,6 +948,7 @@ namespace EbiHakoniwa.Simulation
             {
                 float rate = sampleRates.TryGetValue(r.id, out float measured) ? measured : 0f;
                 float buildingBaseRate = EstimateMacroResourceRate(r.id) * (StandardGrowth ? 1.35f : 1f);
+                if (StandardGrowth && buildingBaseRate == 0 && r.category == "processed") rate = 0;
                 float effectiveRate = Math.Max(rate, buildingBaseRate) * pace;
                 int add = Mathf.FloorToInt(effectiveRate * chunkSec);
                 if (add > 0)
@@ -2621,6 +2625,7 @@ namespace EbiHakoniwa.Simulation
             b.CompletedAtSimTime = TotalSimSeconds;
             BuildingLayoutVersion++;
             if (b.DefId == "house") AssignHomelessShrimp();
+            if (b.DefId == "farm") CheckFarm();
             AddEventLog($"{def.name}が完成しました");
         }
 
@@ -3217,6 +3222,7 @@ namespace EbiHakoniwa.Simulation
                 mapSeed = Map.Seed,
                 totalSimSeconds = TotalSimSeconds,
                 villageSeconds = VillageSeconds,
+                missionStep = (int)Mission,
                 settlementSeconds = SettlementSeconds,
                 villageNews = VillageNews,
                 villageGarden = GardenStory,
@@ -3461,6 +3467,8 @@ namespace EbiHakoniwa.Simulation
 
         public void RestoreFromSaveData(SaveDataV1 data)
         {
+            Mission = Enum.IsDefined(typeof(VillageMission), data.missionStep) ? (VillageMission)data.missionStep : VillageMission.Free;
+            LastHandProcess = -100;
             CurrentStage = ResolveStage(data.stageId, data.mapSeed);
             Map = new WorldMap(
                 data.mapWidth > 0 ? data.mapWidth : WorldMap.DefaultSize,

@@ -6,6 +6,14 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 入門と既存村の資材回復（2026-12-16）
+
+- 通常起動で新規ワールド生成直後に `BeginIntroduction()` を呼び、保存データがある場合は直後の復元で保存済み進度に置換する。Save v3 の `missionStep` は 0=従来村、1=在庫確認、2=農地完成待ち、3=初回生産待ち、4=達成。列挙順を変更しない。短期・長期経済ベンチマークは従来どおり自由操作。入門を通す試験は `Introduction_GatesThenRestoresBuildingAndProduction`。
+- `VillageStart.cs` の倉庫加工は標準ペースの村で稼働し、手持ちの予約済み原料を除外する。専用施設が完成すると停止。意図的に施設を停止しても倉庫加工は再開しない。マクロ区間で倉庫の少量加工をサンプルから無制限に外挿しない。
+- `VillageGuide.cs` が案内と操作を担当。建築と生産は Simulation 側でも制限。既存村は再ロックせず、欠けている木材加工所・農地の配置へ直接誘導する。
+- `VillageLanguage.cs` は日本語と英語プレビューの切替。選択は PlayerPrefs の `Village.Language` に保存し、撮影モードは設定を変更しない。英語は部分対応。全画面の翻訳、Steam言語連携、フォント収録範囲と各言語実機確認が済むまで多言語完全対応と表記しない。
+- `TaskbarOverlayController` は終了時に自プロセスのウィンドウを非表示にし、終了処理からのリサイズを抑止。常駐解除時は従来どおり復元。撮影は `-captureMilestone3Dir <出力先> -captureOffscreen`。今回の成果物は `Builds/Onboarding` と `Logs/Onboarding`。
+
 ## 種族別分岐の調整（2026-12-16）
 
 - `upgrade_trees.json` の任意項目は本人の建築速度 `buildSpeedBonusPct`、遠征時間短縮率 `expeditionTimeReductionPct`、積載倍率の加算 `expeditionLoadBonus`、特産品追加数 `specialtyBonus`。省略時は0。既存の習得IDから効果を再集計するためセーブ移行不要。旧IDの末尾と効果名は一致しない場合がある。
