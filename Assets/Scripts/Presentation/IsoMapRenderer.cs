@@ -780,6 +780,8 @@ namespace EbiHakoniwa.Presentation
             var esr = sv.Emote;
             string emoteId = null;
             float floatAmp = 0.04f;
+            float bobSpeed = 4.5f;
+            float emoteScale = 0.8f;
 
             if (agent.IsImmobilized)
             {
@@ -794,9 +796,29 @@ namespace EbiHakoniwa.Presentation
             {
                 emoteId = "fx_sparkle";
             }
+            else if (agent.ActivityState == ShrimpActivityState.MovingToSocial)
+            {
+                emoteId = agent.CurrentSocialKind == SocialActivityKind.CaretakerHelp ? "fx_heart" : "fx_bubble";
+                floatAmp = 0.05f;
+                bobSpeed = 7.0f;
+            }
             else if (agent.ActivityState == ShrimpActivityState.Recreating)
             {
-                emoteId = "fx_heart";
+                if (agent.CurrentSocialKind == SocialActivityKind.CaretakerHelp)
+                {
+                    emoteId = "fx_heart";
+                    emoteScale = 0.9f;
+                }
+                else if (agent.CurrentSocialKind == SocialActivityKind.PeerChat)
+                {
+                    emoteId = agent.GetAffinity(agent.SocialTargetShrimpId) >= ShrimpAgent.CloseFriendThreshold
+                        ? "fx_heart"
+                        : "fx_bubble";
+                }
+                else
+                {
+                    emoteId = "fx_sparkle";
+                }
             }
             else if (agent.Hunger >= 70f)
             {
@@ -817,8 +839,8 @@ namespace EbiHakoniwa.Presentation
 
             if (!esr.enabled) esr.enabled = true;
             esr.sprite = _catalog.GetStaticSprite(emoteId);
-            esr.transform.localPosition = new Vector3(0f, 0.56f + Mathf.Sin(agent.AnimTime * 4.5f) * floatAmp, 0f);
-            esr.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
+            esr.transform.localPosition = new Vector3(0f, 0.56f + Mathf.Sin(agent.AnimTime * bobSpeed) * floatAmp, 0f);
+            esr.transform.localScale = new Vector3(emoteScale, emoteScale, 1f);
             esr.sortingOrder = sv.Body.sortingOrder + 3;
         }
 

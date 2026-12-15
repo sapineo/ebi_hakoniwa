@@ -961,13 +961,17 @@ namespace EbiHakoniwa.Tests
             var sw = Stopwatch.StartNew();
             int steps24h = sim24h.ApplyOfflineProgress(86400.0);
             sw.Stop();
-            Debug.Log($"[OFFLINE_PROF] steps1h={steps1h} t1h={sw1.Elapsed.TotalSeconds:F2}s pop1h={sim1h.Shrimp.Count} bldg1h={sim1h.Buildings.Count} | steps24h={steps24h} t24h={sw.Elapsed.TotalSeconds:F2}s pop24h={sim24h.Shrimp.Count} bldg24h={sim24h.Buildings.Count} day24h={sim24h.Day}");
+            int f1h = sim1h.GetTotalStock("koromo_flour");
+            int w1h = sim1h.GetTotalStock("purupuru_water");
+            int c1h = sim1h.GetTotalStock("life_crystal");
+            Debug.Log($"[OFFLINE_PROF] steps1h={steps1h} t1h={sw1.Elapsed.TotalSeconds:F2}s pop1h={sim1h.Shrimp.Count} bldg1h={sim1h.Buildings.Count} flour1h={f1h} water1h={w1h} crystal1h={c1h} | steps24h={steps24h} t24h={sw.Elapsed.TotalSeconds:F2}s pop24h={sim24h.Shrimp.Count} bldg24h={sim24h.Buildings.Count} day24h={sim24h.Day}");
 
             Assert.IsTrue(sim1h.IsStageCleared,
                 $"1h offline should clear cleanly! Pop={sim1h.Shrimp.Count}, Sat={sim1h.AverageSatisfaction:F1}%, Bldgs={sim1h.Buildings.Count}");
-            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 24);
+            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 34, $"1h offline population should closely match 0.1s normal (~40), got {sim1h.Shrimp.Count}");
+            Assert.GreaterOrEqual(f1h + w1h, 40, $"1h offline should maintain active food+water stock like normal play (flour={f1h}, water={w1h}).");
             Assert.Greater(sim24h.Day, sim1h.Day + 300, "24h offline must advance many days past 1h offline.");
-            Assert.Greater(sim24h.Shrimp.Count, sim1h.Shrimp.Count, "24h offline should continue growing past 1h.");
+            Assert.GreaterOrEqual(sim24h.Shrimp.Count, sim1h.Shrimp.Count, "24h offline should sustain full 1h growth up to soft cap.");
             Assert.GreaterOrEqual(sim24h.Buildings.Count, sim1h.Buildings.Count);
             Assert.Greater(sim24h.GetTotalStock("koromo_flour") + sim24h.GetTotalStock("purupuru_water"), 0,
                 "24h offline should maintain active food & water stock rather than collapsing to zero.");
@@ -1161,6 +1165,238 @@ namespace EbiHakoniwa.Tests
             string postCmdHint = sim.GetColonyGuidanceHint();
             Assert.IsFalse(postCmdHint.Contains("自動発展に必要"),
                 $"Hint should no longer nag about missing supply buildings once Commander exists: {postCmdHint}");
+        }
+
+        [Test]
+        public void PeerChat_DoesNotInflatePureIdleSatisfactionToClearThreshold()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            double satSumSecondHalf = 0.0;
+            int samplesSecondHalf = 0;
+            int above80Count = 0;
+            float peakSecondHalf = 0f;
+
+            // Simulate 1h (36000 ticks at 0.1s) in starter village without farms/dining/recreation
+            for (int i = 0; i < 36000; i++)
+            {
+                sim.Tick(0.1f);
+                if (i >= 18000)
+                {
+                    float sat = sim.AverageSatisfaction;
+                    satSumSecondHalf += sat;
+                    samplesSecondHalf++;
+                    if (sat >= 80f) above80Count++;
+                    if (sat > peakSecondHalf) peakSecondHalf = sat;
+                }
+            }
+
+            float avgSecondHalf = (float)(satSumSecondHalf / samplesSecondHalf);
+            float above80Ratio = above80Count / (float)samplesSecondHalf;
+            Debug.Log($"[PURE_IDLE_SAT] avg2ndHalf={avgSecondHalf:F1}% peak2ndHalf={peakSecondHalf:F1}% above80Ratio={above80Ratio * 100f:F1}%");
+
+            Assert.Less(avgSecondHalf, 74f,
+                $"Peer chat must not inflate pure-idle starter colony satisfaction (got avg={avgSecondHalf:F1}%).");
+            Assert.Less(above80Ratio, 0.05f,
+                $"Pure-idle colony without food/amenities should rarely or never hit 80%+ satisfaction (ratio={above80Ratio * 100f:F1}%).");
+        }
+
+        [Test]
+        public void SaveManager_RejectsMissingWarehouse_DuplicateIds_UnknownSpecies_AndStaleNextIds()
+        {
+            string basePath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_strict_{System.Guid.NewGuid():N}.json");
+            string bakPath = SaveManager.BackupPathFor(basePath);
+            try
+            {
+                var validSim = new SimulationEngine(_config, 1001);
+                string baseJson = JsonUtility.ToJson(validSim.CaptureSaveData());
+                Assert.IsTrue(SaveManager.SaveAtomic(validSim, basePath));
+                File.Move(basePath, bakPath);
+
+                SaveDataV1 MakeClone() => JsonUtility.FromJson<SaveDataV1>(baseJson);
+
+                // 1. Missing warehouse -> Rejected as corrupt & recovers from .bak
+                var noWarehouse = MakeClone();
+                noWarehouse.buildings.RemoveAll(b => b.defId == "warehouse");
+                File.WriteAllText(basePath, JsonUtility.ToJson(noWarehouse));
+                var loaded1 = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded1, basePath, out var st1, out _));
+                Assert.AreEqual(SaveLoadStatus.LoadedFromBackup, st1);
+
+                // 2. Without .bak, verify all 4 corruption vectors return FailedCorrupt directly
+                File.Delete(bakPath);
+                var target = new SimulationEngine(_config, 999);
+
+                // 2a. Missing warehouse
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(target, basePath, out var stMissingWh, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, stMissingWh);
+
+                // 2b. Duplicate shrimp ID
+                var dupShrimp = MakeClone();
+                dupShrimp.shrimp[1].id = dupShrimp.shrimp[0].id;
+                File.WriteAllText(basePath, JsonUtility.ToJson(dupShrimp));
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(target, basePath, out var stDupId, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, stDupId);
+
+                // 2c. Unregistered shrimp speciesId
+                var badSpecies = MakeClone();
+                badSpecies.shrimp[0].speciesId = "unknown_ghost_shrimp";
+                File.WriteAllText(basePath, JsonUtility.ToJson(badSpecies));
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(target, basePath, out var stBadSp, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, stBadSp);
+
+                // 2d. Stale nextShrimpId (nextShrimpId <= existing max id)
+                var staleShrimpNext = MakeClone();
+                staleShrimpNext.nextShrimpId = staleShrimpNext.shrimp[0].id;
+                File.WriteAllText(basePath, JsonUtility.ToJson(staleShrimpNext));
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(target, basePath, out var stStaleS, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, stStaleS);
+
+                // 2e. Stale nextBuildingId
+                var staleBldgNext = MakeClone();
+                staleBldgNext.nextBuildingId = staleBldgNext.buildings[0].instanceId;
+                File.WriteAllText(basePath, JsonUtility.ToJson(staleBldgNext));
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(target, basePath, out var stStaleB, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, stStaleB);
+            }
+            finally
+            {
+                if (File.Exists(basePath)) File.Delete(basePath);
+                if (File.Exists(bakPath)) File.Delete(bakPath);
+            }
+        }
+
+        [Test]
+        public void Socializing_ApproachesPhysically_BeforeChattingAndCaretakerHelp()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            // Clear natural resource nodes so idle shrimp choose peer socializing cleanly
+            for (int y = 0; y < sim.Map.Height; y++)
+            {
+                for (int x = 0; x < sim.Map.Width; x++)
+                {
+                    var t = sim.Map.GetTile(x, y);
+                    if (t.ResourceRemaining > 0 || t.Terrain == TerrainType.Forest || t.Terrain == TerrainType.Water || t.Terrain == TerrainType.Rock)
+                        sim.Map.SetTerrain(x, y, TerrainType.Grass, 0);
+                }
+            }
+            sim.Map.ForestNodes.Clear();
+            sim.Map.WaterNodes.Clear();
+            sim.Map.RockNodes.Clear();
+
+            var s0 = sim.Shrimp[0];
+            var s1 = sim.Shrimp[1];
+            sim.Shrimp[2].IdleWaitTimer = 999f;
+
+            s0.GridPos = new Vector2(28f, 32f);
+            s1.GridPos = new Vector2(32f, 32f); // 4.0 tiles apart -> requires physical approach
+            s0.IdleWaitTimer = 0f;
+            s1.IdleWaitTimer = 5f;
+            s0.SocialCooldown = 0f;
+            s1.SocialCooldown = 0f;
+
+            bool sawApproaching = false;
+            bool sawChattingClose = false;
+            for (int i = 0; i < 60; i++)
+            {
+                sim.Tick(0.1f);
+                if (s0.ActivityState == ShrimpActivityState.MovingToSocial && s0.CurrentSocialKind == SocialActivityKind.PeerChat)
+                    sawApproaching = true;
+                if (s0.ActivityState == ShrimpActivityState.Recreating && s0.CurrentSocialKind == SocialActivityKind.PeerChat)
+                {
+                    Assert.LessOrEqual(Vector2.Distance(s0.GridPos, s1.GridPos), 2.5f,
+                        "Peer chat must start only after physically approaching within ~2 tiles.");
+                    sawChattingClose = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(sawApproaching, "Shrimp 4 tiles apart must enter MovingToSocial before chatting.");
+            Assert.IsTrue(sawChattingClose, "Shrimp must arrive close together and start PeerChat.");
+            Assert.Greater(s0.GetAffinity(s1.Id), 0);
+
+            // Caretaker physically walks 5 tiles to rescue an immobilized shrimp
+            ShrimpAgent caretaker = null;
+            for (int i = 0; i < 12 && caretaker == null; i++)
+            {
+                var c = sim.CreateShrimp("ebifly", new Vector2(26f, 28f));
+                if (c.Personality == ShrimpPersonality.Caretaker) caretaker = c;
+                else c.IdleWaitTimer = 999f;
+            }
+            Assert.IsNotNull(caretaker);
+            var needy = sim.Shrimp[2];
+            needy.GridPos = new Vector2(31f, 28f); // 5 tiles away
+            needy.IsImmobilized = true;
+            needy.ActivityState = ShrimpActivityState.Immobilized;
+            needy.Stamina = 15f;
+            needy.Dissatisfaction = 70f;
+            caretaker.GridPos = new Vector2(26f, 28f);
+            caretaker.IdleWaitTimer = 0f;
+            caretaker.SocialCooldown = 0f;
+
+            bool sawCaretakerWalk = false;
+            bool sawCaretakerRescue = false;
+            for (int i = 0; i < 80; i++)
+            {
+                sim.Tick(0.1f);
+                if (caretaker.ActivityState == ShrimpActivityState.MovingToSocial &&
+                    caretaker.CurrentSocialKind == SocialActivityKind.CaretakerHelp)
+                    sawCaretakerWalk = true;
+                if (caretaker.ActivityState == ShrimpActivityState.Recreating &&
+                    caretaker.CurrentSocialKind == SocialActivityKind.CaretakerHelp)
+                {
+                    Assert.LessOrEqual(Vector2.Distance(caretaker.GridPos, needy.GridPos), 2.5f,
+                        "Caretaker must walk close to needy peer before cheering/rescuing.");
+                    sawCaretakerRescue = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(sawCaretakerWalk, "Distant Caretaker must physically walk toward needy teammate.");
+            Assert.IsTrue(sawCaretakerRescue, "Caretaker must reach and comfort needy teammate.");
+            Assert.Greater(caretaker.GetAffinity(needy.Id), 0);
+        }
+
+        [Test]
+        public void MilestoneMemories_PersistSeparatelyFromDailyLog_AndTrackFriendships()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var a = sim.Shrimp[0]; // Already has "origin" milestone
+            var b = sim.Shrimp[1];
+            Assert.GreaterOrEqual(a.MilestoneMemories.Count, 1);
+
+            // Trigger 25 daily memories (> 12 limit) and make sure origin milestone survives
+            for (int i = 0; i < 25; i++)
+                a.AddMemory(sim.Day, $"おしゃべり #{i}");
+            Assert.AreEqual(12, a.Memories.Count);
+            Assert.IsTrue(a.HasMilestoneKey("origin"));
+
+            // Gain enough affinity across repeated chats/help to reach CloseFriendThreshold (30) -> permanent milestone
+            a.AddAffinity(b.Id, 12);
+            int prevA = a.GetAffinity(b.Id);
+            int nextA = a.AddAffinity(b.Id, 20);
+            Assert.GreaterOrEqual(nextA, ShrimpAgent.CloseFriendThreshold);
+            if (prevA < ShrimpAgent.CloseFriendThreshold && nextA >= ShrimpAgent.CloseFriendThreshold)
+                a.AddMilestoneMemory(sim.Day, "first_friend", $"{b.Name}と初めての仲良しになった");
+            Assert.IsTrue(a.HasMilestoneKey("first_friend"));
+            Assert.GreaterOrEqual(a.MilestoneMemories.Count, 2);
+
+            string tmpPath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_milestones_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmpPath));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmpPath, out _, out _));
+
+                var la = loaded.GetShrimp(a.Id);
+                Assert.IsNotNull(la);
+                Assert.AreEqual(12, la.Memories.Count);
+                Assert.IsTrue(la.HasMilestoneKey("origin"));
+                Assert.IsTrue(la.HasMilestoneKey("first_friend"));
+                Assert.GreaterOrEqual(la.MilestoneMemories.Count, 2);
+                Assert.AreEqual(32, la.GetAffinity(b.Id));
+            }
+            finally
+            {
+                if (File.Exists(tmpPath)) File.Delete(tmpPath);
+            }
         }
     }
 }

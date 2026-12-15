@@ -13,6 +13,12 @@ namespace EbiHakoniwa.Simulation
         Explorer = 5       // 探検好き
     }
 
+    public class ShrimpFriendship
+    {
+        public int PartnerId;
+        public int Affinity;
+    }
+
     public class ShrimpAgent
     {
         public int Id;
@@ -45,7 +51,13 @@ namespace EbiHakoniwa.Simulation
         public WaterwayLayer CurrentLayer = WaterwayLayer.Surface;
         public float RoleActionCooldown;
         public float SocialCooldown;
+        public SocialActivityKind CurrentSocialKind = SocialActivityKind.None;
+        public int SocialTargetShrimpId = -1;
         public readonly List<string> Memories = new List<string>();
+        public readonly List<string> MilestoneMemories = new List<string>();
+        private readonly HashSet<string> _milestoneKeys = new HashSet<string>();
+        public readonly List<ShrimpFriendship> Friendships = new List<ShrimpFriendship>();
+        public const int CloseFriendThreshold = 30;
 
         public readonly List<Vector2Int> Path = new List<Vector2Int>(64);
         public int PathIndex;
@@ -103,6 +115,69 @@ namespace EbiHakoniwa.Simulation
                 Memories.RemoveAt(0);
         }
 
+        public bool HasMilestoneKey(string key) => !string.IsNullOrEmpty(key) && _milestoneKeys.Contains(key);
+
+        public bool AddMilestoneMemory(int day, string key, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            if (!string.IsNullOrEmpty(key) && _milestoneKeys.Contains(key)) return false;
+            string entry = $"{day}日目: {text}";
+            if (MilestoneMemories.Contains(entry)) return false;
+            if (MilestoneMemories.Count >= 16) return false;
+            if (!string.IsNullOrEmpty(key)) _milestoneKeys.Add(key);
+            MilestoneMemories.Add(entry);
+            return true;
+        }
+
+        public void RestoreMilestoneMemory(string entry)
+        {
+            if (string.IsNullOrWhiteSpace(entry) || MilestoneMemories.Contains(entry)) return;
+            MilestoneMemories.Add(entry);
+            if (entry.Contains("やってきた")) _milestoneKeys.Add("origin");
+            else if (entry.Contains("誕生した")) _milestoneKeys.Add("birth");
+            else if (entry.Contains("初めての仕事")) _milestoneKeys.Add("first_job");
+            else if (entry.Contains("初めての仲良し")) _milestoneKeys.Add("first_friend");
+            else if (entry.Contains("初めて仲間を励ました")) _milestoneKeys.Add("first_help");
+            else if (entry.Contains("目標達成")) _milestoneKeys.Add("stage_clear");
+        }
+
+        public int GetAffinity(int partnerId)
+        {
+            for (int i = 0; i < Friendships.Count; i++)
+                if (Friendships[i].PartnerId == partnerId)
+                    return Friendships[i].Affinity;
+            return 0;
+        }
+
+        public int AddAffinity(int partnerId, int delta)
+        {
+            if (partnerId <= 0 || partnerId == Id) return 0;
+            for (int i = 0; i < Friendships.Count; i++)
+            {
+                if (Friendships[i].PartnerId == partnerId)
+                {
+                    Friendships[i].Affinity = Mathf.Clamp(Friendships[i].Affinity + delta, 0, 100);
+                    return Friendships[i].Affinity;
+                }
+            }
+            int nextVal = Mathf.Clamp(delta, 0, 100);
+            if (nextVal > 0)
+                Friendships.Add(new ShrimpFriendship { PartnerId = partnerId, Affinity = nextVal });
+            return nextVal;
+        }
+
+        public ShrimpFriendship GetBestFriend()
+        {
+            ShrimpFriendship best = null;
+            for (int i = 0; i < Friendships.Count; i++)
+            {
+                var f = Friendships[i];
+                if (f.Affinity > 0 && (best == null || f.Affinity > best.Affinity))
+                    best = f;
+            }
+            return best;
+        }
+
         public string GetMealQualityLabel()
         {
             switch (LastMealQuality)
@@ -123,6 +198,8 @@ namespace EbiHakoniwa.Simulation
             PendingAmount = 0;
             StuckTimer = 0f;
             ActionTimer = 0f;
+            CurrentSocialKind = SocialActivityKind.None;
+            SocialTargetShrimpId = -1;
         }
     }
 }

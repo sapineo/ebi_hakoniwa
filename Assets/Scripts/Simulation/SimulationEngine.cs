@@ -132,7 +132,7 @@ namespace EbiHakoniwa.Simulation
             {
                 var agent = CreateShrimp("ebifly", spawns[i]);
                 if (house != null) agent.HomeBuildingId = house.InstanceId;
-                agent.AddMemory(1, "ころも水郷の村へやってきた");
+                agent.AddMilestoneMemory(1, "origin", "ころも水郷の村へやってきた");
             }
         }
 
@@ -316,84 +316,94 @@ namespace EbiHakoniwa.Simulation
             double settleReserve = simTarget > 3600.0 ? 30.0 : 0.0;
             double mainTarget = simTarget - settleReserve;
 
-            // Phase A: Simulate first 1 hour (0..3600s at 0.25s) to closely match active 0.1s play
-            double phaseAEnd = Math.Min(3600.0, mainTarget);
-            while (simulated + 0.001 < phaseAEnd)
+            // Phase A: Simulate first 1 hour (0..3600s at 0.20s) with scaled pathfinder budget to closely match active 0.1s play
+            int origBudget = Pathfinder.MaxFreshSearchesPerTick;
+            try
             {
-                float step = (float)Math.Min(0.25, phaseAEnd - simulated);
-                if (step < 0.001f) break;
-                Tick(step);
-                simulated += step;
-                totalSteps++;
-            }
-
-            // Phase B: Hours 2..24 use 30s real-sim calibration + 300s macro chunks
-            while (simulated + 0.001 < mainTarget)
-            {
-                double blockTotal = Math.Min(3600.0, mainTarget - simulated);
-                if (blockTotal <= 300.0)
+                double phaseAEnd = Math.Min(3600.0, mainTarget);
+                Pathfinder.MaxFreshSearchesPerTick = Math.Max(origBudget, origBudget * 2);
+                while (simulated + 0.001 < phaseAEnd)
                 {
-                    while (simulated + 0.001 < mainTarget)
+                    float step = (float)Math.Min(0.20, phaseAEnd - simulated);
+                    if (step < 0.001f) break;
+                    Tick(step);
+                    simulated += step;
+                    totalSteps++;
+                }
+
+                // Phase B: Hours 2..24 use 30s real-sim calibration + 300s macro chunks
+                Pathfinder.MaxFreshSearchesPerTick = Math.Max(origBudget, origBudget * 5);
+                while (simulated + 0.001 < mainTarget)
+                {
+                    double blockTotal = Math.Min(3600.0, mainTarget - simulated);
+                    if (blockTotal <= 300.0)
                     {
-                        float step = (float)Math.Min(0.5, mainTarget - simulated);
-                        if (step < 0.001f) break;
-                        Tick(step);
-                        simulated += step;
+                        while (simulated + 0.001 < mainTarget)
+                        {
+                            float step = (float)Math.Min(0.5, mainTarget - simulated);
+                            if (step < 0.001f) break;
+                            Tick(step);
+                            simulated += step;
+                            totalSteps++;
+                        }
+                        break;
+                    }
+
+                    // 30s real-sim calibration sample at 0.5s step
+                    const float sampleSec = 30f;
+                    var sampleStartProd = new Dictionary<string, int>();
+                    var sampleStartCons = new Dictionary<string, int>();
+                    foreach (var kv in FlowStats)
+                    {
+                        sampleStartProd[kv.Key] = kv.Value.Gathered + kv.Value.Processed;
+                        sampleStartCons[kv.Key] = kv.Value.Consumed;
+                    }
+
+                    for (int i = 0; i < 60; i++)
+                    {
+                        Tick(0.5f);
                         totalSteps++;
                     }
-                    break;
+                    simulated += sampleSec;
+
+                    float macroRemain = (float)(blockTotal - sampleSec);
+                    var prodRatesPerSec = new Dictionary<string, float>();
+                    foreach (var r in Config.ResourceOrder)
+                    {
+                        FlowStats.TryGetValue(r.id, out var rec);
+                        int p0 = sampleStartProd.TryGetValue(r.id, out int sp0) ? sp0 : 0;
+                        int c0 = sampleStartCons.TryGetValue(r.id, out int sc0) ? sc0 : 0;
+                        int produced = Math.Max(0, (rec != null ? rec.Gathered + rec.Processed : 0) - p0);
+                        int consumed = Math.Max(0, (rec != null ? rec.Consumed : 0) - c0);
+                        prodRatesPerSec[r.id] = Math.Max(0f, (produced - consumed * 0.45f) / sampleSec);
+                    }
+
+                    float chunk = 300f;
+                    int maxChunks = 64;
+                    while (macroRemain > 0.01f && maxChunks-- > 0)
+                    {
+                        float curChunk = Math.Min(chunk, macroRemain);
+                        AdvanceMacroChunk(curChunk, prodRatesPerSec);
+                        macroRemain -= curChunk;
+                        simulated += curChunk;
+                        totalSteps++;
+                    }
                 }
 
-                // 30s real-sim calibration sample at 0.5s step
-                const float sampleSec = 30f;
-                var sampleStartProd = new Dictionary<string, int>();
-                var sampleStartCons = new Dictionary<string, int>();
-                foreach (var kv in FlowStats)
+                // Final 30s settle window (already reserved out of mainTarget) so paths & visuals settle at exact simTarget
+                if (settleReserve > 0.0)
                 {
-                    sampleStartProd[kv.Key] = kv.Value.Gathered + kv.Value.Processed;
-                    sampleStartCons[kv.Key] = kv.Value.Consumed;
-                }
-
-                for (int i = 0; i < 60; i++)
-                {
-                    Tick(0.5f);
-                    totalSteps++;
-                }
-                simulated += sampleSec;
-
-                float macroRemain = (float)(blockTotal - sampleSec);
-                var prodRatesPerSec = new Dictionary<string, float>();
-                foreach (var r in Config.ResourceOrder)
-                {
-                    FlowStats.TryGetValue(r.id, out var rec);
-                    int p0 = sampleStartProd.TryGetValue(r.id, out int sp0) ? sp0 : 0;
-                    int c0 = sampleStartCons.TryGetValue(r.id, out int sc0) ? sc0 : 0;
-                    int produced = Math.Max(0, (rec != null ? rec.Gathered + rec.Processed : 0) - p0);
-                    int consumed = Math.Max(0, (rec != null ? rec.Consumed : 0) - c0);
-                    prodRatesPerSec[r.id] = Math.Max(0f, (produced - consumed * 0.45f) / sampleSec);
-                }
-
-                float chunk = 300f;
-                int maxChunks = 64;
-                while (macroRemain > 0.01f && maxChunks-- > 0)
-                {
-                    float curChunk = Math.Min(chunk, macroRemain);
-                    AdvanceMacroChunk(curChunk, prodRatesPerSec);
-                    macroRemain -= curChunk;
-                    simulated += curChunk;
-                    totalSteps++;
+                    for (int i = 0; i < 60; i++)
+                    {
+                        Tick(0.5f);
+                        simulated += 0.5;
+                        totalSteps++;
+                    }
                 }
             }
-
-            // Final 30s settle window (already reserved out of mainTarget) so paths & visuals settle at exact simTarget
-            if (settleReserve > 0.0)
+            finally
             {
-                for (int i = 0; i < 60; i++)
-                {
-                    Tick(0.5f);
-                    simulated += 0.5;
-                    totalSteps++;
-                }
+                Pathfinder.MaxFreshSearchesPerTick = origBudget;
             }
 
             int bornDelta = Math.Max(0, Shrimp.Count - beforeShrimp);
@@ -603,7 +613,7 @@ namespace EbiHakoniwa.Simulation
             agent.Motion = ShrimpMotion.Idle;
             agent.StatusText = "生産工場から誕生！";
             string spName = Config.Species.TryGetValue(speciesId, out var spDef) ? spDef.name : speciesId;
-            agent.AddMemory(Day, $"生産工場で誕生した（{agent.GetPersonalityLabel()}）");
+            agent.AddMilestoneMemory(Day, "birth", $"生産工場で誕生した（{agent.GetPersonalityLabel()}）");
             AddEventLog($"{agent.Name}（{spName}）が誕生しました");
             return agent;
         }
@@ -850,6 +860,8 @@ namespace EbiHakoniwa.Simulation
                         IsStageCleared = true;
                         ClearedAtSimSeconds = TotalSimSeconds;
                         AddEventLog($"★Stage 1「{CurrentStage.name}」クリア達成！（人口{Shrimp.Count}体 / 満足度{AverageSatisfaction:F0}%）");
+                        for (int i = 0; i < Shrimp.Count; i++)
+                            Shrimp[i].AddMilestoneMemory(Day, "stage_clear", $"「{CurrentStage.name}」の目標達成をみんなと祝った");
                     }
                 }
                 else
@@ -1127,10 +1139,16 @@ namespace EbiHakoniwa.Simulation
                     UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
                     {
                         s.ActivityState = ShrimpActivityState.Recreating;
+                        s.CurrentSocialKind = SocialActivityKind.FacilityRecreation;
+                        s.SocialTargetShrimpId = -1;
                         s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 2.75f : 2.2f;
                         s.Motion = ShrimpMotion.Idle;
                         s.StatusText = "娯楽施設で交流中";
                     });
+                    break;
+
+                case ShrimpActivityState.MovingToSocial:
+                    UpdateMovement(s, dt, ShrimpMotion.Walk, () => OnArrivedAtSocialTarget(s));
                     break;
 
                 case ShrimpActivityState.Recreating:
@@ -1138,11 +1156,35 @@ namespace EbiHakoniwa.Simulation
                     s.ActionTimer -= dt;
                     if (s.ActionTimer <= 0f)
                     {
-                        s.Stamina = Mathf.Min(100f, s.Stamina + 25f);
-                        s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 28f);
-                        s.Happiness = s.Satisfaction;
-                        s.Fatigue = Mathf.Max(0f, s.Fatigue - 15f);
-                        ResetToIdle(s, "楽しく交流した");
+                        if (s.CurrentSocialKind == SocialActivityKind.PeerChat)
+                        {
+                            float ceiling = ComputeComfortCeiling(s);
+                            float minDisForEnv = Mathf.Clamp(100f - ceiling, 0f, 75f);
+                            // Peer chat offers small warm relief (6 pts) without letting unequipped idle colonies inflate past comfort ceiling
+                            float chatFloor = Mathf.Max(0f, minDisForEnv - 4f);
+                            float targetDis = Mathf.Max(chatFloor, s.Dissatisfaction - 6f);
+                            s.Dissatisfaction = Mathf.Min(s.Dissatisfaction, targetDis);
+                            s.Stamina = Mathf.Min(100f, s.Stamina + 6f);
+                            s.Fatigue = Mathf.Max(0f, s.Fatigue - 4f);
+                            s.Happiness = s.Satisfaction;
+                            ResetToIdle(s, "楽しくおしゃべりした");
+                        }
+                        else if (s.CurrentSocialKind == SocialActivityKind.CaretakerHelp)
+                        {
+                            s.Stamina = Mathf.Min(100f, s.Stamina + 10f);
+                            s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 12f);
+                            s.Fatigue = Mathf.Max(0f, s.Fatigue - 6f);
+                            s.Happiness = s.Satisfaction;
+                            ResetToIdle(s, "仲間を励ました");
+                        }
+                        else
+                        {
+                            s.Stamina = Mathf.Min(100f, s.Stamina + 25f);
+                            s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 28f);
+                            s.Happiness = s.Satisfaction;
+                            s.Fatigue = Mathf.Max(0f, s.Fatigue - 15f);
+                            ResetToIdle(s, "娯楽施設でリフレッシュした");
+                        }
                     }
                     break;
 
@@ -1347,69 +1389,196 @@ namespace EbiHakoniwa.Simulation
             }
             if (needy == null) return false;
 
-            // Cheer & boost exhausted/immobilized teammate directly
-            caretaker.Facing = IsoMath.VectorToIsoDirection4(needy.GridPos - caretaker.GridPos, caretaker.Facing);
-            caretaker.ActivityState = ShrimpActivityState.Recreating;
-            caretaker.ActionTimer = 2.0f;
-            caretaker.Motion = ShrimpMotion.Idle;
-            caretaker.SocialCooldown = 35f;
-            caretaker.StatusText = $"{needy.Name}を励まし中";
-
-            needy.Stamina = Mathf.Min(100f, needy.Stamina + 30f);
-            needy.Fatigue = Mathf.Max(0f, needy.Fatigue - 22f);
-            needy.Dissatisfaction = Mathf.Max(0f, needy.Dissatisfaction - 20f);
-            needy.Happiness = needy.Satisfaction;
-            if (needy.IsImmobilized && needy.Stamina >= 20f && needy.Satisfaction >= 20f)
+            if (bestDistSq <= 3.24f) // within 1.8 tiles -> cheer immediately
             {
-                needy.IsImmobilized = false;
-                ResetToIdle(needy, $"{caretaker.Name}の応援で復活！");
+                StartCaretakerCheer(caretaker, needy);
+                return true;
             }
 
-            caretaker.AddMemory(Day, $"{needy.Name}を励まして助けた");
-            needy.AddMemory(Day, $"{caretaker.Name}に助けてもらった");
-            return true;
+            Vector2Int start = new Vector2Int(Mathf.RoundToInt(caretaker.GridPos.x), Mathf.RoundToInt(caretaker.GridPos.y));
+            Vector2Int needyTile = new Vector2Int(Mathf.RoundToInt(needy.GridPos.x), Mathf.RoundToInt(needy.GridPos.y));
+            Vector2Int? goal = Pathfinder.FindNearestWalkableAdjacent(needyTile, start);
+            if (goal.HasValue && Pathfinder.FindPath(start, goal.Value, caretaker.Path))
+            {
+                caretaker.PathIndex = 0;
+                caretaker.ActivityState = ShrimpActivityState.MovingToSocial;
+                caretaker.CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+                caretaker.SocialTargetShrimpId = needy.Id;
+                caretaker.SocialCooldown = 12f;
+                caretaker.StatusText = $"{needy.Name}のもとへ駆けつけ中";
+                return true;
+            }
+            return false;
         }
 
         private bool TryDispatchPeerSocial(ShrimpAgent s)
         {
             ShrimpAgent partner = null;
-            float bestDistSq = 20.25f; // within 4.5 tiles
+            float bestScore = 42.25f; // within 6.5 tiles
+            float bestDistSq = 0f;
             for (int i = 0; i < Shrimp.Count; i++)
             {
                 var p = Shrimp[i];
                 if (p.Id == s.Id || p.IsImmobilized || p.SocialCooldown > 0f) continue;
                 if (p.ActivityState != ShrimpActivityState.Idle && p.ActivityState != ShrimpActivityState.Wandering) continue;
                 float dSq = (p.GridPos - s.GridPos).sqrMagnitude;
-                if (dSq < bestDistSq)
+                if (dSq >= 42.25f) continue;
+                // Prefer chatting with close friends
+                float score = s.GetAffinity(p.Id) >= ShrimpAgent.CloseFriendThreshold ? dSq * 0.65f : dSq;
+                if (score < bestScore)
                 {
+                    bestScore = score;
                     bestDistSq = dSq;
                     partner = p;
                 }
             }
             if (partner == null) return false;
 
-            Reservations.ReleaseAllForShrimp(partner.Id);
-            partner.ClearTargetAndPath();
+            if (bestDistSq <= 2.56f) // within 1.6 tiles -> chat immediately
+            {
+                StartPeerChatPair(s, partner);
+                return true;
+            }
 
-            float chatDur = (s.Personality == ShrimpPersonality.Relaxed || partner.Personality == ShrimpPersonality.Relaxed) ? 2.8f : 2.2f;
-            s.Facing = IsoMath.VectorToIsoDirection4(partner.GridPos - s.GridPos, s.Facing);
-            partner.Facing = IsoMath.VectorToIsoDirection4(s.GridPos - partner.GridPos, partner.Facing);
+            Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
+            Vector2Int partnerTile = new Vector2Int(Mathf.RoundToInt(partner.GridPos.x), Mathf.RoundToInt(partner.GridPos.y));
+            Vector2Int? goal = Pathfinder.FindNearestWalkableAdjacent(partnerTile, start);
+            if (goal.HasValue && Pathfinder.FindPath(start, goal.Value, s.Path))
+            {
+                s.PathIndex = 0;
+                s.ActivityState = ShrimpActivityState.MovingToSocial;
+                s.CurrentSocialKind = SocialActivityKind.PeerChat;
+                s.SocialTargetShrimpId = partner.Id;
+                s.SocialCooldown = 10f;
+                s.StatusText = $"{partner.Name}のもとへ駆け寄り中";
+                return true;
+            }
+            return false;
+        }
 
-            s.ActivityState = ShrimpActivityState.Recreating;
-            s.ActionTimer = chatDur;
-            s.Motion = ShrimpMotion.Idle;
-            s.SocialCooldown = 48f;
-            s.StatusText = $"{partner.Name}とおしゃべり中";
+        private void OnArrivedAtSocialTarget(ShrimpAgent s)
+        {
+            var target = GetShrimp(s.SocialTargetShrimpId);
+            if (s.CurrentSocialKind == SocialActivityKind.CaretakerHelp)
+            {
+                if (target != null && (target.GridPos - s.GridPos).sqrMagnitude <= 7.84f)
+                    StartCaretakerCheer(s, target);
+                else
+                    ResetToIdle(s, "仲間を見守った");
+                return;
+            }
 
-            partner.ActivityState = ShrimpActivityState.Recreating;
-            partner.ActionTimer = chatDur;
-            partner.Motion = ShrimpMotion.Idle;
-            partner.SocialCooldown = 48f;
-            partner.StatusText = $"{s.Name}とおしゃべり中";
+            if (s.CurrentSocialKind == SocialActivityKind.PeerChat)
+            {
+                if (target != null && !target.IsImmobilized && target.SocialCooldown <= 0f &&
+                    (target.ActivityState == ShrimpActivityState.Idle || target.ActivityState == ShrimpActivityState.Wandering) &&
+                    (target.GridPos - s.GridPos).sqrMagnitude <= 7.84f)
+                {
+                    StartPeerChatPair(s, target);
+                }
+                else
+                {
+                    ResetToIdle(s, "また今度おしゃべりしよう");
+                }
+                return;
+            }
 
-            s.AddMemory(Day, $"{partner.Name}とおしゃべりした");
-            partner.AddMemory(Day, $"{s.Name}とおしゃべりした");
-            return true;
+            ResetToIdle(s, "待機中");
+        }
+
+        private void StartCaretakerCheer(ShrimpAgent caretaker, ShrimpAgent needy)
+        {
+            caretaker.ClearTargetAndPath();
+            caretaker.Facing = IsoMath.VectorToIsoDirection4(needy.GridPos - caretaker.GridPos, caretaker.Facing);
+            if (!needy.IsImmobilized)
+                needy.Facing = IsoMath.VectorToIsoDirection4(caretaker.GridPos - needy.GridPos, needy.Facing);
+
+            caretaker.ActivityState = ShrimpActivityState.Recreating;
+            caretaker.CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+            caretaker.SocialTargetShrimpId = needy.Id;
+            caretaker.ActionTimer = 2.2f;
+            caretaker.Motion = ShrimpMotion.Idle;
+            caretaker.SocialCooldown = 40f;
+            caretaker.StatusText = $"{needy.Name}に寄り添って励まし中";
+
+            bool wasImmobilized = needy.IsImmobilized;
+            needy.Stamina = Mathf.Min(100f, needy.Stamina + 30f);
+            needy.Fatigue = Mathf.Max(0f, needy.Fatigue - 22f);
+            needy.Dissatisfaction = Mathf.Max(0f, needy.Dissatisfaction - 15f);
+            needy.Happiness = needy.Satisfaction;
+            if (wasImmobilized && needy.Stamina >= 20f && needy.Satisfaction >= 20f)
+            {
+                needy.IsImmobilized = false;
+                ResetToIdle(needy, $"{caretaker.Name}の応援で復活！");
+                caretaker.AddMilestoneMemory(Day, $"rescue_{needy.Id}_{Day}", $"倒れた{needy.Name}に寄り添って救出した");
+                needy.AddMilestoneMemory(Day, $"rescued_{caretaker.Id}_{Day}", $"倒れた時に{caretaker.Name}が助けに来てくれた");
+            }
+            else
+            {
+                caretaker.AddMilestoneMemory(Day, "first_help", $"初めて仲間（{needy.Name}）を励ました");
+            }
+
+            ApplySocialAffinity(caretaker, needy, 20);
+            caretaker.AddMemory(Day, $"{needy.Name}に寄り添って励ました");
+            needy.AddMemory(Day, $"{caretaker.Name}に寄り添って励ましてもらった");
+        }
+
+        private void StartPeerChatPair(ShrimpAgent a, ShrimpAgent b)
+        {
+            a.ClearTargetAndPath();
+            Reservations.ReleaseAllForShrimp(b.Id);
+            b.ClearTargetAndPath();
+
+            float chatDur = (a.Personality == ShrimpPersonality.Relaxed || b.Personality == ShrimpPersonality.Relaxed) ? 2.6f : 2.0f;
+            a.Facing = IsoMath.VectorToIsoDirection4(b.GridPos - a.GridPos, a.Facing);
+            b.Facing = IsoMath.VectorToIsoDirection4(a.GridPos - b.GridPos, b.Facing);
+
+            a.ActivityState = ShrimpActivityState.Recreating;
+            a.CurrentSocialKind = SocialActivityKind.PeerChat;
+            a.SocialTargetShrimpId = b.Id;
+            a.ActionTimer = chatDur;
+            a.Motion = ShrimpMotion.Idle;
+            a.SocialCooldown = 65f;
+            a.StatusText = $"{b.Name}とおしゃべり中";
+
+            b.ActivityState = ShrimpActivityState.Recreating;
+            b.CurrentSocialKind = SocialActivityKind.PeerChat;
+            b.SocialTargetShrimpId = a.Id;
+            b.ActionTimer = chatDur;
+            b.Motion = ShrimpMotion.Idle;
+            b.SocialCooldown = 65f;
+            b.StatusText = $"{a.Name}とおしゃべり中";
+
+            ApplySocialAffinity(a, b, 12);
+            a.AddMemory(Day, $"{b.Name}とおしゃべりした");
+            b.AddMemory(Day, $"{a.Name}とおしゃべりした");
+        }
+
+        private void ApplySocialAffinity(ShrimpAgent a, ShrimpAgent b, int delta)
+        {
+            int prevA = a.GetAffinity(b.Id);
+            int nextA = a.AddAffinity(b.Id, delta);
+            int prevB = b.GetAffinity(a.Id);
+            int nextB = b.AddAffinity(a.Id, delta);
+
+            if (prevA < ShrimpAgent.CloseFriendThreshold && nextA >= ShrimpAgent.CloseFriendThreshold)
+            {
+                if (!a.AddMilestoneMemory(Day, "first_friend", $"{b.Name}と初めての仲良しになった"))
+                    a.AddMemory(Day, $"{b.Name}と大の仲良しになった");
+                else
+                    AddEventLog($"{a.Name}と{b.Name}が仲良しになりました");
+            }
+            if (prevB < ShrimpAgent.CloseFriendThreshold && nextB >= ShrimpAgent.CloseFriendThreshold)
+            {
+                if (!b.AddMilestoneMemory(Day, "first_friend", $"{a.Name}と初めての仲良しになった"))
+                    b.AddMemory(Day, $"{a.Name}と大の仲良しになった");
+            }
+        }
+
+        private void RecordFirstJobMilestone(ShrimpAgent s, string workSummary)
+        {
+            if (s != null && !s.HasMilestoneKey("first_job"))
+                s.AddMilestoneMemory(Day, "first_job", $"初めての仕事（{workSummary}）をやり遂げた");
         }
 
         private bool TryStartPathToBuilding(ShrimpAgent s, BuildingInstance b, ShrimpActivityState nextState, string status)
@@ -1738,6 +1907,7 @@ namespace EbiHakoniwa.Simulation
                     AssignHomelessShrimp();
                 AddEventLog($"{def.name}が完成しました");
                 s.AddMemory(Day, $"{def.name}を建てた");
+                RecordFirstJobMilestone(s, $"{def.name}の建築");
                 s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.02f);
                 ResetToIdle(s, $"{def.name}が完成！");
             }
@@ -1861,6 +2031,7 @@ namespace EbiHakoniwa.Simulation
                     b.OutputBufferCount -= take;
                     s.CarriedAmount = take;
                     s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.01f);
+                    RecordFirstJobMilestone(s, $"{def.name}での収穫");
                     Reservations.ReleaseAllForShrimp(s.Id);
                     s.ClearTargetAndPath();
                     if (!TryDispatchDeliverToWarehouse(s))
@@ -1886,6 +2057,7 @@ namespace EbiHakoniwa.Simulation
                 b.OutputBufferCount += def.outputAmount;
                 RecordFlow(def.outputResource, 0, def.outputAmount, 0);
                 s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.01f);
+                RecordFirstJobMilestone(s, $"{def.name}での加工");
 
                 int take = Math.Min(GetCarryCapacity(s), b.OutputBufferCount);
                 if (take > 0)
@@ -2092,6 +2264,7 @@ namespace EbiHakoniwa.Simulation
             s.CarriedAmount = taken;
             float skillGain = s.Personality == ShrimpPersonality.Explorer ? 0.0075f : 0.005f;
             s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + skillGain);
+            RecordFirstJobMilestone(s, $"{Config.GetResourceName(resId)}の採集");
             Reservations.ReleaseAllForShrimp(s.Id);
             s.ClearTargetAndPath();
 
@@ -2201,6 +2374,15 @@ namespace EbiHakoniwa.Simulation
 
             foreach (var s in Shrimp)
             {
+                var savedFriends = new List<SavedFriendshipData>();
+                for (int fi = 0; fi < s.Friendships.Count; fi++)
+                {
+                    savedFriends.Add(new SavedFriendshipData
+                    {
+                        partnerId = s.Friendships[fi].PartnerId,
+                        affinity = s.Friendships[fi].Affinity
+                    });
+                }
                 data.shrimp.Add(new SavedShrimpData
                 {
                     id = s.Id,
@@ -2230,7 +2412,9 @@ namespace EbiHakoniwa.Simulation
                     currentLayer = (int)s.CurrentLayer,
                     happiness = s.Happiness,
                     workSkill = s.WorkSkill,
-                    memories = new List<string>(s.Memories)
+                    memories = new List<string>(s.Memories),
+                    milestoneMemories = new List<string>(s.MilestoneMemories),
+                    friendships = savedFriends
                 });
             }
 
@@ -2372,6 +2556,20 @@ namespace EbiHakoniwa.Simulation
                     for (int m = 0; m < ss.memories.Count; m++)
                         agent.Memories.Add(ss.memories[m]);
                 }
+                if (ss.milestoneMemories != null)
+                {
+                    for (int m = 0; m < ss.milestoneMemories.Count; m++)
+                        agent.RestoreMilestoneMemory(ss.milestoneMemories[m]);
+                }
+                if (ss.friendships != null)
+                {
+                    for (int fi = 0; fi < ss.friendships.Count; fi++)
+                    {
+                        var f = ss.friendships[fi];
+                        if (f != null && f.partnerId > 0 && f.affinity > 0)
+                            agent.Friendships.Add(new ShrimpFriendship { PartnerId = f.partnerId, Affinity = Mathf.Clamp(f.affinity, 0, 100) });
+                    }
+                }
                 RestoreShrimpStateAfterLoad(agent);
                 Shrimp.Add(agent);
                 _shrimpById[agent.Id] = agent;
@@ -2494,6 +2692,16 @@ namespace EbiHakoniwa.Simulation
 
                 case ShrimpActivityState.Recreating:
                     s.Motion = ShrimpMotion.Idle;
+                    if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("娯楽"))
+                        s.CurrentSocialKind = SocialActivityKind.FacilityRecreation;
+                    else if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("励ま"))
+                        s.CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+                    else
+                        s.CurrentSocialKind = SocialActivityKind.PeerChat;
+                    break;
+
+                case ShrimpActivityState.MovingToSocial:
+                    ResetToIdle(s, "交流再開");
                     break;
 
                 default:

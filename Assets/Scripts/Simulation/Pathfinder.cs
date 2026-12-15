@@ -32,9 +32,9 @@ namespace EbiHakoniwa.Simulation
                 ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion;
         }
 
-        private readonly Dictionary<CacheKey, Vector2Int[]> _cache = new Dictionary<CacheKey, Vector2Int[]>(512);
-        private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(512);
-        private const int MaxCacheEntries = 512;
+        private readonly Dictionary<CacheKey, Vector2Int[]> _cache = new Dictionary<CacheKey, Vector2Int[]>(2048);
+        private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(2048);
+        private const int MaxCacheEntries = 2048;
 
         private static readonly Vector2Int[] CardinalDirs =
         {

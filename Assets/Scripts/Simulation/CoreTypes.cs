@@ -102,7 +102,16 @@ namespace EbiHakoniwa.Simulation
         Sleeping = 13,
         MovingToRecreation = 14,
         Recreating = 15,
-        Immobilized = 16
+        Immobilized = 16,
+        MovingToSocial = 17
+    }
+
+    public enum SocialActivityKind
+    {
+        None = 0,
+        FacilityRecreation = 1,
+        PeerChat = 2,
+        CaretakerHelp = 3
     }
 
     [Serializable]

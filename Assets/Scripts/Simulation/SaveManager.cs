@@ -47,6 +47,13 @@ namespace EbiHakoniwa.Simulation
     }
 
     [Serializable]
+    public class SavedFriendshipData
+    {
+        public int partnerId;
+        public int affinity;
+    }
+
+    [Serializable]
     public class SavedShrimpData
     {
         public int id;
@@ -77,6 +84,8 @@ namespace EbiHakoniwa.Simulation
         public float happiness;
         public float workSkill;
         public List<string> memories = new List<string>();
+        public List<string> milestoneMemories = new List<string>();
+        public List<SavedFriendshipData> friendships = new List<SavedFriendshipData>();
     }
 
     public enum SaveLoadStatus
@@ -300,20 +309,59 @@ namespace EbiHakoniwa.Simulation
                     return false;
                 }
 
-                // Semantic playability validation: reject unplayable empty saves so .bak / quarantine protects the player
-                bool hasFactory = false;
-                for (int i = 0; i < data.buildings.Count; i++)
-                {
-                    if (data.buildings[i] != null && data.buildings[i].defId == "factory")
-                    {
-                        hasFactory = true;
-                        break;
-                    }
-                }
-                if (data.shrimp.Count == 0 || data.buildings.Count == 0 || !hasFactory || data.mapWidth < 0 || data.mapHeight < 0)
+                // Semantic playability validation: reject corrupt/unplayable saves so .bak / quarantine protects the player
+                if (data.shrimp.Count == 0 || data.buildings.Count == 0 || data.mapWidth <= 0 || data.mapHeight <= 0)
                 {
                     status = SaveLoadStatus.FailedCorrupt;
-                    message = "セーブデータに住民または生産工場が含まれていないため破損として扱いました。";
+                    message = "セーブデータに住民・建物が含まれていないかマップ寸法が不正なため破損として扱いました。";
+                    return false;
+                }
+
+                bool hasFactory = false;
+                bool hasWarehouse = false;
+                var buildingIds = new HashSet<int>();
+                int maxBuildingId = 0;
+                for (int i = 0; i < data.buildings.Count; i++)
+                {
+                    var sb = data.buildings[i];
+                    if (sb == null || sb.instanceId <= 0 || !buildingIds.Add(sb.instanceId) ||
+                        string.IsNullOrEmpty(sb.defId) || !sim.Config.Buildings.ContainsKey(sb.defId))
+                    {
+                        status = SaveLoadStatus.FailedCorrupt;
+                        message = "セーブデータ内の建物定義または建物IDが不正なため破損として扱いました。";
+                        return false;
+                    }
+                    if (sb.instanceId > maxBuildingId) maxBuildingId = sb.instanceId;
+                    if (sb.defId == "factory") hasFactory = true;
+                    if (sb.defId == "warehouse") hasWarehouse = true;
+                }
+
+                if (!hasFactory || !hasWarehouse || data.nextBuildingId <= maxBuildingId)
+                {
+                    status = SaveLoadStatus.FailedCorrupt;
+                    message = "セーブデータに生産工場・倉庫が欠落しているか次回建物IDが不整合なため破損として扱いました。";
+                    return false;
+                }
+
+                var shrimpIds = new HashSet<int>();
+                int maxShrimpId = 0;
+                for (int i = 0; i < data.shrimp.Count; i++)
+                {
+                    var ss = data.shrimp[i];
+                    if (ss == null || ss.id <= 0 || !shrimpIds.Add(ss.id) ||
+                        string.IsNullOrEmpty(ss.speciesId) || !sim.Config.Species.ContainsKey(ss.speciesId))
+                    {
+                        status = SaveLoadStatus.FailedCorrupt;
+                        message = "セーブデータ内の住民IDまたは種族IDが不正なため破損として扱いました。";
+                        return false;
+                    }
+                    if (ss.id > maxShrimpId) maxShrimpId = ss.id;
+                }
+
+                if (data.nextShrimpId <= maxShrimpId)
+                {
+                    status = SaveLoadStatus.FailedCorrupt;
+                    message = "セーブデータの次回住民IDが既存IDと重複するため破損として扱いました。";
                     return false;
                 }
 
