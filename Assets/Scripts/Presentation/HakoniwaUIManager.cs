@@ -81,8 +81,6 @@ namespace EbiHakoniwa.Presentation
         private Text _loadingText;
         private bool _gateMode;
         private int _waterwayFlowDirIdx; // 0=Off, 1=East, 2=South, 3=West, 4=North
-        private bool _lastIsPortrait;
-        private bool _lastIsTaskbarLayout;
 
         private GameObject _buildDrawer;
         private GameObject _buildConfirmBar;
@@ -392,16 +390,14 @@ namespace EbiHakoniwa.Presentation
             _safeAreaRoot.anchorMin = min;
             _safeAreaRoot.anchorMax = max;
 
-            ApplyResponsiveLayout(force);
+            // A dock resize can arrive a frame after the mode change without rotating the screen.
+            ApplyResponsiveLayout();
         }
 
-        private void ApplyResponsiveLayout(bool force = false)
+        private void ApplyResponsiveLayout()
         {
             bool isPortrait = Screen.height > Screen.width;
             bool isTaskbar = _taskbar != null && _taskbar.IsTaskbarMode;
-            if (!force && isPortrait == _lastIsPortrait && isTaskbar == _lastIsTaskbarLayout) return;
-            _lastIsPortrait = isPortrait;
-            _lastIsTaskbarLayout = isTaskbar;
 
             if (isTaskbar)
             {

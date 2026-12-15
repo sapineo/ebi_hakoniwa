@@ -19,6 +19,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
   - 専門職えび（`commander_ebi` 指揮官えび / `traffic_ebi` 交通えび / `mama_ebi` ままえび）の早期生産レシピと自動行動、および各機能のプレイヤーON/OFF禁止トグル（`AutomationPolicy`）
   - 種族別・同種族全体共有の 3段階強化ツリー（`UpgradeTreeSystem` + `upgrade_trees.json`）
   - Windows タスクバー常駐コンパクトモード（`TaskbarOverlayController` + `TaskbarMiniHud`、常駐時24FPS省電力・開始直前のウィンドウ位置記録）
+  - 常駐UIの回帰確認は1280×720から540×148への解像度変更とモード切替を同じフレームで行い、通常画面に戻して再度切り替える。初回と再切替で見出しと「注目」が12px、通常復帰で `ScaleWithScreenSize` になること。向きが変わらなくても解像度確定時に倍率を再計算する。
   - バックグラウンド動作 (`Application.runInBackground = true`) ＋ 最大24時間適応オフライン進行・一時停止尊重・セーブ保護 (`SaveManager` v3 退避退護＋60秒自動保存)
 
 ---
