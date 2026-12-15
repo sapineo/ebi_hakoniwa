@@ -12,6 +12,84 @@ namespace EbiHakoniwa.Tests
     public class SimulationTests
     {
         [Test]
+        public void Slots_SummaryArchiveAndRestartPreserveOtherWorlds()
+        {
+            var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ebi-slots-"+System.Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                var sim=new SimulationEngine(_config,1001);
+                string path=SaveManager.SlotPath(2,dir);
+                Assert.IsTrue(SaveManager.SaveAtomic(sim,path));
+                Assert.IsTrue(SaveManager.SaveAtomic(sim,SaveManager.SlotPath(3,dir)));
+                Assert.AreEqual(sim.Day,VillageSlots.Inspect(2,dir).day);
+                File.Move(path,path+".bak");
+                Assert.IsTrue(VillageSlots.Inspect(2,dir).backup);
+                Assert.True(VillageSlots.Archive(2,null,dir));
+                Assert.False(SaveManager.SlotExists(2,dir));
+                Assert.True(SaveManager.SlotExists(3,dir));
+                Assert.True(SaveManager.SaveAtomic(sim,path));
+                sim.CreateShrimp("ebifly",new Vector2(31,31));
+                Assert.True(VillageSlots.Archive(2,sim,dir));
+                Assert.AreEqual(sim.Shrimp.Count,VillageSlots.Inspect(2,dir).population);
+                Assert.AreEqual(3,VillageSlots.Inspect(3,dir).population);
+                Assert.AreEqual(2,Directory.GetFiles(dir,"*.archive*").Length);
+            }
+            finally { foreach(var file in Directory.GetFiles(dir)) File.Delete(file); Directory.Delete(dir); }
+        }
+
+        [Test]
+        public void SaveLoad_KeepsSharedWorkerAndHaulerSlots()
+        {
+            var sim=new SimulationEngine(_config,1001);
+            for(int x=19;x<=22;x++)
+                for(int y=19;y<=22;y++) sim.Map.SetTerrain(x,y,TerrainType.Grass,0);
+            var mill=sim.PlaceBuildingImmediate("mill",20,20,BuildingState.Active);
+            Assert.NotNull(mill);
+            var worker=sim.Shrimp[0];
+            var hauler=sim.Shrimp[1];
+            worker.ActivityState=ShrimpActivityState.Processing;
+            worker.TargetBuildingId=mill.InstanceId;
+            hauler.ActivityState=ShrimpActivityState.MovingToPickup;
+            hauler.TargetBuildingId=mill.InstanceId;
+            hauler.PendingResourceId="koromo_flour";
+            hauler.Path.Add(new Vector2Int(19,20));
+            Assert.True(sim.Reservations.TryReserveBuildingSlot(mill.InstanceId,hauler.Id,1));
+            Assert.True(sim.Reservations.TryReserveBuildingSlot(mill.InstanceId,worker.Id,2));
+            var loaded=new SimulationEngine(_config,999);
+            loaded.RestoreFromSaveData(JsonUtility.FromJson<SaveDataV1>(JsonUtility.ToJson(sim.CaptureSaveData())));
+            Assert.True(loaded.Reservations.OwnsSlot(mill.InstanceId,worker.Id));
+            Assert.True(loaded.Reservations.OwnsSlot(mill.InstanceId,hauler.Id));
+        }
+
+        [Test]
+        public void RouteCache_ChangesOnlyWhenCanalOverflows()
+        {
+            var net=new WaterwayNetwork(5,5);
+            net.SetWaterway(2,2,WaterwayLayer.Surface,true);
+            for (int i=0;i<2;i++) net.RecordAgentPresence(2,2,WaterwayLayer.Surface,.1f);
+            Assert.Zero(net.CongestionKey);
+            net.RecordAgentPresence(2,2,WaterwayLayer.Surface,.1f);
+            Assert.AreNotEqual(0UL,net.CongestionKey);
+            net.BeginOccupancyFrame(.1f);
+            Assert.Zero(net.CongestionKey);
+        }
+
+        [Test]
+        public void CanalPlanner_RejectsSquaresInEveryOrientation()
+        {
+            for(int x=-1;x<=1;x+=2)
+                for(int y=-1;y<=1;y+=2)
+                {
+                    var net=new WaterwayNetwork(5,5);
+                    net.SetWaterway(2+x,2,WaterwayLayer.Surface,true);
+                    net.SetWaterway(2,2+y,WaterwayLayer.Surface,true);
+                    Assert.False(AutomationSystem.WouldFillSquare(net,2,2));
+                    net.SetWaterway(2+x,2+y,WaterwayLayer.Surface,true);
+                    Assert.True(AutomationSystem.WouldFillSquare(net,2,2));
+                }
+        }
+
+        [Test]
         public void SaveSlots_KeepLegacyPathAndProtectBackup()
         {
             var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString())).FullName;
@@ -44,6 +122,11 @@ namespace EbiHakoniwa.Tests
             var ja=Keys("ja");
             Assert.Contains("prefs",new List<string>(ja));
             CollectionAssert.AreEquivalent(ja,Keys("en"));
+            foreach(var node in _config.UpgradeOrder)
+            {
+                Assert.True(ja.Contains("skill."+node.id));
+                Assert.True(ja.Contains("effect."+node.id));
+            }
         }
 
         [Test]
@@ -65,6 +148,7 @@ namespace EbiHakoniwa.Tests
         public void Audio_ScoreIsAudibleWithoutClipping()
         {
             float peak=0;
+            CollectionAssert.AreNotEqual(VillageAudio.Score(),VillageAudio.Score(true));
             foreach(float v in VillageAudio.Score()) peak=Mathf.Max(peak,Mathf.Abs(v));
             Assert.That(peak,Is.InRange(.01f,.99f));
         }

@@ -681,6 +681,7 @@ namespace EbiHakoniwa.Simulation
             var s = GetShrimp(shrimpId);
             if (s == null) return;
             var change = CareChanges(s);
+            ResidentCaredFor?.Invoke();
             s.Stamina += change.stamina;
             s.Dissatisfaction -= change.satisfaction;
             s.Fatigue += change.fatigue;
@@ -2560,6 +2561,8 @@ namespace EbiHakoniwa.Simulation
             s.CarriedResourceId = resId;
             s.CarriedAmount = taken;
             int destBuildingId = s.PendingAmount;
+            // A pickup slot belongs to the source and must not travel with the cargo.
+            if (destBuildingId == 0) Reservations.ReleaseAllForShrimp(s.Id);
             s.PendingAmount = 0;
 
             var dest = GetBuilding(destBuildingId);
@@ -2631,6 +2634,9 @@ namespace EbiHakoniwa.Simulation
             BuildingLayoutVersion++;
         }
 
+        public event System.Action BuildingCompleted;
+        public event System.Action ResidentCaredFor;
+
         private void CompleteBuilding(BuildingInstance b, BuildingDef def)
         {
             b.BuildProgress = b.BuildTimeSec;
@@ -2640,6 +2646,7 @@ namespace EbiHakoniwa.Simulation
             if (b.DefId == "house") AssignHomelessShrimp();
             if (b.DefId == "farm") CheckFarm();
             AddEventLog($"{def.name}が完成しました");
+            BuildingCompleted?.Invoke();
         }
 
         private void TickBuildingWork(ShrimpAgent s, float dt)
@@ -3224,6 +3231,8 @@ namespace EbiHakoniwa.Simulation
             var data = new SaveDataV1
             {
                 schemaVersion = SaveManager.CurrentSchemaVersion,
+                population = Shrimp.Count,
+                hasSlotSnapshot = true,
                 hasTickSnapshot = true,
                 lastHandProcess = LastHandProcess,
                 averageSatisfaction = AverageSatisfaction,
@@ -3441,6 +3450,7 @@ namespace EbiHakoniwa.Simulation
                     idleWaitTimer = s.IdleWaitTimer,
                     stuckTimer = s.StuckTimer,
                     presenceX = s.LastPresenceTile.x, presenceY = s.LastPresenceTile.y,
+                    reservedBuildingSlot = Reservations.OwnsSlot(s.TargetBuildingId,s.Id),
                     inTrain = s.IsInShrimpTrain, motion = (int)s.Motion, animTime = s.AnimTime,
                     isFavorite = s.IsFavorite,
                     pathPacked = packedPath,
@@ -3699,6 +3709,10 @@ namespace EbiHakoniwa.Simulation
                     RestoreShrimpStateAfterLoad(Shrimp[i], resAmt);
                     // A newly assigned path can still have Idle motion until its first movement tick.
                     var saved = data.shrimp[i];
+                    // A worker and a hauler can share the same site. Restore ownership independent of list order.
+                    if (data.hasSlotSnapshot && saved!=null && !Shrimp[i].IsImmobilized &&
+                        saved.targetBuildingId==Shrimp[i].TargetBuildingId && GetBuilding(saved.targetBuildingId)!=null)
+                        Reservations.RestoreSlot(saved.targetBuildingId,Shrimp[i].Id,saved.reservedBuildingSlot);
                     if (data.hasTickSnapshot && saved != null && saved.activityState == (int)Shrimp[i].ActivityState &&
                         Enum.IsDefined(typeof(ShrimpMotion),saved.motion))
                         Shrimp[i].Motion = (ShrimpMotion)saved.motion;

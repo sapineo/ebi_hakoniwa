@@ -6,6 +6,14 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 設定と成熟村の追加対応（2026-12-16）
+
+- Save v3 の追加項目は population、hasSlotSnapshot、shrimp[].reservedBuildingSlot。旧データの人口は初回に住民リストから読み、予約は従来の再構築処理を通す。VillageSlots.Inspect は新形式を小さなヘッダー型に読み込む。ファイル全体の文字列は読み込むため設定画面を開く時と切替時だけ利用する。
+- VillageSlots.Archive は対象の本体と .bak を同じ保存先の GUID 付き .archive と .archive.bak に退避する。復元用UIと自動削除はない。ステージAIは自動水路のみ32＋施設数×3マスまで。Pathfinder の経路キーは通行コストが上がる混雑を考慮する。
+- 自動管理は AutomationPanel、住民表示の英訳は ResidentText。Tools/check_portrait.ps1 は日本語と英語の各9画面を検査する。4つの英語パネルについて表示中の日本語残存も確認する。
+- 音源差し替えは Assets/Resources/Audio 配下に Day、Night、Stream、Wind、Rain の各 AudioClip を置く。未登録分は起動時に合成する。Windows試遊版の成熟村測定に -audioBench を加えると音声を有効にし音量設定は読み書きしない。-sampleHeap は Unity Profiler の Mono ヒープ使用量の正の差分を記録する。これは個々の割り当てバイト数ではない。
+- 最新試遊版は Builds/VillagePolish/Playtest/EbiHakoniwa.exe。通常のビルド出力先は従来どおり。仮の歯車アイコンは generate_stage1_placeholders.py 経由で追加。
+
 ## Step 1 追加検証と Step 2 初版（2026-12-16）
 
 - Save v3 の hasTickSnapshot が true の場合は動作、直前の通過マス、列車参加、アニメーション時刻、竣工時刻、手作業時刻と満足度を復元する。従来のセーブは既存の推定処理を通す。スロット1は従来パスを維持する。2・3は SaveManager.SlotPath を使用し、バックアップのみの枠も使用済みとみなす。

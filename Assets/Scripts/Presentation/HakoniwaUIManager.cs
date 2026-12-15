@@ -110,7 +110,7 @@ namespace EbiHakoniwa.Presentation
         private Transform _upgradeContent;
         private string _selectedUpgradeSpecies = "ebifly";
         private GameObject _automationModal;
-        private Transform _automationContent;
+        private AutomationPanel _policies;
         private GameObject _clearModal;
         private Text _clearBodyText;
         private GameObject _newspaper;
@@ -528,6 +528,24 @@ namespace EbiHakoniwa.Presentation
                 _bottomBarRt.anchorMax = isPortrait ? Vector2.right : Vector2.zero;
                 _bottomBarRt.anchoredPosition = isPortrait ? new Vector2(0,10) : new Vector2(12,12);
                 if (isPortrait) _bottomBarRt.pivot = new Vector2(.5f,0);
+                void Shortcut(RectTransform button,float x,float width)
+                {
+                    if(button==_settingsShortcut)
+                        button.GetComponentInChildren<Text>().text=English && isPortrait?"Prefs":T("prefs");
+                    button.SetParent(isPortrait?_normalHudGroup.transform:_bottomBarRt,false);
+                    button.anchorMin=button.anchorMax=button.pivot=isPortrait?Vector2.one:new Vector2(.5f,.5f);
+                    if (!isPortrait) return;
+                    button.sizeDelta=new Vector2(width,46);
+                    button.anchoredPosition=new Vector2(x,-6);
+                    bool gear=button==_settingsShortcut;
+                    button.Find("Icon").gameObject.SetActive(gear);
+                    button.GetComponentInChildren<Text>().rectTransform.offsetMin=new Vector2(gear?33:4,2);
+                }
+                if (_settingsShortcut!=null)
+                {
+                    Shortcut(_guideShortcut,-92,64);
+                    Shortcut(_settingsShortcut,-5,84);
+                }
                 var layout = _bottomBarRt.GetComponent<HorizontalLayoutGroup>();
                 float width = layout.padding.horizontal + (_bottomBarRt.childCount-1)*layout.spacing;
                 foreach (Transform item in _bottomBarRt)
@@ -716,6 +734,8 @@ namespace EbiHakoniwa.Presentation
             return rt;
         }
 
+        private RectTransform _guideShortcut, _settingsShortcut;
+
         private void BuildBottomBar()
         {
             var bar = CreatePanel(_normalHudGroup.transform, "BottomBar", new Color(0.11f, 0.15f, 0.21f, 0.88f));
@@ -765,14 +785,14 @@ namespace EbiHakoniwa.Presentation
                 ToggleModal(_shrimpListModal);
             });
             CreateButton(bar.transform, "かわら版", new Color(0.51f, 0.35f, 0.19f), 84, ShowNewspaper);
-            CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () =>
+            _guideShortcut=(RectTransform)CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () =>
             {
                 RefreshHelpModal();
                 ToggleModal(_helpModal);
-            });
-            CreateButton(bar.transform, "@prefs", new Color(.25f,.46f,.64f),78, () => OpenSettings());
+            }).transform;
+            _settingsShortcut=(RectTransform)CreateButton(bar.transform, "@prefs", new Color(.25f,.46f,.64f),78, () => OpenSettings()).transform;
             string[] icons = { "bldg_house", "tile_waterway_mask_05", "bldg_factory", "res_life_crystal",
-                "bldg_waterwheel", null, "bldg_decor_lantern", "fx_bubble", "fx_sparkle" };
+                "bldg_waterwheel", null, "bldg_decor_lantern", "fx_bubble", "ui_gear" };
             for (int i=0; i<icons.Length; i++)
             {
                 var item = bar.transform.GetChild(i);
@@ -875,90 +895,11 @@ namespace EbiHakoniwa.Presentation
         private void BuildAutomationModal()
         {
             _automationModal = CreateCenteredModal("AutomationModal", "自律役割（指揮官・交通・まま）と手動介入切替", 660f, 470f, out Transform body);
-            _automationContent = CreateScrollArea(body, Vector2.zero, Vector2.zero);
+            _policies=new AutomationPanel(CreateScrollArea(body, Vector2.zero, Vector2.zero),_sim,_renderer,msg=>ShowToast(msg));
             _automationModal.SetActive(false);
         }
 
-        private void RefreshAutomationContent()
-        {
-            if (_automationContent == null) return;
-            for (int i = _automationContent.childCount - 1; i >= 0; i--)
-                Destroy(_automationContent.GetChild(i).gameObject);
-
-            int cmdCnt = 0, trfCnt = 0, mamaCnt = 0;
-            foreach (var s in _sim.Shrimp)
-            {
-                if (_sim.Config.Species.TryGetValue(s.SpeciesId, out var sp))
-                {
-                    if (sp.ParsedRole == SpeciesRole.Commander) cmdCnt++;
-                    else if (sp.ParsedRole == SpeciesRole.Traffic) trfCnt++;
-                    else if (sp.ParsedRole == SpeciesRole.Mama) mamaCnt++;
-                }
-            }
-
-            AddAutomationRow(
-                $"指揮官えび（現在 {cmdCnt}体）— 住居・産業・満足度施設を自動建築指示",
-                $"累計指示: {_sim.Automation.AutoBuildsOrderedCount}件 | {_sim.Automation.LastCommanderNote}",
-                _sim.Policy.AllowAutoBuild,
-                "自動建築",
-                () =>
-                {
-                    _sim.Policy.AllowAutoBuild = !_sim.Policy.AllowAutoBuild;
-                    ShowToast(_sim.Policy.AllowAutoBuild ? "指揮官えびの自動建築: 許可" : "指揮官えびの自動建築: 禁止（手動専用）");
-                    RefreshAutomationContent();
-                });
-
-            AddAutomationRow(
-                $"交通えび（現在 {trfCnt}体）— 渋滞や歩行履歴を見て地上水路を自動敷設",
-                $"累計敷設: {_sim.Automation.AutoWaterwaysBuiltCount}マス | {_sim.Automation.LastTrafficNote}",
-                _sim.Policy.AllowAutoWaterway,
-                "自動水路",
-                () =>
-                {
-                    _sim.Policy.AllowAutoWaterway = !_sim.Policy.AllowAutoWaterway;
-                    ShowToast(_sim.Policy.AllowAutoWaterway ? "交通えびの自動水路敷設: 許可" : "交通えびの自動水路敷設: 禁止（手動専用）");
-                    RefreshAutomationContent();
-                });
-
-            AddAutomationRow(
-                $"ままえび（現在 {mamaCnt}体）— 余剰資材と住居空きを見てえびを自動生産",
-                $"累計手配: {_sim.Automation.AutoProductionsOrderedCount}体 | {_sim.Automation.LastMamaNote}",
-                _sim.Policy.AllowAutoProduce,
-                "自動生産",
-                () =>
-                {
-                    _sim.Policy.AllowAutoProduce = !_sim.Policy.AllowAutoProduce;
-                    ShowToast(_sim.Policy.AllowAutoProduce ? "ままえびの自動生産: 許可" : "ままえびの自動生産: 禁止（手動専用）");
-                    RefreshAutomationContent();
-                });
-
-            AddAutomationRow(
-                "水路ネットワーク・渋滞可視化",
-                $"地上水路マス数: {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)} | 行動不能えび: {_sim.ImmobilizedCount}体",
-                _renderer.ShowWaterwayCongestion,
-                "渋滞表示",
-                () =>
-                {
-                    _renderer.ShowWaterwayCongestion = !_renderer.ShowWaterwayCongestion;
-                    RefreshAutomationContent();
-                });
-        }
-
-        private void AddAutomationRow(string title, string detail, bool enabled, string btnPrefix, Action onToggle)
-        {
-            var row = CreatePanel(_automationContent, $"AutoRow_{btnPrefix}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
-            row.AddComponent<LayoutElement>().preferredHeight = 66f;
-            var hlg = row.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(10, 10, 6, 6);
-            hlg.spacing = 8;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-
-            var txt = CreateText(row.transform, "Txt", $"{title}\n{detail}", 13, Color.white, 430);
-            txt.GetComponent<LayoutElement>().flexibleWidth = 1f;
-            CreateButton(row.transform, $"{btnPrefix}: {(enabled ? "ON" : "OFF")}",
-                enabled ? new Color(0.22f, 0.58f, 0.38f) : new Color(0.58f, 0.28f, 0.28f), 125, onToggle);
-        }
+        private void RefreshAutomationContent() => _policies?.Refresh();
 
         private void BuildClearModal()
         {
@@ -1232,7 +1173,7 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildExpeditionModal()
         {
-            _expeditionModal = CreateCenteredModal("ExpeditionModal", "遠征司令 — マップ外航路・お土産探索", 680f, 500f, out Transform body);
+            _expeditionModal = CreateCenteredModal("ExpeditionModal", "@expeditionTitle", 680f, 500f, out Transform body);
             _expeditionSummaryText = CreateText(body, "ExpSummary", "", 13, new Color(0.84f, 0.96f, 1f), 640, 38);
             _expeditionSummaryText.alignment = TextAnchor.UpperLeft;
             var srt = _expeditionSummaryText.GetComponent<RectTransform>();
@@ -1266,7 +1207,7 @@ namespace EbiHakoniwa.Presentation
 
             // 1. Shrimp Selector
             CreateText(_expeditionContent, "HdrShrimp", "【1. 担当えびを選択（待機中の探検えび・運搬えび）】", 13, new Color(1f, 0.92f, 0.62f), 620, 22);
-            var shrimpRow = CreateWrapHorizontalRow(_expeditionContent, "ShrimpRow", 36f);
+            GameObject shrimpRow = null;
             ShrimpAgent firstReady = null;
             bool selectedValid = false;
             for (int i = 0; i < _sim.Shrimp.Count; i++)
@@ -1284,15 +1225,16 @@ namespace EbiHakoniwa.Presentation
             {
                 var sh = _sim.Shrimp[i];
                 if (!_sim.Config.Species.TryGetValue(sh.SpeciesId, out var spd) || !spd.canExpedition) continue;
+                if (shownExpShrimp%4==0) shrimpRow=CreateWrapHorizontalRow(_expeditionContent,"ShrimpRow",36f);
                 shownExpShrimp++;
                 bool busy = sh.IsImmobilized || sh.ActivityState == ShrimpActivityState.OnExpedition || _sim.Expeditions.IsShrimpOnExpedition(sh.Id);
                 bool sel = sh.Id == _expSelectedShrimpId;
                 Color bg = busy ? new Color(0.24f, 0.24f, 0.28f) : (sel ? new Color(0.24f, 0.60f, 0.42f) : new Color(0.22f, 0.30f, 0.42f));
-                string tag = busy ? (sh.ActivityState == ShrimpActivityState.OnExpedition ? "[遠征中]" : "[休養]") : "";
+                string tag = English ? (busy ? " (busy)" : "") : busy ? (sh.ActivityState == ShrimpActivityState.OnExpedition ? "[遠征中]" : "[休養]") : "";
                 int capturedId = sh.Id;
-                CreateButton(shrimpRow.transform, $"{sh.Name}{tag}", bg, 145, () =>
+                CreateButton(shrimpRow.transform, $"{ResidentName(sh)}{tag}", bg, 145, () =>
                 {
-                    if (busy) { ShowToast($"{sh.Name}は現在出発できません。"); return; }
+                    if (busy) { ShowToast(English?"This shrimp is unavailable.":$"{sh.Name}は現在出発できません。"); return; }
                     _expSelectedShrimpId = capturedId;
                     RefreshExpeditionModal(true);
                 }, 32f);
@@ -1315,14 +1257,14 @@ namespace EbiHakoniwa.Presentation
                 string mark = open ? "○" : "×";
                 var capturedDir = d;
                 var parentRow = i < 4 ? dirRow1.transform : dirRow2.transform;
-                CreateButton(parentRow, $"{mark}{ExpeditionSystem.GetDirectionLabel(d)}", bg, 152, () =>
+                CreateButton(parentRow, $"{mark}{T("route."+d)}", bg, 152, () =>
                 {
                     _expSelectedDir = capturedDir;
                     RefreshExpeditionModal(true);
                 }, 30f);
             }
             string thawStr = (_expSelectedDir == ExpeditionDirection.North && _sim.WaterFlow.IsNorthRouteThawed) ? " ★温水融雪ボーナス適用！" : "";
-            CreateText(_expeditionContent, "DirReward", $"選択航路の特産: {ResourceName(ExpeditionSystem.Specialty(_expSelectedDir))}・{ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
+            CreateText(_expeditionContent, "DirReward", English?$"{ResourceName(ExpeditionSystem.Specialty(_expSelectedDir))} • {T("reward."+_expSelectedDir)}{(thawStr.Length>0?" • Thaw bonus":"")}":$"選択航路の特産: {ResourceName(ExpeditionSystem.Specialty(_expSelectedDir))}・{ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
 
             // 3. Scale + Focus + AutoRedispatch + Dispatch button
             CreateText(_expeditionContent, "HdrOpt", "【3. 遠征規模・希望資源・自動再出発】", 13, new Color(1f, 0.92f, 0.62f), 620, 22);
@@ -1332,17 +1274,17 @@ namespace EbiHakoniwa.Presentation
             {
                 var sc = scales[i];
                 bool sel = sc == _expSelectedScale;
-                CreateButton(scaleRow.transform, ExpeditionSystem.GetScaleLabel(sc, _sim.Upgrades.GetModifiers(_sim.GetShrimp(_expSelectedShrimpId)?.SpeciesId)), sel ? new Color(0.24f, 0.58f, 0.40f) : new Color(0.22f, 0.28f, 0.36f), 140, () =>
+                CreateButton(scaleRow.transform, English?$"{sc} {ExpeditionSystem.TravelSeconds(sc,_sim.Upgrades.GetModifiers(_sim.GetShrimp(_expSelectedShrimpId)?.SpeciesId))/60:0.#} min":ExpeditionSystem.GetScaleLabel(sc, _sim.Upgrades.GetModifiers(_sim.GetShrimp(_expSelectedShrimpId)?.SpeciesId)), sel ? new Color(0.24f, 0.58f, 0.40f) : new Color(0.22f, 0.28f, 0.36f), 140, () =>
                 {
                     _expSelectedScale = sc;
                     RefreshExpeditionModal(true);
                 }, 30f);
             }
-            CreateButton(scaleRow.transform, _expAutoRedispatch ? "自動再出発:ON" : "自動再出発:OFF", _expAutoRedispatch ? new Color(0.68f, 0.46f, 0.18f) : new Color(0.28f, 0.28f, 0.32f), 155, () =>
+            CreateButton(scaleRow.transform, English?(_expAutoRedispatch?"Repeat ON":"Repeat OFF"):_expAutoRedispatch ? "自動再出発:ON" : "自動再出発:OFF", _expAutoRedispatch ? new Color(0.68f, 0.46f, 0.18f) : new Color(0.28f, 0.28f, 0.32f), 155, () =>
             {
                 _expAutoRedispatch = !_expAutoRedispatch;
                 if (_expAutoRedispatch && _sim.StandardGrowth)
-                    ShowToast($"特産品が{ExpeditionSystem.SpecialtyReserve}個以上になると自動再出発を終了します");
+                    ShowToast(English?string.Format(T("eLimit"),ExpeditionSystem.SpecialtyReserve):$"特産品が{ExpeditionSystem.SpecialtyReserve}個以上になると自動再出発を終了します");
                 RefreshExpeditionModal(true);
             }, 30f);
 
@@ -1352,7 +1294,7 @@ namespace EbiHakoniwa.Presentation
             {
                 string fc = focuses[i];
                 bool sel = fc == _expSelectedFocus;
-                CreateButton(focusRow.transform, ExpeditionSystem.GetFocusLabel(fc), sel ? new Color(0.26f, 0.52f, 0.68f) : new Color(0.20f, 0.26f, 0.34f), 98, () =>
+                CreateButton(focusRow.transform, T("focus."+fc), sel ? new Color(0.26f, 0.52f, 0.68f) : new Color(0.20f, 0.26f, 0.34f), 98, () =>
                 {
                     _expSelectedFocus = fc;
                     RefreshExpeditionModal(true);
@@ -1362,23 +1304,23 @@ namespace EbiHakoniwa.Presentation
             {
                 if (_expSelectedShrimpId < 0)
                 {
-                    ShowToast("出発できる遠征えび（探検えび・運搬えび）が待機していません。");
+                    ShowToast(English?"Choose an available Explorer or Carrier.":"出発できる遠征えび（探検えび・運搬えび）が待機していません。");
                     return;
                 }
                 if (_sim.Expeditions.TryDispatchExpedition(_sim, _expSelectedShrimpId, _expSelectedDir, _expSelectedScale, _expSelectedFocus, _expAutoRedispatch, out string exErr))
                 {
-                    ShowToast($"遠征隊が「{ExpeditionSystem.GetDirectionLabel(_expSelectedDir)}」へ出発！");
+                    ShowToast(English?"Sailing to "+T("route."+_expSelectedDir):$"遠征隊が「{ExpeditionSystem.GetDirectionLabel(_expSelectedDir)}」へ出発！");
                     RefreshExpeditionModal(true);
                     RefreshInspector();
                 }
                 else
                 {
-                    ShowToast(exErr);
+                    ShowToast(English?"Check the crew, harbor and canal connection.":exErr);
                 }
             }, 32f);
 
             // 4. Active expeditions
-            CreateText(_expeditionContent, "HdrActive", $"【進行中の遠征 ({_sim.Expeditions.ActiveExpeditions.Count})】", 13, new Color(0.75f, 0.94f, 1f), 620, 22);
+            CreateText(_expeditionContent, "HdrActive", English?$"At sea ({_sim.Expeditions.ActiveExpeditions.Count})":$"【進行中の遠征 ({_sim.Expeditions.ActiveExpeditions.Count})】", 13, new Color(0.75f, 0.94f, 1f), 620, 22);
             if (_sim.Expeditions.ActiveExpeditions.Count == 0)
             {
                 CreateText(_expeditionContent, "NoneActive", "・現在進行中の遠征はありません。", 12, Color.gray, 620, 20);
@@ -1389,12 +1331,12 @@ namespace EbiHakoniwa.Presentation
                 {
                     var ex = _sim.Expeditions.ActiveExpeditions[i];
                     var sh = _sim.GetShrimp(ex.ShrimpId);
-                    string sName = sh != null ? sh.Name : $"えび#{ex.ShrimpId}";
+                    string sName = sh != null ? ResidentName(sh) : $"#{ex.ShrimpId}";
                     float pct = Mathf.Clamp01(ex.ElapsedSec / Mathf.Max(1f, ex.DurationSec)) * 100f;
                     var row = CreateWrapHorizontalRow(_expeditionContent, $"ActExp_{ex.ExpeditionId}", 32f);
-                    CreateText(row.transform, "Txt", $"・{sName} → {ExpeditionSystem.GetDirectionLabel((ExpeditionDirection)ex.Direction)} ({pct:F0}%) [{ExpeditionSystem.GetFocusLabel(ex.ResourceFocus)}]", 12, Color.white, 475, 28);
+                    CreateText(row.transform, "Txt", $"・{sName} → {T("route."+(ExpeditionDirection)ex.Direction)} ({pct:F0}%) [{T("focus."+ex.ResourceFocus)}]", 12, Color.white, 475, 28);
                     var capturedEx = ex;
-                    CreateButton(row.transform, ex.AutoRedispatch ? "連続:ON" : "連続:OFF", ex.AutoRedispatch ? new Color(0.68f, 0.46f, 0.18f) : new Color(0.28f, 0.28f, 0.34f), 110, () =>
+                    CreateButton(row.transform, English?(ex.AutoRedispatch?"Repeat ON":"Repeat OFF"):ex.AutoRedispatch ? "連続:ON" : "連続:OFF", ex.AutoRedispatch ? new Color(0.68f, 0.46f, 0.18f) : new Color(0.28f, 0.28f, 0.34f), 110, () =>
                     {
                         capturedEx.AutoRedispatch = !capturedEx.AutoRedispatch;
                         RefreshExpeditionModal(true);
@@ -1403,7 +1345,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             // 5. Recent History
-            CreateText(_expeditionContent, "HdrHist", $"【最近の遠征履歴 (完了 {_sim.Expeditions.CompletedExpeditionsCount}回)】", 13, new Color(0.78f, 0.96f, 0.80f), 620, 22);
+            CreateText(_expeditionContent, "HdrHist", English?$"Log • {_sim.Expeditions.CompletedExpeditionsCount} returned":$"【最近の遠征履歴 (完了 {_sim.Expeditions.CompletedExpeditionsCount}回)】", 13, new Color(0.78f, 0.96f, 0.80f), 620, 22);
             if (_sim.Expeditions.History.Count == 0)
             {
                 CreateText(_expeditionContent, "NoneHist", "・まだ遠征帰還の記録はありません。", 12, Color.gray, 620, 20);
@@ -1411,29 +1353,30 @@ namespace EbiHakoniwa.Presentation
             else
             {
                 for (int i = _sim.Expeditions.History.Count - 1; i >= Mathf.Max(0, _sim.Expeditions.History.Count - 6); i--)
-                    CreateText(_expeditionContent, $"Hist_{i}", $"・{_sim.Expeditions.History[i]}", 12, new Color(0.88f, 0.95f, 0.90f), 620, 36);
+                    CreateText(_expeditionContent, $"Hist_{i}", VoyageRecord(_sim.Expeditions.History[i]), 12, new Color(0.88f, 0.95f, 0.90f), 620, 48);
             }
         }
 
         private void UpdateExpeditionSummaryText()
         {
             if (_expeditionSummaryText == null || _sim == null) return;
-            string routeStr = _sim.WaterFlow.ConnectedEdges.Count == 0
-                ? "未開通（遠征港横の地上水路をマップ海岸端まで伸ばしてください）"
-                : $"{_sim.WaterFlow.ConnectedEdges.Count}方面開通済（北融雪:{(_sim.WaterFlow.IsNorthRouteThawed ? "済" : "未")}）";
-            _expeditionSummaryText.text = $"航路状態: {routeStr}\n遠征中: {_sim.Expeditions.ActiveExpeditions.Count}組 | 完了回数: {_sim.Expeditions.CompletedExpeditionsCount}回";
+            _expeditionSummaryText.text=string.Format(T("eCount"),_sim.WaterFlow.ConnectedEdges.Count,
+                _sim.Expeditions.ActiveExpeditions.Count,_sim.Expeditions.CompletedExpeditionsCount)+"\n"+
+                string.Format(T("eLimit"),ExpeditionSystem.SpecialtyReserve);
         }
 
         private static GameObject CreateWrapHorizontalRow(Transform parent, string name, float height)
         {
             var row = CreatePanel(parent, name, new Color(0.15f, 0.20f, 0.28f, 0.85f));
             var le = row.AddComponent<LayoutElement>();
-            le.preferredHeight = height;
+            le.minHeight = le.preferredHeight = height+6;
+            le.flexibleHeight = 0;
             var hlg = row.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(6, 6, 3, 3);
             hlg.spacing = 6;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+            hlg.childForceExpandHeight=false;
             return row;
         }
 
@@ -2076,34 +2019,18 @@ namespace EbiHakoniwa.Presentation
                     _inspectorPanel.SetActive(true);
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
                     string favBadge = s.IsFavorite ? "★" : "";
-                    _inspectorTitle.text = $"{favBadge}{s.Name} ({spName}・{_sim.ShiftLabel(s)})";
-                    string carry = s.IsCarrying ? $"{ResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
-                    string friendText = "まだ募集中";
+                    _inspectorTitle.text = English ? $"{favBadge}{ResidentName(s)} • {EnglishSpecies(s.SpeciesId).name} / {T(SimulationEngine.NightWorker(s.SpeciesId,s.Id)?"nightDuty":"onDuty")}" : $"{favBadge}{s.Name} ({spName}・{_sim.ShiftLabel(s)})";
+                    string carry = s.IsCarrying ? $"{ResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : T("noCarry");
+                    string friendText = T("searchFriend");
                     var bestFriend = s.GetBestFriend();
                     if (bestFriend != null)
                     {
                         var pf = _sim.GetShrimp(bestFriend.PartnerId);
                         string pName = pf != null ? pf.Name : $"えび#{bestFriend.PartnerId}";
-                        friendText = $"{pName} (友好度{bestFriend.Affinity})";
+                        friendText = English ? $"{(pf==null?"#"+bestFriend.PartnerId:ResidentName(pf))} ({bestFriend.Affinity})" : $"{pName} (友好度{bestFriend.Affinity})";
                     }
-                    string milestoneLine = "";
-                    if (s.MilestoneMemories != null && s.MilestoneMemories.Count > 0)
-                    {
-                        int mStart = Mathf.Max(0, s.MilestoneMemories.Count - 2);
-                        var ms = new List<string>();
-                        for (int mi = mStart; mi < s.MilestoneMemories.Count; mi++)
-                            ms.Add(s.MilestoneMemories[mi]);
-                        milestoneLine = $"\n大切な思い出: {string.Join(" / ", ms)}";
-                    }
-                    string memLine = "";
-                    if (s.Memories != null && s.Memories.Count > 0)
-                    {
-                        int start = Mathf.Max(0, s.Memories.Count - 2);
-                        var recent = new List<string>();
-                        for (int mi = start; mi < s.Memories.Count; mi++)
-                            recent.Add(s.Memories[mi]);
-                        memLine = $"\n最近の出来事: {string.Join(" / ", recent)}";
-                    }
+                    string milestoneLine=Recent(s.MilestoneMemories,"memories");
+                    string memLine=Recent(s.Memories,"recent");
                     var care = SimulationEngine.CareChanges(s);
                     string Stat(float now, float delta) => delta == 0 ? $"{now:F0}%" : $"{now:F0}% <color=#9CF5CE>({delta:+0.#;-0.#;0})</color>";
                     string careTitle = care == default ? CareSummary(care) : (English ? "Care • Change in brackets" : "ケアの効果（かっこ内は変化量）");
@@ -2112,10 +2039,10 @@ namespace EbiHakoniwa.Presentation
                         $"<color=#9CF5CE>{careTitle}</color>\n" +
                         $"{(English ? "Energy" : "体力")} {Stat(s.Stamina, care.stamina)}　{(English ? "Mood" : "満足")} {Stat(s.Satisfaction, care.satisfaction)}\n" +
                         $"{(English ? "Fatigue" : "疲労")} {Stat(s.Fatigue, care.fatigue)}　{(English ? "Hunger" : "空腹")} {Stat(s.Hunger, care.hunger)}\n" +
-                        $"状態: {s.StatusText}\n所持品: {carry}\n" +
-                        $"熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
-                        $"仲良し: {friendText}\n" +
-                        $"{s.GetPersonalityEffectSummary()}{milestoneLine}{memLine}";
+                         $"{T("state")}: {(English?T("act."+(int)s.ActivityState):s.StatusText)}\n{T("goods")}: {carry}\n" +
+                        $"{T("ability")}: {s.WorkSkill:F2} / {T("meal")}: {(English?T("meal."+Mathf.Clamp(s.LastMealQuality,0,2)):s.GetMealQualityLabel())}\n" +
+                        $"{T("pal")}: {friendText}\n" +
+                        $"{(English?T("trait."+s.Personality):s.GetPersonalityEffectSummary())}{milestoneLine}{memLine}";
                     if (!NeedActions(s, default, s.IsFavorite, _cameraCtrl.FollowShrimpId == s.Id)) return;
                     CreateButton(_inspectorActions, "担当", new Color(0.32f, 0.46f, 0.56f), 64, () =>
                     {
@@ -2127,7 +2054,7 @@ namespace EbiHakoniwa.Presentation
                         bool down = s.IsImmobilized;
                         _sim.CareForShrimp(s.Id);
                         string result = down && !s.IsImmobilized ? (English ? "Recovered!" : "復帰！") : Local("ケア");
-                        ShowToast($"{s.Name}　{result}　{CareSummary(change)}");
+                        ShowToast($"{ResidentName(s)}　{result}　{CareSummary(change)}");
                         RefreshInspector();
                     });
                     bool following = _cameraCtrl.FollowShrimpId == s.Id;
@@ -2140,7 +2067,7 @@ namespace EbiHakoniwa.Presentation
                     CreateButton(_inspectorActions, s.IsFavorite ? "★解除" : "★登録", new Color(0.66f, 0.52f, 0.18f), 76, () =>
                     {
                         s.IsFavorite = !s.IsFavorite;
-                        ShowToast(s.IsFavorite ? $"{s.Name} をお気に入りに登録しました" : $"{s.Name} のお気に入りを解除しました");
+                        ShowToast(English ? ResidentName(s)+(s.IsFavorite?" starred":" unstarred") : s.IsFavorite ? $"{s.Name} をお気に入りに登録しました" : $"{s.Name} のお気に入りを解除しました");
                         RefreshInspector();
                     });
                     return;
@@ -2153,36 +2080,43 @@ namespace EbiHakoniwa.Presentation
                 if (b != null && _sim.Config.Buildings.TryGetValue(b.DefId, out var def))
                 {
                     _inspectorPanel.SetActive(true);
-                    _inspectorTitle.text = $"{def.name} [{BuildingStateToJapanese(b.State == BuildingState.Active && !b.IsEnabled ? BuildingState.Paused : b.State)}]";
+                    _inspectorTitle.text = English?$"{SiteName(def)} [{(b.IsEnabled?b.State.ToString():"Paused")}]":$"{def.name} [{BuildingStateToJapanese(b.State == BuildingState.Active && !b.IsEnabled ? BuildingState.Paused : b.State)}]";
                     string extra = "";
                     if (b.State == BuildingState.Planned || b.State == BuildingState.UnderConstruction)
                     {
                         float pct = Mathf.Clamp01(b.BuildProgress / Mathf.Max(0.1f, b.BuildTimeSec)) * 100f;
-                        extra = $"建築進捗: {pct:F0}%\n";
+                        extra = English?$"Building {pct:F0}%\n":$"建築進捗: {pct:F0}%\n";
                         foreach (var c in def.buildCost)
                             extra += $"  {ResourceName(c.resourceId)}: {b.GetDelivered(c.resourceId)}/{c.amount}\n";
                     }
                     else if (b.DefId == "warehouse")
                     {
-                        extra = $"保管合計: {b.GetTotalStored()}/{def.storageCapacity}";
+                        extra = English?$"Stored {b.GetTotalStored()}/{def.storageCapacity}":$"保管合計: {b.GetTotalStored()}/{def.storageCapacity}";
                     }
                     else if (def.category == "process")
                     {
-                        extra = $"原料バッファ: {b.InputBufferCount}  生産物バッファ: {b.OutputBufferCount}";
+                        extra = English?$"Input {b.InputBufferCount}  Output {b.OutputBufferCount}":$"原料バッファ: {b.InputBufferCount}  生産物バッファ: {b.OutputBufferCount}";
                     }
                     else if (b.DefId == "factory")
                     {
-                        extra = $"生産キュー: {_sim.Factory.Queue.Count}件 / 累計: {_sim.Factory.TotalProducedCount}体";
+                        extra = English?$"Queued {_sim.Factory.Queue.Count} / Hatched {_sim.Factory.TotalProducedCount}":$"生産キュー: {_sim.Factory.Queue.Count}件 / 累計: {_sim.Factory.TotalProducedCount}体";
                     }
                     else if (b.DefId == "expedition_port")
                     {
-                        extra = $"接続航路: {_sim.WaterFlow.ConnectedEdges.Count}方面 / 遠征中: {_sim.Expeditions.ActiveExpeditions.Count}組 / 完了: {_sim.Expeditions.CompletedExpeditionsCount}回";
+                        extra = English?string.Format(T("eCount"),_sim.WaterFlow.ConnectedEdges.Count,_sim.Expeditions.ActiveExpeditions.Count,_sim.Expeditions.CompletedExpeditionsCount):$"接続航路: {_sim.WaterFlow.ConnectedEdges.Count}方面 / 遠征中: {_sim.Expeditions.ActiveExpeditions.Count}組 / 完了: {_sim.Expeditions.CompletedExpeditionsCount}回";
                     }
                     string proposal = _sim.GetRenovationProposal(b);
-                    if (proposal.Length > 0) extra += "\n" + proposal;
+                    if (proposal.Length > 0) extra += "\n" + (English?(b.Renovated?"Renovated":"Renovation proposed"):proposal);
                     string description = b.Renovated && b.DefId == "house" ? $"潮風の長屋（定員{def.housingCapacity + 3}体）" : def.description;
-                    if (b.DefId=="house") description += $"　就寝中 {_sim.Shrimp.FindAll(a=>a.HomeBuildingId==b.InstanceId && _sim.SleepingAtHome(a)).Count}体";
-                    _inspectorBody.text = $"{description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
+                    if (English) description=b.Renovated && b.DefId=="house"?$"Coastal apartments • {def.housingCapacity+3} beds":BuildingHelp(def);
+                    if (b.DefId=="house")
+                    {
+                        int asleep=0;
+                        foreach(var agent in _sim.Shrimp)
+                            if (agent.HomeBuildingId==b.InstanceId && _sim.SleepingAtHome(agent)) asleep++;
+                        description+=English?$" • Sleeping {asleep}":$"　就寝中 {asleep}体";
+                    }
+                    _inspectorBody.text = $"{description}\n{(English?"Tile":"位置")}: ({b.GridX}, {b.GridY})\n{extra}";
 
                     bool renovate = proposal.Length > 0 && !b.Renovated && b.IsEnabled;
                     if (!NeedActions(b, b.State, b.IsEnabled, renovate)) return;
@@ -2253,6 +2187,7 @@ namespace EbiHakoniwa.Presentation
             bool next = !modal.activeSelf;
             CloseAllModals();
             modal.SetActive(next);
+            VillageAudio.Menu(next);
             if (next && _toastText != null)
             {
                 _toastTimer=0;
@@ -2283,9 +2218,9 @@ namespace EbiHakoniwa.Presentation
 
         private string FormatCost(List<ResourceAmount> cost)
         {
-            if (cost == null || cost.Count == 0) return "無料";
+            if (cost == null || cost.Count == 0) return English?"Free":"無料";
             var parts = new List<string>();
-            foreach (var c in cost) parts.Add($"{ResourceName(c.resourceId)}x{c.amount}");
+            foreach (var c in cost) parts.Add($"{ResourceName(c.resourceId)} ×{c.amount}");
             return string.Join(" ", parts);
         }
 

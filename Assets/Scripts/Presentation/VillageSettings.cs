@@ -14,10 +14,13 @@ namespace EbiHakoniwa.Presentation
         readonly VillageAudio _sound;
         readonly CameraController _camera;
         readonly bool _preview;
-        readonly Text _title, _mute, _language, _display, _frames, _prompt, _back;
+        readonly Text _title, _delivery, _mute, _language, _display, _frames, _prompt, _back;
         readonly Text[] _levels = new Text[3];
         readonly Button[] _slots = new Button[SaveManager.SlotCount];
         readonly Button _confirm;
+        readonly Button[] _reset=new Button[SaveManager.SlotCount];
+        readonly VillageSlots.Header[] _headers=new VillageSlots.Header[SaveManager.SlotCount];
+        int _warning;
         bool _first, _create, _fullscreen;
         int _slot;
         internal RectTransform Panel { get; }
@@ -37,7 +40,7 @@ namespace EbiHakoniwa.Presentation
             rt.offsetMin=rt.offsetMax=Vector2.zero;
             _shade.GetComponent<Image>().raycastTarget=true;
             Panel=(RectTransform)CreatePanel(rt,"VillageSettings",new Color(.09f,.19f,.25f,.99f)).transform;
-            Panel.sizeDelta=new Vector2(574,512);
+            Panel.sizeDelta=new Vector2(574,540);
             var teal=new Color(.22f,.52f,.60f);
             var gold=new Color(1,.80f,.44f);
             Text Label(string key,float y)
@@ -46,19 +49,19 @@ namespace EbiHakoniwa.Presentation
                 t.rectTransform.anchoredPosition=new Vector2(-125,y);
                 return t;
             }
-            Button ButtonAt(string label,float x,float y,float width,Action click,bool accent=false)
+            Button ButtonAt(string label,float x,float y,float width,Action click,bool accent=false,float height=38)
             {
-                var b=CreateButton(Panel,label,accent?gold:teal,width,click,38);
+                var b=CreateButton(Panel,label,accent?gold:teal,width,click,height);
                 ((RectTransform)b.transform).anchoredPosition=new Vector2(x,y);
                 return b;
             }
             _title=CreateText(Panel,"Title","",24,gold,514);
             _title.alignment=TextAnchor.MiddleCenter;
-            _title.rectTransform.anchoredPosition=new Vector2(0,221);
+            _title.rectTransform.anchoredPosition=new Vector2(0,235);
             for(int i=0;i<3;i++)
             {
                 int row=i;
-                float y=173-43*i;
+                float y=190-43*i;
                 Label(new[]{"sound","music","effects"}[i],y);
                 ButtonAt("-",55,y,60,()=>Adjust(row,-10));
                 ButtonAt("+",221,y,60,()=>Adjust(row,10));
@@ -67,29 +70,33 @@ namespace EbiHakoniwa.Presentation
                 t.rectTransform.anchoredPosition=new Vector2(138,y);
                 _levels[i]=t;
             }
-            Label("silence",44);
-            _mute=ButtonAt("",138,44,226,()=>Adjust(3,0)).GetComponentInChildren<Text>();
-            Label("language",1);
-            _language=ButtonAt("",138,1,226,()=>{language();Refresh();}).GetComponentInChildren<Text>();
-            _display=ButtonAt("",-128,-44,242,ToggleDisplay).GetComponentInChildren<Text>();
-            _frames=ButtonAt("",128,-44,244,ChangeLimit).GetComponentInChildren<Text>();
+            _delivery=ButtonAt("",-128,61,242,()=>Adjust(4,0)).GetComponentInChildren<Text>();
+            _mute=ButtonAt("",138,61,226,()=>Adjust(3,0)).GetComponentInChildren<Text>();
+            Label("language",18);
+            _language=ButtonAt("",138,18,226,()=>{language();Refresh();}).GetComponentInChildren<Text>();
+            _display=ButtonAt("",-128,-26,242,ToggleDisplay).GetComponentInChildren<Text>();
+            _frames=ButtonAt("",128,-26,244,ChangeLimit).GetComponentInChildren<Text>();
             _display.transform.parent.gameObject.SetActive(!Application.isMobilePlatform && !Application.isEditor);
             _prompt=CreateText(Panel,"Slots","",18,gold,534);
-            _prompt.rectTransform.anchoredPosition=new Vector2(0,-91);
+            _prompt.rectTransform.anchoredPosition=new Vector2(0,-69);
             _prompt.alignment=TextAnchor.MiddleCenter;
             for(int i=0;i<_slots.Length;i++)
             {
                 int slot=i+1;
-                _slots[i]=ButtonAt("",(i-1)*172,-134,166,()=>Select(slot));
+                _slots[i]=ButtonAt("",(i-1)*178,-127,172,()=>Select(slot),false,78);
+                _reset[i]=ButtonAt("",(i-1)*178,-186,172,()=>Warn(slot),false,34);
             }
-            _confirm=ButtonAt("",-125,-209,240,Confirm,true);
-            _back=ButtonAt("",125,-209,240,Close,true).GetComponentInChildren<Text>();
+            _confirm=ButtonAt("",-125,-231,240,Confirm,true);
+            _back=ButtonAt("",125,-231,240,Close,true).GetComponentInChildren<Text>();
             _shade.SetActive(false);
         }
 
         internal void Open(bool first)
         {
+            VillageAudio.Menu(true);
             _first=first;
+            _warning=0;
+            Inspect();
             _slot=0;
             _fullscreen=Screen.fullScreen;
             _camera.enabled=false;
@@ -100,14 +107,29 @@ namespace EbiHakoniwa.Presentation
 
         internal void Close()
         {
-            if (_slot!=0) { _slot=0; Refresh(); return; }
+            if (_slot!=0) { _slot=0; _warning=0; Refresh(); return; }
+            VillageAudio.Menu(false);
             _shade.SetActive(false);
             _camera.enabled=true;
             if (!_preview) PlayerPrefs.Save();
         }
 
+        void Inspect()
+        {
+            for(int i=0;i<_headers.Length;i++)
+                _headers[i]=_preview ? null : VillageSlots.Inspect(i+1);
+        }
+
+        void Warn(int slot)
+        {
+            _slot=slot;
+            _warning=1;
+            Refresh();
+        }
+
         void Select(int slot)
         {
+            _warning=0;
             _slot=slot;
             _create=!SaveManager.SlotExists(slot);
             Refresh();
@@ -116,7 +138,19 @@ namespace EbiHakoniwa.Presentation
         void Confirm()
         {
             if (_preview || _slot==0) return;
-            if (_game.SwitchSlot(_slot,_create)) return;
+            if (_warning==1) { _warning=2; Refresh(); return; }
+            if (_warning==2)
+            {
+                _warning=0;
+                if (_game.ResetSlot(_slot))
+                {
+                    _slot=0;
+                    Inspect();
+                    Refresh();
+                    return;
+                }
+            }
+            else if (_game.SwitchSlot(_slot,_create)) return;
             _slot=0;
             Refresh();
             _prompt.text=Get("failure");
@@ -132,8 +166,9 @@ namespace EbiHakoniwa.Presentation
         {
             if (_preview) return;
             _fullscreen=!_fullscreen;
-            Screen.SetResolution(_fullscreen?Display.main.systemWidth:Mathf.Min(1280,Display.main.systemWidth),
-                _fullscreen?Display.main.systemHeight:Mathf.Min(720,Display.main.systemHeight),
+            var size=_game.GetComponent<TaskbarOverlayController>().MonitorSize();
+            Screen.SetResolution(_fullscreen?size.x:Mathf.Min(1280,size.x),
+                _fullscreen?size.y:Mathf.Min(720,size.y),
                 _fullscreen?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed);
             Refresh();
         }
@@ -153,7 +188,9 @@ namespace EbiHakoniwa.Presentation
             _levels[0].text=_sound.Master+"%";
             _levels[1].text=_sound.Music+"%";
             _levels[2].text=_sound.Effects+"%";
-            _mute.text=Get(_sound.MuteDock?"enabled":"disabled");
+            _delivery.text=TLabel("parcel",_sound.DeliverySound);
+            _mute.text=TLabel("silence",_sound.MuteDock);
+            string TLabel(string key,bool enabled) => Get(key)+"  "+Get(enabled?"enabled":"disabled");
             _language.text=Get("langToggle");
             _display.text=Get("window")+"  "+Get(_fullscreen?"full":"windowed");
             _frames.text=Get("frames")+"  "+(_preview?60:FrameLimit);
@@ -162,14 +199,33 @@ namespace EbiHakoniwa.Presentation
                 int slot=i+1;
                 bool current=slot==SaveManager.ActiveSlot;
                 bool exists=!_preview && SaveManager.SlotExists(slot);
-                _slots[i].interactable=!current && !_preview;
-                _slots[i].GetComponentInChildren<Text>().text=slot+"  "+Get(current?"current":exists?"continue":"newGame");
+                _slots[i].interactable=!current && !_preview && _warning==0;
+                _reset[i].gameObject.SetActive(exists || current);
+                _reset[i].interactable=!_preview && _warning==0;
+                _reset[i].GetComponentInChildren<Text>().text=Get(current?"restart":"delete");
+                var info=_headers[i];
+                string details=exists ? "\n"+Get("unknownSave") : "";
+                if (info!=null || current)
+                {
+                    int day=current?_game.Sim.Day:info.day;
+                    int pop=current?_game.Sim.Shrimp.Count:info.population;
+                    details="\n"+string.Format(Get("stats"),day,pop);
+                    if (DateTimeOffset.TryParse(info?.savedAtIso,out var stamp))
+                        details+="\n"+(info.backup?"* ":"")+stamp.LocalDateTime.ToString("yyyy/MM/dd HH:mm");
+                }
+                _slots[i].GetComponentInChildren<Text>().text=slot+"  "+Get(current?"current":exists?"continue":"newGame")+details;
             }
             _prompt.text=_slot==0?Get("slots"):_slot+"  "+Get(_create?"selectPrompt":"openPrompt");
             _confirm.gameObject.SetActive(_slot!=0);
             if (_slot!=0) _confirm.GetComponentInChildren<Text>().text=Get(_create?"newGame":"continue");
+            if (_warning>0)
+            {
+                string action=Get(_slot==SaveManager.ActiveSlot?"restart":"delete");
+                _prompt.text=string.Format(Get(_warning==1?"archivePrompt":"lastChance"),_slot,action);
+                _confirm.GetComponentInChildren<Text>().text=_warning==1?Get("proceed"):action;
+            }
             _back.text=Get(_first && _slot==0?"start":"back");
-            ((RectTransform)_back.transform.parent).anchoredPosition=new Vector2(_slot==0?0:125,-209);
+            ((RectTransform)_back.transform.parent).anchoredPosition=new Vector2(_slot==0?0:125,-231);
         }
     }
 }

@@ -43,6 +43,7 @@ namespace EbiHakoniwa.Presentation
                     "mama_ebi"=>"まま","carrier_ebi"=>"運搬","explorer_ebi"=>"探検",
                     "sakuraebi"=>"さくら","kurumaebi"=>"くるま","ise_ebi"=>"いせ",_=>sp.name
                 };
+                if (English) name=T("species."+sp.id);
                 var tab=CreateButton(body,name,sp.id==_selectedUpgradeSpecies?gold:normal,61,()=>{
                     _selectedUpgradeSpecies=sp.id;
                     _chosen=null;
@@ -57,7 +58,7 @@ namespace EbiHakoniwa.Presentation
             if(root==null) return;
             var selected=nodes.Find(n=>n.id==_chosen)??nodes.Find(n=>!_sim.Upgrades.IsUnlocked(n.id))??root;
             var species=_sim.Config.Species[_selectedUpgradeSpecies];
-            At(CreateText(body,"Species",$"{species.name}　／　同じ種族の全員に適用",19,new Color(1,.89f,.65f),655),6,71);
+            At(CreateText(body,"Species",(English?EnglishSpecies(species.id).name:species.name)+"  /  "+T("applies"),19,new Color(1,.89f,.65f),655),6,71);
             bool active=_sim.Upgrades.IsUnlocked(root.id);
             Branch(192,202,28,4,active);
             Branch(217,148,4,112,active);
@@ -73,7 +74,7 @@ namespace EbiHakoniwa.Presentation
                 bool owned=_sim.Upgrades.IsUnlocked(n.id);
                 bool ready=_sim.Upgrades.CanUnlock(_sim,n.id,out _);
                 string state=owned?"習得済":ready?"強化可能":_sim.Upgrades.IsUnlocked(n.prerequisiteId)||string.IsNullOrEmpty(n.prerequisiteId)?"資材待ち":"未解放";
-                var button=CreateButton(body,n.name+"\n"+state,n==selected?gold:owned?mint:normal,188,()=>{
+                var button=CreateButton(body,T("skill."+n.id)+"\n"+Local(state),n==selected?gold:owned?mint:normal,188,()=>{
                     _chosen=n.id;
                     RefreshUpgradeContent();
                 },76);
@@ -90,15 +91,16 @@ namespace EbiHakoniwa.Presentation
             At(detail.transform,2,314);
             bool done=_sim.Upgrades.IsUnlocked(selected.id);
             bool can=_sim.Upgrades.CanUnlock(_sim,selected.id,out var reason);
-            string status=done?"全員に適用中":can?"強化できます":reason;
-            At(CreateText(detail.transform,"Effect",$"<color=#ffdf88>{selected.name}</color>　{status}\n{selected.description}\n必要資材　{FormatCost(selected.costs)}",17,Color.white,490,108),14,7);
+            if (English) reason=!string.IsNullOrEmpty(selected.prerequisiteId) && !_sim.Upgrades.IsUnlocked(selected.prerequisiteId) ? T("locked")+" • "+T("skill."+selected.prerequisiteId) : T("supplies");
+            string status=English ? (done?T("learned"):can?T("ready"):reason) : done?"全員に適用中":can?"強化できます":reason;
+            At(CreateText(detail.transform,"Effect",$"<color=#ffdf88>{T("skill."+selected.id)}</color>　{status}\n{T("effect."+selected.id)}\n{T("materials")}　{FormatCost(selected.costs)}",17,Color.white,490,108),14,7);
             var unlock=CreateButton(detail.transform,done?"習得済":"強化する",can?mint:normal,132,()=>{
                 if(_sim.Upgrades.TryUnlock(_sim,selected.id,out var error))
                 {
                     RefreshTopBar();
                     RefreshUpgradeContent();
                 }
-                else ShowToast(error);
+                else ShowToast(English?status:error);
             },54);
             unlock.interactable=!done;
             At(unlock,520,34);

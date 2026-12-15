@@ -7,6 +7,7 @@ namespace EbiHakoniwa.Presentation
 {
     public partial class HakoniwaUIManager
     {
+        static string T(string key) => VillageStrings.Get(key);
         const string LanguageKey = "Village.Language";
         private static bool English => VillageStrings.English;
         private readonly List<(Text label,BuildingDef site)> _buildDescriptions = new();
@@ -42,6 +43,10 @@ namespace EbiHakoniwa.Presentation
             _shipment = null;
             ApplyResponsiveLayout();
             RefreshAllUI();
+            _actionsKey=default;
+            RefreshInspector();
+            if (_automationModal.activeSelf) RefreshAutomationContent();
+            if (_expeditionModal.activeSelf) RefreshExpeditionModal();
             if (_helpModal.activeSelf) RefreshHelpModal();
             if (_factoryModal.activeSelf) RefreshFactoryContent();
             if (_resourceModal.activeSelf) RefreshResourceDetail();

@@ -53,6 +53,15 @@ namespace EbiHakoniwa.Simulation
             return true;
         }
 
+        public bool OwnsSlot(int buildingId,int shrimpId) =>
+            _buildingSlotReservations.TryGetValue(buildingId,out var ids) && ids.Contains(shrimpId);
+
+        public void RestoreSlot(int buildingId,int shrimpId,bool reserved)
+        {
+            if (reserved) TryReserveBuildingSlot(buildingId,shrimpId,int.MaxValue);
+            else if (_buildingSlotReservations.TryGetValue(buildingId,out var ids)) ids.Remove(shrimpId);
+        }
+
         public bool HasAvailableBuildingSlot(int buildingId, int maxCapacity)
         {
             if (maxCapacity <= 0) return false;

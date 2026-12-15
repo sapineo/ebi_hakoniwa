@@ -405,14 +405,20 @@ def generate_ecosystem_buildings(manifest: Dict) -> None:
 
 def generate_cargo(manifest: Dict) -> None:
     template = next(a for a in manifest["assets"] if a["logical_asset_id"] == "res_raw_wood")
-    for item in ("organic_waste", "compost", "wild_herb", "sea_salt"):
-        lid = "res_" + item
+    for item in ("organic_waste", "compost", "wild_herb", "sea_salt", "gear"):
+        lid = "ui_gear" if item == "gear" else "res_" + item
         if any(a["logical_asset_id"] == lid and a["is_pixellab_generated"] for a in manifest["assets"]):
             continue
         img = Image.new("RGBA", (16, 16))
         d = ImageDraw.Draw(img)
         ink = "#352839"
-        if item == "sea_salt":
+        if item == "gear":
+            d.ellipse((2, 2, 13, 13), "#ffeeae", ink)
+            for x, y in ((6, 1), (6, 11), (1, 6), (11, 6), (2, 2), (10, 2), (2, 10), (10, 10)):
+                d.rectangle((x, y, x + 3, y + 3), "#ffeeae", ink)
+            d.ellipse((3, 3, 12, 12), "#ffdd8c")
+            d.ellipse((5, 5, 10, 10), (0, 0, 0, 0), ink)
+        elif item == "sea_salt":
             d.polygon([(1, 12), (7, 3), (10, 6), (11, 5), (14, 12), (8, 14)], "#ace7f5", ink)
             d.polygon([(4, 10), (7, 5), (9, 7), (6, 10)], "#ffffff")
             d.rectangle((10, 9, 11, 10), "#ffffff")
@@ -438,7 +444,8 @@ def generate_cargo(manifest: Dict) -> None:
         path = os.path.join(SPRITE_ROOT, "Props", lid + ".png")
         img.save(path)
         params = dict(template["generation_params"], asset_id=lid, tool="local_provisional_placeholder")
-        upsert_entry(manifest, dict(template, logical_asset_id=lid, file_path=os.path.relpath(path, PROJECT_ROOT).replace(os.sep, "/"),
+        upsert_entry(manifest, dict(template, logical_asset_id=lid, category="props" if item=="gear" else "resource_icon",
+                                    file_path=os.path.relpath(path, PROJECT_ROOT).replace(os.sep, "/"),
                                     generator_tool=params["tool"], generation_params=params, params_hash=compute_params_hash(params),
                                     generated_at=datetime.now(timezone.utc).isoformat(), job_id="prop_" + lid,
                                     adoption_status="provisional_placeholder", is_pixellab_generated=False, cost_credits=0))

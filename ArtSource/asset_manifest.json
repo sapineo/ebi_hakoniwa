@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-15T19:08:09.039152+00:00",
+  "updated_at": "2026-12-15T22:13:19.421233+00:00",
   "assets": [
     {
       "logical_asset_id": "tile_grass",
@@ -12823,6 +12823,38 @@
         "y": 0.5
       },
       "file_path": "Assets/Resources/Sprites/Props/res_sea_salt.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "ui_gear",
+      "category": "props",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "asset_id": "ui_gear",
+        "size": [
+          16,
+          16
+        ],
+        "tool": "local_provisional_placeholder"
+      },
+      "params_hash": "09279d8f0de54afa",
+      "generated_at": "2026-12-15T22:13:19.420219+00:00",
+      "job_id": "prop_ui_gear",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 16,
+      "frame_height": 16,
+      "resolution": "16x16",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "file_path": "Assets/Resources/Sprites/Props/ui_gear.png",
       "cost_credits": 0,
       "validation_result": "ok",
       "adoption_status": "provisional_placeholder",

@@ -28,6 +28,7 @@ namespace EbiHakoniwa.Simulation
     {
         public readonly List<ExpeditionRecord> ActiveExpeditions = new List<ExpeditionRecord>();
         public readonly List<string> History = new List<string>();
+        public event Action Departed;
         public const int SpecialtyReserve = 12;
         public int NextExpeditionId = 1;
         public int CompletedExpeditionsCount;
@@ -212,6 +213,7 @@ namespace EbiHakoniwa.Simulation
                 AutoRedispatch = autoRedispatch
             });
 
+            Departed?.Invoke();
             string note = thawedBonus ? "（温水で雪解け航路ボーナス！）" : "";
             string focusNote = cleanFocus != "auto" ? $" [{GetFocusLabel(cleanFocus)}]" : "";
             sim.AddEventLog($"{s.Name} が「{GetDirectionLabel(direction)}」へ遠征に出発しました！{focusNote}{note}");
@@ -348,7 +350,9 @@ namespace EbiHakoniwa.Simulation
             {
                 if (sim.StandardGrowth && sim.GetTotalStock(specialty) >= SpecialtyReserve)
                 {
-                    sim.AddEventLog($"{s.Name} は{sim.Config.GetResourceName(specialty)}の備蓄が整ったので村へ戻りました");
+                    string stop = $"自動再出発を停止　{sim.Config.GetResourceName(specialty)}の備蓄が{SpecialtyReserve}個に到達";
+                    History[History.Count-1] += "\n" + stop;
+                    sim.AddEventLog($"{s.Name}　{stop}");
                     return;
                 }
                 TryDispatchExpedition(sim, s.Id, dir, (ExpeditionScale)exp.Scale, exp.ResourceFocus, true, out _);

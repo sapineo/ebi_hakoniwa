@@ -558,7 +558,7 @@ namespace EbiHakoniwa.Presentation
                             _renderer.SyncVisuals();
                             Sim.BeginIntroduction();
                             if (suffix.Length > 0) _ui.OpenCaptureView("language");
-                            foreach (string mode in new[] {"normal","follow","factory","upgrades","construction","care","settings"})
+                            foreach (string mode in new[] {"normal","follow","factory","upgrades","construction","care","automation","voyages","settings"})
                             {
                                 _ui.OpenPortraitScenario(mode);
                                 yield return new WaitForSecondsRealtime(.35f);
@@ -732,9 +732,11 @@ namespace EbiHakoniwa.Presentation
             }
 #endif
             if (mature) Application.targetFrameRate = -1;
+            bool audio=Array.IndexOf(Environment.GetCommandLineArgs(),"-audioBench")>=0;
+            var sound=_ui.GetComponent<VillageAudio>();
             int[] populations = live ? new[] { 100 } : new[] { 3, 10, 30, 50, 100, 300, 500 };
             var sb = new StringBuilder();
-            sb.AppendLine("population,avg_fps,avg_frame_ms,avg_sim_ms,avg_path_ms,managed_mem_mb,gc_gen0_delta,visible_shrimp,offscreen_shrimp,buildings,surface_tiles,frame_limit,frames,p99_ms,max_ms");
+            sb.AppendLine("population,avg_fps,avg_frame_ms,avg_sim_ms,avg_path_ms,managed_mem_mb,gc_gen0_delta,visible_shrimp,offscreen_shrimp,buildings,surface_tiles,frame_limit,frames,p99_ms,max_ms,audio_on");
 
             _cameraCtrl.CenterOnGrid(31.5f, 31.0f, 4.5f);
 
@@ -772,8 +774,13 @@ namespace EbiHakoniwa.Presentation
                     yield return null;
                 }
 
+                if (audio && !sound.Playing) throw new InvalidOperationException("Music did not start");
                 var times = new double[mature ? 65536 : 360];
                 double previous = 0;
+                bool profile=Array.IndexOf(Environment.GetCommandLineArgs(),"-sampleHeap")>=0;
+                long Used() => profile ? UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() : 0;
+                long simBytes=0, drawBytes=0, otherBytes=0;
+                int firstCollection=-1;
                 int gcBefore = GC.CollectionCount(0);
                 double sumFrameMs = 0.0;
                 double sumSimMs = 0.0;
@@ -787,6 +794,7 @@ namespace EbiHakoniwa.Presentation
                 {
                     if (mature) measuredFrames++;
                     _tickWatch.Restart();
+                    long startHeap=Used();
                     bool advanced = !live;
                     if (live)
                     {
@@ -804,8 +812,18 @@ namespace EbiHakoniwa.Presentation
                     sumSimMs += _tickWatch.Elapsed.TotalMilliseconds;
                     if (advanced) sumPathMs += Sim.Pathfinder.LastSearchMs;
 
+                    long simulated=Used();
                     _renderer.SyncVisuals(live ? accumulator / GameBootstrap.FixedSimStep : 1);
+                    long drawn=Used();
                     yield return null;
+                    if(profile)
+                    {
+                        long endHeap=Used();
+                        simBytes+=Math.Max(0,simulated-startHeap);
+                        drawBytes+=Math.Max(0,drawn-simulated);
+                        otherBytes+=Math.Max(0,endHeap-drawn);
+                        if(firstCollection<0 && GC.CollectionCount(0)!=gcBefore) firstCollection=f;
+                    }
                     double now = wallClock.Elapsed.TotalMilliseconds;
                     if (f < times.Length) times[f] = now - previous;
                     previous = now;
@@ -817,6 +835,7 @@ namespace EbiHakoniwa.Presentation
 
                 wallClock.Stop();
                 int gcDelta = GC.CollectionCount(0) - gcBefore;
+                if(profile) UnityEngine.Debug.Log($"[Heap] sim={simBytes} render={drawBytes} other={otherBytes} collectionFrame={firstCollection}");
                 if (live)
                 {
                     sumFrameMs = wallClock.Elapsed.TotalMilliseconds;
@@ -834,9 +853,9 @@ namespace EbiHakoniwa.Presentation
 
                 sb.AppendLine(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6},{7:F1},{8:F1},{9},{10},{11},{12},{13:F3},{14:F3}",
+                    "{0},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6},{7:F1},{8:F1},{9},{10},{11},{12},{13:F3},{14:F3},{15}",
                     pop, avgFps, avgFrameMs, avgSimMs, avgPathMs, memMb, gcDelta, avgVis, avgOff, Sim.Buildings.Count,
-                    Sim.Map.Waterways.CountActiveWaterways(), Application.targetFrameRate, measuredFrames, times[(int)Math.Ceiling(samples*.99)-1], times[samples-1]));
+                    Sim.Map.Waterways.CountActiveWaterways(), Application.targetFrameRate, measuredFrames, times[(int)Math.Ceiling(samples*.99)-1], times[samples-1],sound.Playing?1:0));
             }
 
             string dir = Path.GetDirectoryName(_perfSuiteCsvPath);

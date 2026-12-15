@@ -1,89 +1,1192 @@
 {
   "entries": [
-    {"key":"save","text":"Save"},
-    {"key":"load","text":"Load"},
-    {"key":"pause","text":"Ⅱ"},
-    {"key":"resume","text":"Run"},
-    {"key":"dock","text":"Dock"},
-    {"key":"build","text":"Build"},
-    {"key":"canals","text":"Canals"},
-    {"key":"hatchery","text":"Hatchery"},
-    {"key":"skills","text":"Skills"},
-    {"key":"auto","text":"Auto"},
-    {"key":"shrimp","text":"Shrimp"},
-    {"key":"news","text":"News"},
-    {"key":"guide","text":"Guide"},
-    {"key":"close","text":"Close"},
-    {"key":"confirm","text":"Confirm"},
-    {"key":"cancel","text":"Cancel"},
-    {"key":"hatch","text":"Hatch"},
-    {"key":"enqueue","text":"Hatch"},
-    {"key":"turnLeft","text":"Left Q"},
-    {"key":"turnRight","text":"Right E"},
-    {"key":"unfollow","text":"Unfollow F"},
-    {"key":"follow","text":"Follow"},
-    {"key":"release","text":"Stop"},
-    {"key":"job","text":"Job"},
-    {"key":"care","text":"Care"},
-    {"key":"move","text":"Move"},
-    {"key":"remove","text":"Remove"},
-    {"key":"gate","text":"Gate"},
-    {"key":"place","text":"Place"},
-    {"key":"layer","text":"Layer"},
-    {"key":"flow","text":"Flow"},
-    {"key":"traffic","text":"Traffic"},
-    {"key":"buildHome","text":"Build home"},
-    {"key":"upgrade","text":"Upgrade"},
-    {"key":"return","text":"Return"},
-    {"key":"focus","text":"Focus"},
-    {"key":"factoryTitle","text":"Hatchery  /  Choose a shrimp"},
-    {"key":"stockTitle","text":"Stock and production"},
-    {"key":"buildTitle","text":"Build  /  Select a building, then choose a tile"},
-    {"key":"newsTitle","text":"Village news"},
-    {"key":"voyages","text":"Voyages"},
-    {"key":"prefs","text":"Settings"},
-    {"key":"home","text":"Shrimp Village"},
-    {"key":"sound","text":"Master volume"},
-    {"key":"music","text":"Music"},
-    {"key":"effects","text":"Sound effects"},
-    {"key":"silence","text":"Mute when docked"},
-    {"key":"enabled","text":"On"},
-    {"key":"disabled","text":"Off"},
-    {"key":"window","text":"Display"},
-    {"key":"full","text":"Fullscreen"},
-    {"key":"windowed","text":"Windowed"},
-    {"key":"frames","text":"Frame limit"},
-    {"key":"language","text":"Language"},
-    {"key":"slots","text":"Village saves"},
-    {"key":"current","text":"Playing"},
-    {"key":"newGame","text":"New village"},
-    {"key":"continue","text":"Open village"},
-    {"key":"start","text":"Start playing"},
-    {"key":"openPrompt","text":"Save this village and switch?"},
-    {"key":"selectPrompt","text":"Start a new village in this empty slot?"},
-    {"key":"failure","text":"Could not save or open this village"},
-    {"key":"back","text":"Back"},
-    {"key":"langToggle","text":"日本語"},
-    {"key":"helpTitle","text":"Village guide"},
-    {"key":"jobsTitle","text":"Job priority"},
-    {"key":"jobsAuto","text":"Help wherever needed"},
-    {"key":"jobsGather","text":"Collect wood, water and stone"},
-    {"key":"jobsHaul","text":"Deliver products and recycle waste"},
-    {"key":"jobsBuild","text":"Supply construction sites"},
-    {"key":"jobsProcess","text":"Supply and run workshops"},
-    {"key":"jobsFarm","text":"Work at farms and gathering sites"},
-    {"key":"upgradeTitle","text":"Species skills  /  Both branches can be learned"},
-    {"key":"autoTitle","text":"Automation and manual control"},
-    {"key":"residentTitle","text":"Residents and job priorities"},
-    {"key":"expeditionTitle","text":"Harbor  /  Departures and voyage log"},
-    {"key":"compass","text":"NESW"},
-    {"key":"stock0","text":"Log"},
-    {"key":"stock1","text":"Wood"},
-    {"key":"stock2","text":"Grain"},
-    {"key":"stock3","text":"Flour"},
-    {"key":"stock4","text":"Raw"},
-    {"key":"stock5","text":"Water"},
-    {"key":"stock6","text":"Stone"},
-    {"key":"stock7","text":"Gem"}
+    {
+      "key": "save",
+      "text": "Save"
+    },
+    {
+      "key": "load",
+      "text": "Load"
+    },
+    {
+      "key": "pause",
+      "text": "Ⅱ"
+    },
+    {
+      "key": "resume",
+      "text": "Run"
+    },
+    {
+      "key": "dock",
+      "text": "Dock"
+    },
+    {
+      "key": "build",
+      "text": "Build"
+    },
+    {
+      "key": "canals",
+      "text": "Canals"
+    },
+    {
+      "key": "hatchery",
+      "text": "Hatchery"
+    },
+    {
+      "key": "skills",
+      "text": "Skills"
+    },
+    {
+      "key": "auto",
+      "text": "Auto"
+    },
+    {
+      "key": "shrimp",
+      "text": "Shrimp"
+    },
+    {
+      "key": "news",
+      "text": "News"
+    },
+    {
+      "key": "guide",
+      "text": "Guide"
+    },
+    {
+      "key": "close",
+      "text": "Close"
+    },
+    {
+      "key": "confirm",
+      "text": "Confirm"
+    },
+    {
+      "key": "cancel",
+      "text": "Cancel"
+    },
+    {
+      "key": "hatch",
+      "text": "Hatch"
+    },
+    {
+      "key": "enqueue",
+      "text": "Hatch"
+    },
+    {
+      "key": "turnLeft",
+      "text": "Left Q"
+    },
+    {
+      "key": "turnRight",
+      "text": "Right E"
+    },
+    {
+      "key": "unfollow",
+      "text": "Unfollow F"
+    },
+    {
+      "key": "follow",
+      "text": "Follow"
+    },
+    {
+      "key": "release",
+      "text": "Stop"
+    },
+    {
+      "key": "job",
+      "text": "Job"
+    },
+    {
+      "key": "care",
+      "text": "Care"
+    },
+    {
+      "key": "move",
+      "text": "Move"
+    },
+    {
+      "key": "remove",
+      "text": "Remove"
+    },
+    {
+      "key": "gate",
+      "text": "Gate"
+    },
+    {
+      "key": "place",
+      "text": "Place"
+    },
+    {
+      "key": "layer",
+      "text": "Layer"
+    },
+    {
+      "key": "flow",
+      "text": "Flow"
+    },
+    {
+      "key": "traffic",
+      "text": "Traffic"
+    },
+    {
+      "key": "buildHome",
+      "text": "Build home"
+    },
+    {
+      "key": "upgrade",
+      "text": "Upgrade"
+    },
+    {
+      "key": "return",
+      "text": "Return"
+    },
+    {
+      "key": "focus",
+      "text": "Focus"
+    },
+    {
+      "key": "factoryTitle",
+      "text": "Hatchery  /  Choose a shrimp"
+    },
+    {
+      "key": "stockTitle",
+      "text": "Stock and production"
+    },
+    {
+      "key": "buildTitle",
+      "text": "Build  /  Select a building, then choose a tile"
+    },
+    {
+      "key": "newsTitle",
+      "text": "Village news"
+    },
+    {
+      "key": "voyages",
+      "text": "Voyages"
+    },
+    {
+      "key": "prefs",
+      "text": "Settings"
+    },
+    {
+      "key": "home",
+      "text": "Shrimp Village"
+    },
+    {
+      "key": "sound",
+      "text": "Master volume"
+    },
+    {
+      "key": "music",
+      "text": "Music"
+    },
+    {
+      "key": "effects",
+      "text": "Sound effects"
+    },
+    {
+      "key": "silence",
+      "text": "Mute when docked"
+    },
+    {
+      "key": "enabled",
+      "text": "On"
+    },
+    {
+      "key": "disabled",
+      "text": "Off"
+    },
+    {
+      "key": "window",
+      "text": "Display"
+    },
+    {
+      "key": "full",
+      "text": "Fullscreen"
+    },
+    {
+      "key": "windowed",
+      "text": "Windowed"
+    },
+    {
+      "key": "frames",
+      "text": "Frame limit"
+    },
+    {
+      "key": "language",
+      "text": "Language"
+    },
+    {
+      "key": "slots",
+      "text": "Village saves"
+    },
+    {
+      "key": "current",
+      "text": "Playing"
+    },
+    {
+      "key": "newGame",
+      "text": "New village"
+    },
+    {
+      "key": "continue",
+      "text": "Open village"
+    },
+    {
+      "key": "start",
+      "text": "Start playing"
+    },
+    {
+      "key": "openPrompt",
+      "text": "Save this village and switch?"
+    },
+    {
+      "key": "selectPrompt",
+      "text": "Start a new village in this empty slot?"
+    },
+    {
+      "key": "failure",
+      "text": "Could not save or open this village"
+    },
+    {
+      "key": "back",
+      "text": "Back"
+    },
+    {
+      "key": "langToggle",
+      "text": "日本語"
+    },
+    {
+      "key": "helpTitle",
+      "text": "Village guide"
+    },
+    {
+      "key": "jobsTitle",
+      "text": "Job priority"
+    },
+    {
+      "key": "jobsAuto",
+      "text": "Help wherever needed"
+    },
+    {
+      "key": "jobsGather",
+      "text": "Collect wood, water and stone"
+    },
+    {
+      "key": "jobsHaul",
+      "text": "Deliver products and recycle waste"
+    },
+    {
+      "key": "jobsBuild",
+      "text": "Supply construction sites"
+    },
+    {
+      "key": "jobsProcess",
+      "text": "Supply and run workshops"
+    },
+    {
+      "key": "jobsFarm",
+      "text": "Work at farms and gathering sites"
+    },
+    {
+      "key": "upgradeTitle",
+      "text": "Species skills  /  Both branches can be learned"
+    },
+    {
+      "key": "autoTitle",
+      "text": "Automation and manual control"
+    },
+    {
+      "key": "residentTitle",
+      "text": "Residents and job priorities"
+    },
+    {
+      "key": "expeditionTitle",
+      "text": "Harbor  /  Departures and voyage log"
+    },
+    {
+      "key": "compass",
+      "text": "NESW"
+    },
+    {
+      "key": "stock0",
+      "text": "Log"
+    },
+    {
+      "key": "stock1",
+      "text": "Wood"
+    },
+    {
+      "key": "stock2",
+      "text": "Grain"
+    },
+    {
+      "key": "stock3",
+      "text": "Flour"
+    },
+    {
+      "key": "stock4",
+      "text": "Raw"
+    },
+    {
+      "key": "stock5",
+      "text": "Water"
+    },
+    {
+      "key": "stock6",
+      "text": "Stone"
+    },
+    {
+      "key": "stock7",
+      "text": "Gem"
+    },
+    {
+      "key": "restart",
+      "text": "Restart"
+    },
+    {
+      "key": "delete",
+      "text": "Clear slot"
+    },
+    {
+      "key": "stats",
+      "text": "Day {0} • {1} shrimp"
+    },
+    {
+      "key": "unknownSave",
+      "text": "Unreadable save"
+    },
+    {
+      "key": "archivePrompt",
+      "text": "Slot {0} • {1}? The old save will be archived."
+    },
+    {
+      "key": "lastChance",
+      "text": "Final check • {1} slot {0}?"
+    },
+    {
+      "key": "proceed",
+      "text": "Next"
+    },
+    {
+      "key": "skill.ebifly_t1_swim",
+      "text": "Crisp Swim"
+    },
+    {
+      "key": "effect.ebifly_t1_swim",
+      "text": "Move speed +15%"
+    },
+    {
+      "key": "skill.ebifly_t2_work",
+      "text": "Cozy Craft"
+    },
+    {
+      "key": "effect.ebifly_t2_work",
+      "text": "Work speed +25% / Capacity +1"
+    },
+    {
+      "key": "skill.ebifly_t3_spirit",
+      "text": "Canal Unity"
+    },
+    {
+      "key": "effect.ebifly_t3_spirit",
+      "text": "Energy use -20% / Mood +8"
+    },
+    {
+      "key": "skill.commander_t1_plan",
+      "text": "Blueprints"
+    },
+    {
+      "key": "effect.commander_t1_plan",
+      "text": "Decision time -25% / Work speed +15%"
+    },
+    {
+      "key": "skill.commander_t2_morale",
+      "text": "Rally Flag"
+    },
+    {
+      "key": "effect.commander_t2_morale",
+      "text": "Move speed +20% / Mood +10"
+    },
+    {
+      "key": "skill.commander_t3_master",
+      "text": "Overseer"
+    },
+    {
+      "key": "effect.commander_t3_master",
+      "text": "Decision time -30% / Capacity +1"
+    },
+    {
+      "key": "skill.traffic_t1_canal",
+      "text": "Canal Survey"
+    },
+    {
+      "key": "effect.traffic_t1_canal",
+      "text": "Move speed +20% / Canal planning time -25%"
+    },
+    {
+      "key": "skill.traffic_t2_flow",
+      "text": "Traffic Whistle"
+    },
+    {
+      "key": "effect.traffic_t2_flow",
+      "text": "Traffic resistance +45% / Energy use -15%"
+    },
+    {
+      "key": "skill.traffic_t3_network",
+      "text": "Canal Master"
+    },
+    {
+      "key": "effect.traffic_t3_network",
+      "text": "Canal planning time -30% / Capacity +1"
+    },
+    {
+      "key": "skill.mama_t1_care",
+      "text": "Gentle Care"
+    },
+    {
+      "key": "effect.mama_t1_care",
+      "text": "Mood +12 / Decision time -20%"
+    },
+    {
+      "key": "skill.mama_t2_bag",
+      "text": "Market Basket"
+    },
+    {
+      "key": "effect.mama_t2_bag",
+      "text": "Capacity +2 / Work speed +20%"
+    },
+    {
+      "key": "skill.mama_t3_nursery",
+      "text": "Big Family"
+    },
+    {
+      "key": "effect.mama_t3_nursery",
+      "text": "Decision time -35% / Move speed +15%"
+    },
+    {
+      "key": "skill.sakura_t1_petal",
+      "text": "Petal Dash"
+    },
+    {
+      "key": "effect.sakura_t1_petal",
+      "text": "Move speed +25% / Traffic resistance +25%"
+    },
+    {
+      "key": "skill.sakura_t2_vigor",
+      "text": "Spring Breeze"
+    },
+    {
+      "key": "effect.sakura_t2_vigor",
+      "text": "Energy use -25% / Work speed +15%"
+    },
+    {
+      "key": "skill.btiger_t1_haul",
+      "text": "Sturdy Shell"
+    },
+    {
+      "key": "effect.btiger_t1_haul",
+      "text": "Capacity +2 / Work speed +20%"
+    },
+    {
+      "key": "skill.btiger_t2_mason",
+      "text": "Masonry"
+    },
+    {
+      "key": "effect.btiger_t2_mason",
+      "text": "Move speed +15% / Energy use -20%"
+    },
+    {
+      "key": "skill.kuruma_t1_harvest",
+      "text": "Wheel Spin"
+    },
+    {
+      "key": "effect.kuruma_t1_harvest",
+      "text": "Processing and gathering speed +25%"
+    },
+    {
+      "key": "skill.kuruma_t2_feast",
+      "text": "Chef Kitchen"
+    },
+    {
+      "key": "effect.kuruma_t2_feast",
+      "text": "Mood +12 / Capacity +1"
+    },
+    {
+      "key": "skill.ise_t1_royal",
+      "text": "Heavyweight"
+    },
+    {
+      "key": "effect.ise_t1_royal",
+      "text": "Capacity +2 / Work speed +30%"
+    },
+    {
+      "key": "skill.ise_t2_legend",
+      "text": "Sea Blessing"
+    },
+    {
+      "key": "effect.ise_t2_legend",
+      "text": "Energy use -30% / Traffic resistance +40%"
+    },
+    {
+      "key": "skill.ebifly_rest",
+      "text": "Crumb Break"
+    },
+    {
+      "key": "effect.ebifly_rest",
+      "text": "Energy use -15%"
+    },
+    {
+      "key": "skill.commander_ebi_rest",
+      "text": "Site Foreman"
+    },
+    {
+      "key": "effect.commander_ebi_rest",
+      "text": "Build speed +40%"
+    },
+    {
+      "key": "skill.traffic_ebi_rest",
+      "text": "Gate Timing"
+    },
+    {
+      "key": "effect.traffic_ebi_rest",
+      "text": "Decision time -15% / Traffic resistance +20%"
+    },
+    {
+      "key": "skill.mama_ebi_rest",
+      "text": "Care Notes"
+    },
+    {
+      "key": "effect.mama_ebi_rest",
+      "text": "Decision time -15% / Energy use -10%"
+    },
+    {
+      "key": "skill.sakuraebi_bag",
+      "text": "Petal Post"
+    },
+    {
+      "key": "effect.sakuraebi_bag",
+      "text": "Capacity +1 / Move speed +10%"
+    },
+    {
+      "key": "skill.black_tiger_rest",
+      "text": "Night Mason"
+    },
+    {
+      "key": "effect.black_tiger_rest",
+      "text": "Build speed +30% / Capacity +1"
+    },
+    {
+      "key": "skill.kurumaebi_rest",
+      "text": "Early Prep"
+    },
+    {
+      "key": "effect.kurumaebi_rest",
+      "text": "Work speed +20% / Energy use -10%"
+    },
+    {
+      "key": "skill.ise_ebi_rest",
+      "text": "Strong Back"
+    },
+    {
+      "key": "effect.ise_ebi_rest",
+      "text": "Capacity +3"
+    },
+    {
+      "key": "skill.explorer_ebi_stride",
+      "text": "Read Tides"
+    },
+    {
+      "key": "effect.explorer_ebi_stride",
+      "text": "Move speed +15%"
+    },
+    {
+      "key": "skill.explorer_ebi_pack",
+      "text": "Sample Basket"
+    },
+    {
+      "key": "effect.explorer_ebi_pack",
+      "text": "Capacity +2 / Specialty goods per voyage +1"
+    },
+    {
+      "key": "skill.explorer_ebi_rest",
+      "text": "Star Charts"
+    },
+    {
+      "key": "effect.explorer_ebi_rest",
+      "text": "Travel time from next trip -20%"
+    },
+    {
+      "key": "skill.carrier_ebi_stride",
+      "text": "Steady Steps"
+    },
+    {
+      "key": "effect.carrier_ebi_stride",
+      "text": "Move speed +15% / Traffic resistance +10%"
+    },
+    {
+      "key": "skill.carrier_ebi_pack",
+      "text": "Cargo Hold"
+    },
+    {
+      "key": "effect.carrier_ebi_pack",
+      "text": "Capacity +2 / Voyage load multiplier +1"
+    },
+    {
+      "key": "skill.carrier_ebi_rest",
+      "text": "Long Haul"
+    },
+    {
+      "key": "effect.carrier_ebi_rest",
+      "text": "Energy use -25% / Traffic resistance +35%"
+    },
+    {
+      "key": "name.0",
+      "text": "Ebimaru"
+    },
+    {
+      "key": "name.1",
+      "text": "Purio"
+    },
+    {
+      "key": "name.2",
+      "text": "Koromo"
+    },
+    {
+      "key": "name.3",
+      "text": "Saku"
+    },
+    {
+      "key": "name.4",
+      "text": "Ten"
+    },
+    {
+      "key": "name.5",
+      "text": "Shippō"
+    },
+    {
+      "key": "name.6",
+      "text": "Ama"
+    },
+    {
+      "key": "name.7",
+      "text": "Kohaku"
+    },
+    {
+      "key": "name.8",
+      "text": "Hirari"
+    },
+    {
+      "key": "name.9",
+      "text": "Mogu"
+    },
+    {
+      "key": "name.10",
+      "text": "Pyon"
+    },
+    {
+      "key": "name.11",
+      "text": "Umi"
+    },
+    {
+      "key": "name.12",
+      "text": "Wakaba"
+    },
+    {
+      "key": "name.13",
+      "text": "Akane"
+    },
+    {
+      "key": "name.14",
+      "text": "Sumire"
+    },
+    {
+      "key": "name.15",
+      "text": "Kurumi"
+    },
+    {
+      "key": "name.16",
+      "text": "Tsubaki"
+    },
+    {
+      "key": "name.17",
+      "text": "Nagisa"
+    },
+    {
+      "key": "learn",
+      "text": "Learn"
+    },
+    {
+      "key": "learned",
+      "text": "Learned"
+    },
+    {
+      "key": "ready",
+      "text": "Ready"
+    },
+    {
+      "key": "supplies",
+      "text": "Need supplies"
+    },
+    {
+      "key": "locked",
+      "text": "Locked"
+    },
+    {
+      "key": "applies",
+      "text": "Applies to all members of this species"
+    },
+    {
+      "key": "materials",
+      "text": "Cost"
+    },
+    {
+      "key": "fav",
+      "text": "★ Star"
+    },
+    {
+      "key": "unfav",
+      "text": "Unstar"
+    },
+    {
+      "key": "onDuty",
+      "text": "Day"
+    },
+    {
+      "key": "nightDuty",
+      "text": "Night"
+    },
+    {
+      "key": "noCarry",
+      "text": "None"
+    },
+    {
+      "key": "searchFriend",
+      "text": "No close friend yet"
+    },
+    {
+      "key": "state",
+      "text": "Activity"
+    },
+    {
+      "key": "goods",
+      "text": "Cargo"
+    },
+    {
+      "key": "ability",
+      "text": "Skill"
+    },
+    {
+      "key": "meal",
+      "text": "Meal"
+    },
+    {
+      "key": "pal",
+      "text": "Friend"
+    },
+    {
+      "key": "memories",
+      "text": "Milestones"
+    },
+    {
+      "key": "recent",
+      "text": "Recent events"
+    },
+    {
+      "key": "plans",
+      "text": "Commanders ({0}) plan homes and workshops"
+    },
+    {
+      "key": "canalPlan",
+      "text": "Canal keepers ({0}) connect busy paths"
+    },
+    {
+      "key": "babies",
+      "text": "Mothers ({0}) hatch shrimp when beds are free"
+    },
+    {
+      "key": "network",
+      "text": "Canal traffic map"
+    },
+    {
+      "key": "aBuild",
+      "text": "Build"
+    },
+    {
+      "key": "aCanal",
+      "text": "Canals"
+    },
+    {
+      "key": "aHatch",
+      "text": "Hatch"
+    },
+    {
+      "key": "aJam",
+      "text": "Traffic"
+    },
+    {
+      "key": "eCrew",
+      "text": "1. Choose an available Explorer or Carrier"
+    },
+    {
+      "key": "eEmpty",
+      "text": "Hatch an Explorer or Carrier first."
+    },
+    {
+      "key": "eDest",
+      "text": "2. Connect the harbor to a coast by canal and select a route"
+    },
+    {
+      "key": "eOptions",
+      "text": "3. Choose duration, cargo and repeat trips"
+    },
+    {
+      "key": "eStart",
+      "text": "Set sail"
+    },
+    {
+      "key": "eIdle",
+      "text": "No voyages in progress."
+    },
+    {
+      "key": "eNoHistory",
+      "text": "No voyages completed yet."
+    },
+    {
+      "key": "eLimit",
+      "text": "Repeat trips stop at {0} specialty items on return."
+    },
+    {
+      "key": "eReason",
+      "text": "Repeat trips stopped"
+    },
+    {
+      "key": "eCount",
+      "text": "Routes {0}   Sailing {1}   Returned {2}"
+    },
+    {
+      "key": "focus.auto",
+      "text": "Auto"
+    },
+    {
+      "key": "focus.lumber",
+      "text": "Wood"
+    },
+    {
+      "key": "focus.food",
+      "text": "Flour"
+    },
+    {
+      "key": "focus.water",
+      "text": "Water"
+    },
+    {
+      "key": "focus.crystal",
+      "text": "Crystals"
+    },
+    {
+      "key": "parcel",
+      "text": "Delivery sounds"
+    },
+    {
+      "key": "route.North",
+      "text": "N · Snowmelt"
+    },
+    {
+      "key": "reward.North",
+      "text": "Water, crystal"
+    },
+    {
+      "key": "route.East",
+      "text": "E · Open Sea"
+    },
+    {
+      "key": "reward.East",
+      "text": "Pearl, crystal, water"
+    },
+    {
+      "key": "route.South",
+      "text": "S · Springs"
+    },
+    {
+      "key": "reward.South",
+      "text": "Spring beads, flour, crystal"
+    },
+    {
+      "key": "route.West",
+      "text": "W · Forest"
+    },
+    {
+      "key": "reward.West",
+      "text": "Wood, flour"
+    },
+    {
+      "key": "route.NorthEast",
+      "text": "NE · Reef"
+    },
+    {
+      "key": "reward.NorthEast",
+      "text": "Coral, water, stone"
+    },
+    {
+      "key": "route.SouthEast",
+      "text": "SE · Wreck"
+    },
+    {
+      "key": "reward.SouthEast",
+      "text": "Compass, crystals, wood"
+    },
+    {
+      "key": "route.SouthWest",
+      "text": "SW · Marsh"
+    },
+    {
+      "key": "reward.SouthWest",
+      "text": "Lotus, flour, water"
+    },
+    {
+      "key": "route.NorthWest",
+      "text": "NW · Peaks"
+    },
+    {
+      "key": "reward.NorthWest",
+      "text": "Stardust, stone, crystals"
+    },
+    {
+      "key": "species.ebifly",
+      "text": "Fry"
+    },
+    {
+      "key": "species.commander_ebi",
+      "text": "Chief"
+    },
+    {
+      "key": "species.traffic_ebi",
+      "text": "Canal"
+    },
+    {
+      "key": "species.mama_ebi",
+      "text": "Mom"
+    },
+    {
+      "key": "species.sakuraebi",
+      "text": "Cherry"
+    },
+    {
+      "key": "species.black_tiger",
+      "text": "Tiger"
+    },
+    {
+      "key": "species.kurumaebi",
+      "text": "Prawn"
+    },
+    {
+      "key": "species.ise_ebi",
+      "text": "Spiny"
+    },
+    {
+      "key": "species.explorer_ebi",
+      "text": "Scout"
+    },
+    {
+      "key": "species.carrier_ebi",
+      "text": "Cargo"
+    },
+    {
+      "key": "act.0",
+      "text": "Idle"
+    },
+    {
+      "key": "act.1",
+      "text": "Strolling"
+    },
+    {
+      "key": "act.2",
+      "text": "Going to gather"
+    },
+    {
+      "key": "act.3",
+      "text": "Gathering"
+    },
+    {
+      "key": "act.4",
+      "text": "Picking up supplies"
+    },
+    {
+      "key": "act.5",
+      "text": "Delivering"
+    },
+    {
+      "key": "act.6",
+      "text": "Going to build"
+    },
+    {
+      "key": "act.7",
+      "text": "Building"
+    },
+    {
+      "key": "act.8",
+      "text": "Going to workshop"
+    },
+    {
+      "key": "act.9",
+      "text": "Processing"
+    },
+    {
+      "key": "act.10",
+      "text": "Going to eat"
+    },
+    {
+      "key": "act.11",
+      "text": "Eating"
+    },
+    {
+      "key": "act.12",
+      "text": "Going to bed"
+    },
+    {
+      "key": "act.13",
+      "text": "Sleeping"
+    },
+    {
+      "key": "act.14",
+      "text": "Going to relax"
+    },
+    {
+      "key": "act.15",
+      "text": "Relaxing"
+    },
+    {
+      "key": "act.16",
+      "text": "Needs help"
+    },
+    {
+      "key": "act.17",
+      "text": "Visiting friends"
+    },
+    {
+      "key": "act.18",
+      "text": "At sea"
+    },
+    {
+      "key": "meal.0",
+      "text": "Wild greens"
+    },
+    {
+      "key": "meal.1",
+      "text": "Grain and water"
+    },
+    {
+      "key": "meal.2",
+      "text": "Flour"
+    },
+    {
+      "key": "story.0",
+      "text": "Arrived in the village"
+    },
+    {
+      "key": "story.1",
+      "text": "Hatched"
+    },
+    {
+      "key": "story.2",
+      "text": "Became roommates"
+    },
+    {
+      "key": "story.3",
+      "text": "Celebrated a village goal"
+    },
+    {
+      "key": "story.4",
+      "text": "Joined the paradise colony"
+    },
+    {
+      "key": "story.5",
+      "text": "Tried contrast baths"
+    },
+    {
+      "key": "story.6",
+      "text": "Rescued by a friend"
+    },
+    {
+      "key": "story.7",
+      "text": "Rescued a friend"
+    },
+    {
+      "key": "story.8",
+      "text": "Cheered up a friend"
+    },
+    {
+      "key": "story.9",
+      "text": "Received encouragement"
+    },
+    {
+      "key": "story.10",
+      "text": "Talked with a friend"
+    },
+    {
+      "key": "story.11",
+      "text": "Made a close friend"
+    },
+    {
+      "key": "story.12",
+      "text": "Finished a first job"
+    },
+    {
+      "key": "story.13",
+      "text": "Enjoyed a meal"
+    },
+    {
+      "key": "story.14",
+      "text": "Helped build a facility"
+    },
+    {
+      "key": "story.15",
+      "text": "Moved in with a friend"
+    },
+    {
+      "key": "story.16",
+      "text": "Spotted a giant shrimp"
+    },
+    {
+      "key": "story.17",
+      "text": "Planted a flower bed"
+    },
+    {
+      "key": "story.18",
+      "text": "Returned from sea"
+    },
+    {
+      "key": "story.19",
+      "text": "Received care"
+    },
+    {
+      "key": "story.20",
+      "text": "Received care"
+    },
+    {
+      "key": "trait.Relaxed",
+      "text": "Relaxed • longer rests, less stress"
+    },
+    {
+      "key": "trait.Hardworker",
+      "text": "Hard worker • work speed +20%"
+    },
+    {
+      "key": "trait.Foodie",
+      "text": "Foodie • meals restore more energy and mood"
+    },
+    {
+      "key": "trait.WaterwayLover",
+      "text": "Canal fan • speed +18% on water, resists jams"
+    },
+    {
+      "key": "trait.Caretaker",
+      "text": "Caretaker • helps tired friends"
+    },
+    {
+      "key": "trait.Explorer",
+      "text": "Explorer • skill +50% on distant trips"
+    }
   ]
 }

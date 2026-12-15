@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-15T19:08:09.039152+00:00",
+  "updated_at": "2026-12-15T22:13:19.421233+00:00",
   "has_only_placeholders": false,
   "entries": [
     {
@@ -5617,6 +5617,21 @@
       "logical_asset_id": "res_sea_salt",
       "resource_path": "Sprites/Props/res_sea_salt",
       "category": "resource_icon",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 16,
+      "frame_height": 16,
+      "pivot_x": 0.5,
+      "pivot_y": 0.5,
+      "is_pixellab_generated": false,
+      "adoption_status": "provisional_placeholder",
+      "generator_tool": "local_provisional_placeholder"
+    },
+    {
+      "logical_asset_id": "ui_gear",
+      "resource_path": "Sprites/Props/ui_gear",
+      "category": "props",
       "direction": "iso",
       "motion": "static",
       "frame_count": 1,

@@ -5,6 +5,12 @@ namespace EbiHakoniwa.Presentation
 {
     public sealed class VillageButton : Button
     {
+        protected override void Awake()
+        {
+            base.Awake();
+            onClick.AddListener(VillageAudio.Click);
+        }
+
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             base.DoStateTransition(state, instant);

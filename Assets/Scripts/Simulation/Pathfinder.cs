@@ -24,12 +24,13 @@ namespace EbiHakoniwa.Simulation
             public int StartIdx;
             public int GoalIdx;
             public int MapVersion;
+            public ulong Congestion;
 
             public bool Equals(CacheKey other) =>
-                StartIdx == other.StartIdx && GoalIdx == other.GoalIdx && MapVersion == other.MapVersion;
+                StartIdx == other.StartIdx && GoalIdx == other.GoalIdx && MapVersion == other.MapVersion && Congestion==other.Congestion;
 
             public override int GetHashCode() =>
-                ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion;
+                ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion ^ Congestion.GetHashCode();
         }
 
         private readonly Dictionary<CacheKey, Vector2Int[]> _cache = new Dictionary<CacheKey, Vector2Int[]>(2048);
@@ -203,7 +204,7 @@ namespace EbiHakoniwa.Simulation
             int startIdx = start.y * w + start.x;
             int goalIdx = goal.y * w + goal.x;
             RefreshRouting();
-            var key = new CacheKey { StartIdx = carrying ? ~startIdx : startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion };
+            var key = new CacheKey { StartIdx = carrying ? ~startIdx : startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion, Congestion=_map.Waterways.CongestionKey };
 
             if (_cache.TryGetValue(key, out var cached))
             {

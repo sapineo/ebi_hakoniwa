@@ -16,6 +16,7 @@ namespace EbiHakoniwa.Presentation
             _inspectorPanel.SetActive(false);
             OpenCaptureView(mode);
             if (mode=="settings") OpenSettings();
+            if (mode=="voyages") { RefreshExpeditionModal(); ToggleModal(_expeditionModal); }
             if (mode=="follow") _cameraCtrl.SetFollowShrimp(_sim.Shrimp[0].Id);
             RefreshAllUI();
             _toastText.transform.parent.gameObject.SetActive(false);
@@ -50,6 +51,8 @@ namespace EbiHakoniwa.Presentation
             }
             Add(_topBarRt);
             Add(_bottomBarRt);
+            if (_bottomBarRt.childCount>7 || Bounds(_guideShortcut).Overlaps(Bounds(_settingsShortcut)))
+                throw new InvalidOperationException("Portrait controls overlap");
             Add(_compass);
             Add(_viewBar);
             Add(_languageButton);
@@ -61,6 +64,14 @@ namespace EbiHakoniwa.Presentation
             if (mode=="upgrades") Add((RectTransform)_upgradeModal.transform);
             if (mode=="construction") Add(_buildDrawerRt);
             if (mode=="care") Add(_inspectorRt);
+            if (mode=="automation") Add((RectTransform)_automationModal.transform);
+            if (mode=="voyages") Add((RectTransform)_expeditionModal.transform);
+            Transform panel=mode switch { "upgrades"=>_upgradeModal.transform,"care"=>_inspectorRt,
+                "automation"=>_automationModal.transform,"voyages"=>_expeditionModal.transform,_=>null };
+            if (English && panel!=null)
+                foreach(var label in panel.GetComponentsInChildren<UnityEngine.UI.Text>())
+                    if (System.Text.RegularExpressions.Regex.IsMatch(label.text,@"[ぁ-ヿ一-鿿]"))
+                        throw new InvalidOperationException("Untranslated "+mode+" "+label.text);
             if (mode=="settings") { boxes.Clear(); Add(_settings.Panel); }
             var bottom=Bounds(_bottomBarRt);
             float edge=bottom.xMin;

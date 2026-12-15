@@ -26,6 +26,7 @@ namespace EbiHakoniwa.Simulation
     {
         public const int LayerCount = 3; // 0: Underground(-1), 1: Surface(0), 2: Elevated(+1)
 
+        public ulong CongestionKey { get; private set; }
         public int RoutingVersion { get; private set; }
         private int _gateCount;
         private int _elevatedCount;
@@ -169,6 +170,7 @@ namespace EbiHakoniwa.Simulation
 
         public void BeginOccupancyFrame(float decayDt)
         {
+            CongestionKey=0;
             Array.Clear(_occupancy, 0, _occupancy.Length);
             float decay = Mathf.Max(0f, 1f - decayDt * 0.25f);
             for (int i = 0; i < _surfaceOffRoadHeat.Length; i++)
@@ -185,7 +187,13 @@ namespace EbiHakoniwa.Simulation
             if (!InBounds(x, y)) return;
             int li = LayerToIndex(layer);
             int idx = y * Width + x;
-            _occupancy[li, idx]++;
+            int count=++_occupancy[li, idx];
+            var cell=_cells[li,idx];
+            if (cell.HasWaterway && count>(cell.HasGate?4:2))
+            {
+                ulong seed=(ulong)(li*Width*Height+idx+1);
+                CongestionKey=unchecked(CongestionKey+((seed*11400714819323198485UL)^(seed*seed*14029467366897019727UL)));
+            }
             if (isMoving && layer == WaterwayLayer.Surface && !_cells[li, idx].HasWaterway)
             {
                 _surfaceOffRoadHeat[idx] = Mathf.Min(20f, _surfaceOffRoadHeat[idx] + dt * 2.5f);

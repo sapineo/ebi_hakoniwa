@@ -126,7 +126,7 @@ namespace EbiHakoniwa.Simulation
         public float stuckTimer;
         public int motion, presenceX, presenceY;
         public float animTime;
-        public bool inTrain;
+        public bool inTrain, reservedBuildingSlot;
         public bool isFavorite;
         public List<int> pathPacked = new List<int>();
         public int pathIndex;
@@ -162,6 +162,8 @@ namespace EbiHakoniwa.Simulation
         public double lastHandProcess;
         public float averageSatisfaction;
         public string savedAtIso;
+        public int population;
+        public bool hasSlotSnapshot;
         public string stageId = "stage1_koromo_canal";
         public bool isStageCleared;
         public float clearedAtSimSeconds;

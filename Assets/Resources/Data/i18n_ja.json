@@ -1,89 +1,1192 @@
 {
   "entries": [
-    {"key":"save","text":"保存"},
-    {"key":"load","text":"読込"},
-    {"key":"pause","text":"停止"},
-    {"key":"resume","text":"再開"},
-    {"key":"dock","text":"常駐"},
-    {"key":"build","text":"建築"},
-    {"key":"canals","text":"水路敷設"},
-    {"key":"hatchery","text":"生産工場"},
-    {"key":"skills","text":"強化ツリー"},
-    {"key":"auto","text":"自動管理"},
-    {"key":"shrimp","text":"えび一覧"},
-    {"key":"news","text":"かわら版"},
-    {"key":"guide","text":"ガイド"},
-    {"key":"close","text":"閉じる"},
-    {"key":"confirm","text":"確定"},
-    {"key":"cancel","text":"キャンセル"},
-    {"key":"hatch","text":"生産"},
-    {"key":"enqueue","text":"生産指示"},
-    {"key":"turnLeft","text":"左回転 Q"},
-    {"key":"turnRight","text":"右回転 E"},
-    {"key":"unfollow","text":"追跡解除 F"},
-    {"key":"follow","text":"追跡"},
-    {"key":"release","text":"解除"},
-    {"key":"job","text":"担当"},
-    {"key":"care","text":"ケア"},
-    {"key":"move","text":"移設"},
-    {"key":"remove","text":"撤去"},
-    {"key":"gate","text":"水門"},
-    {"key":"place","text":"敷設"},
-    {"key":"layer","text":"層切替"},
-    {"key":"flow","text":"水流"},
-    {"key":"traffic","text":"渋滞色"},
-    {"key":"buildHome","text":"家を建てる"},
-    {"key":"upgrade","text":"改築"},
-    {"key":"return","text":"通常"},
-    {"key":"focus","text":"注目"},
-    {"key":"factoryTitle","text":"えび生産工場 — 新たなえびを生産"},
-    {"key":"stockTitle","text":"資材在庫・生産チェーン診断"},
-    {"key":"buildTitle","text":"建築メニュー（施設を選んでマップ上に配置）"},
-    {"key":"newsTitle","text":"えび村かわら版"},
-    {"key":"voyages","text":"遠征司令"},
-    {"key":"prefs","text":"設定"},
-    {"key":"home","text":"えびの箱庭"},
-    {"key":"sound","text":"全体音量"},
-    {"key":"music","text":"音楽"},
-    {"key":"effects","text":"効果音"},
-    {"key":"silence","text":"常駐中はミュート"},
-    {"key":"enabled","text":"オン"},
-    {"key":"disabled","text":"オフ"},
-    {"key":"window","text":"画面"},
-    {"key":"full","text":"全画面"},
-    {"key":"windowed","text":"ウィンドウ"},
-    {"key":"frames","text":"フレーム上限"},
-    {"key":"language","text":"言語"},
-    {"key":"slots","text":"村のセーブデータ"},
-    {"key":"current","text":"プレイ中"},
-    {"key":"newGame","text":"新しい村"},
-    {"key":"continue","text":"村を開く"},
-    {"key":"start","text":"この村で始める"},
-    {"key":"openPrompt","text":"今の村を保存して切り替えますか？"},
-    {"key":"selectPrompt","text":"空き枠で新しい村を始めますか？"},
-    {"key":"failure","text":"保存または読み込みに失敗しました"},
-    {"key":"back","text":"もどる"},
-    {"key":"langToggle","text":"EN β"},
-    {"key":"helpTitle","text":"えび箱庭　遊び方ガイド"},
-    {"key":"jobsTitle","text":"担当を選ぶ"},
-    {"key":"jobsAuto","text":"村の状況に合わせて仕事を選ぶ"},
-    {"key":"jobsGather","text":"森や水辺、鉱床で原料を集める"},
-    {"key":"jobsHaul","text":"製品の搬出やごみ・堆肥の運搬"},
-    {"key":"jobsBuild","text":"建設現場に資材を届ける"},
-    {"key":"jobsProcess","text":"加工施設に原料を届けて加工する"},
-    {"key":"jobsFarm","text":"農地などの採取施設で働く"},
-    {"key":"upgradeTitle","text":"種族の強化　／　枝は両方とも習得できます"},
-    {"key":"autoTitle","text":"自律役割（指揮官・交通・まま）と手動介入切替"},
-    {"key":"residentTitle","text":"えび住民一覧と担当作業"},
-    {"key":"expeditionTitle","text":"えび遠征港 — 遠征司令と航海記録"},
-    {"key":"compass","text":"北東南西"},
-    {"key":"stock0","text":"原木"},
-    {"key":"stock1","text":"木材"},
-    {"key":"stock2","text":"麦"},
-    {"key":"stock3","text":"粉"},
-    {"key":"stock4","text":"原水"},
-    {"key":"stock5","text":"水"},
-    {"key":"stock6","text":"原石"},
-    {"key":"stock7","text":"結晶"}
+    {
+      "key": "save",
+      "text": "保存"
+    },
+    {
+      "key": "load",
+      "text": "読込"
+    },
+    {
+      "key": "pause",
+      "text": "停止"
+    },
+    {
+      "key": "resume",
+      "text": "再開"
+    },
+    {
+      "key": "dock",
+      "text": "常駐"
+    },
+    {
+      "key": "build",
+      "text": "建築"
+    },
+    {
+      "key": "canals",
+      "text": "水路敷設"
+    },
+    {
+      "key": "hatchery",
+      "text": "生産工場"
+    },
+    {
+      "key": "skills",
+      "text": "強化ツリー"
+    },
+    {
+      "key": "auto",
+      "text": "自動管理"
+    },
+    {
+      "key": "shrimp",
+      "text": "えび一覧"
+    },
+    {
+      "key": "news",
+      "text": "かわら版"
+    },
+    {
+      "key": "guide",
+      "text": "ガイド"
+    },
+    {
+      "key": "close",
+      "text": "閉じる"
+    },
+    {
+      "key": "confirm",
+      "text": "確定"
+    },
+    {
+      "key": "cancel",
+      "text": "キャンセル"
+    },
+    {
+      "key": "hatch",
+      "text": "生産"
+    },
+    {
+      "key": "enqueue",
+      "text": "生産指示"
+    },
+    {
+      "key": "turnLeft",
+      "text": "左回転 Q"
+    },
+    {
+      "key": "turnRight",
+      "text": "右回転 E"
+    },
+    {
+      "key": "unfollow",
+      "text": "追跡解除 F"
+    },
+    {
+      "key": "follow",
+      "text": "追跡"
+    },
+    {
+      "key": "release",
+      "text": "解除"
+    },
+    {
+      "key": "job",
+      "text": "担当"
+    },
+    {
+      "key": "care",
+      "text": "ケア"
+    },
+    {
+      "key": "move",
+      "text": "移設"
+    },
+    {
+      "key": "remove",
+      "text": "撤去"
+    },
+    {
+      "key": "gate",
+      "text": "水門"
+    },
+    {
+      "key": "place",
+      "text": "敷設"
+    },
+    {
+      "key": "layer",
+      "text": "層切替"
+    },
+    {
+      "key": "flow",
+      "text": "水流"
+    },
+    {
+      "key": "traffic",
+      "text": "渋滞色"
+    },
+    {
+      "key": "buildHome",
+      "text": "家を建てる"
+    },
+    {
+      "key": "upgrade",
+      "text": "改築"
+    },
+    {
+      "key": "return",
+      "text": "通常"
+    },
+    {
+      "key": "focus",
+      "text": "注目"
+    },
+    {
+      "key": "factoryTitle",
+      "text": "えび生産工場 — 新たなえびを生産"
+    },
+    {
+      "key": "stockTitle",
+      "text": "資材在庫・生産チェーン診断"
+    },
+    {
+      "key": "buildTitle",
+      "text": "建築メニュー（施設を選んでマップ上に配置）"
+    },
+    {
+      "key": "newsTitle",
+      "text": "えび村かわら版"
+    },
+    {
+      "key": "voyages",
+      "text": "遠征司令"
+    },
+    {
+      "key": "prefs",
+      "text": "設定"
+    },
+    {
+      "key": "home",
+      "text": "えびの箱庭"
+    },
+    {
+      "key": "sound",
+      "text": "全体音量"
+    },
+    {
+      "key": "music",
+      "text": "音楽"
+    },
+    {
+      "key": "effects",
+      "text": "効果音"
+    },
+    {
+      "key": "silence",
+      "text": "常駐中はミュート"
+    },
+    {
+      "key": "enabled",
+      "text": "オン"
+    },
+    {
+      "key": "disabled",
+      "text": "オフ"
+    },
+    {
+      "key": "window",
+      "text": "画面"
+    },
+    {
+      "key": "full",
+      "text": "全画面"
+    },
+    {
+      "key": "windowed",
+      "text": "ウィンドウ"
+    },
+    {
+      "key": "frames",
+      "text": "フレーム上限"
+    },
+    {
+      "key": "language",
+      "text": "言語"
+    },
+    {
+      "key": "slots",
+      "text": "村のセーブデータ"
+    },
+    {
+      "key": "current",
+      "text": "プレイ中"
+    },
+    {
+      "key": "newGame",
+      "text": "新しい村"
+    },
+    {
+      "key": "continue",
+      "text": "村を開く"
+    },
+    {
+      "key": "start",
+      "text": "この村で始める"
+    },
+    {
+      "key": "openPrompt",
+      "text": "今の村を保存して切り替えますか？"
+    },
+    {
+      "key": "selectPrompt",
+      "text": "空き枠で新しい村を始めますか？"
+    },
+    {
+      "key": "failure",
+      "text": "保存または読み込みに失敗しました"
+    },
+    {
+      "key": "back",
+      "text": "もどる"
+    },
+    {
+      "key": "langToggle",
+      "text": "EN β"
+    },
+    {
+      "key": "helpTitle",
+      "text": "えび箱庭　遊び方ガイド"
+    },
+    {
+      "key": "jobsTitle",
+      "text": "担当を選ぶ"
+    },
+    {
+      "key": "jobsAuto",
+      "text": "村の状況に合わせて仕事を選ぶ"
+    },
+    {
+      "key": "jobsGather",
+      "text": "森や水辺、鉱床で原料を集める"
+    },
+    {
+      "key": "jobsHaul",
+      "text": "製品の搬出やごみ・堆肥の運搬"
+    },
+    {
+      "key": "jobsBuild",
+      "text": "建設現場に資材を届ける"
+    },
+    {
+      "key": "jobsProcess",
+      "text": "加工施設に原料を届けて加工する"
+    },
+    {
+      "key": "jobsFarm",
+      "text": "農地などの採取施設で働く"
+    },
+    {
+      "key": "upgradeTitle",
+      "text": "種族の強化　／　枝は両方とも習得できます"
+    },
+    {
+      "key": "autoTitle",
+      "text": "自律役割（指揮官・交通・まま）と手動介入切替"
+    },
+    {
+      "key": "residentTitle",
+      "text": "えび住民一覧と担当作業"
+    },
+    {
+      "key": "expeditionTitle",
+      "text": "えび遠征港 — 遠征司令と航海記録"
+    },
+    {
+      "key": "compass",
+      "text": "北東南西"
+    },
+    {
+      "key": "stock0",
+      "text": "原木"
+    },
+    {
+      "key": "stock1",
+      "text": "木材"
+    },
+    {
+      "key": "stock2",
+      "text": "麦"
+    },
+    {
+      "key": "stock3",
+      "text": "粉"
+    },
+    {
+      "key": "stock4",
+      "text": "原水"
+    },
+    {
+      "key": "stock5",
+      "text": "水"
+    },
+    {
+      "key": "stock6",
+      "text": "原石"
+    },
+    {
+      "key": "stock7",
+      "text": "結晶"
+    },
+    {
+      "key": "restart",
+      "text": "やり直す"
+    },
+    {
+      "key": "delete",
+      "text": "枠を空ける"
+    },
+    {
+      "key": "stats",
+      "text": "{0}日目　{1}体"
+    },
+    {
+      "key": "unknownSave",
+      "text": "情報を読めません"
+    },
+    {
+      "key": "archivePrompt",
+      "text": "枠{0}「{1}」を選択。現在の記録を退避します。"
+    },
+    {
+      "key": "lastChance",
+      "text": "最終確認　枠{0}を「{1}」で確定しますか？"
+    },
+    {
+      "key": "proceed",
+      "text": "次へ"
+    },
+    {
+      "key": "skill.ebifly_t1_swim",
+      "text": "サクサク泳ぎ"
+    },
+    {
+      "key": "effect.ebifly_t1_swim",
+      "text": "基本種のえび全員の移動速度 +15%"
+    },
+    {
+      "key": "skill.ebifly_t2_work",
+      "text": "おふとんクラフト"
+    },
+    {
+      "key": "effect.ebifly_t2_work",
+      "text": "基本種のえび全員の作業速度 +25%・運搬量 +1"
+    },
+    {
+      "key": "skill.ebifly_t3_spirit",
+      "text": "水郷の団結"
+    },
+    {
+      "key": "effect.ebifly_t3_spirit",
+      "text": "基本種のえび全員の体力消耗 -20%・満足度基準 +8"
+    },
+    {
+      "key": "skill.commander_t1_plan",
+      "text": "青写真設計"
+    },
+    {
+      "key": "effect.commander_t1_plan",
+      "text": "指揮官えび全員の判断間隔 -25%・作業速度 +15%"
+    },
+    {
+      "key": "skill.commander_t2_morale",
+      "text": "号令旗"
+    },
+    {
+      "key": "effect.commander_t2_morale",
+      "text": "指揮官えび全員の移動速度 +20%・満足度基準 +10"
+    },
+    {
+      "key": "skill.commander_t3_master",
+      "text": "総監督の采配"
+    },
+    {
+      "key": "effect.commander_t3_master",
+      "text": "指揮官えび全員の判断間隔さらに -30%・運搬量 +1"
+    },
+    {
+      "key": "skill.traffic_t1_canal",
+      "text": "水路整理術"
+    },
+    {
+      "key": "effect.traffic_t1_canal",
+      "text": "交通えび全員の移動速度 +20%・水路敷設間隔 -25%"
+    },
+    {
+      "key": "skill.traffic_t2_flow",
+      "text": "渋滞誘導笛"
+    },
+    {
+      "key": "effect.traffic_t2_flow",
+      "text": "交通えび全員の渋滞減速耐性 +45%・体力消耗 -15%"
+    },
+    {
+      "key": "skill.traffic_t3_network",
+      "text": "運河マスター"
+    },
+    {
+      "key": "effect.traffic_t3_network",
+      "text": "交通えび全員の水路敷設間隔さらに -30%・運搬量 +1"
+    },
+    {
+      "key": "skill.mama_t1_care",
+      "text": "ほっこりお世話"
+    },
+    {
+      "key": "effect.mama_t1_care",
+      "text": "ままえび全員の満足度基準 +12・判断間隔 -20%"
+    },
+    {
+      "key": "skill.mama_t2_bag",
+      "text": "お買い物カゴ"
+    },
+    {
+      "key": "effect.mama_t2_bag",
+      "text": "ままえび全員の運搬量 +2・作業速度 +20%"
+    },
+    {
+      "key": "skill.mama_t3_nursery",
+      "text": "子だくさん祈願"
+    },
+    {
+      "key": "effect.mama_t3_nursery",
+      "text": "ままえび全員の判断間隔さらに -35%・移動速度 +15%"
+    },
+    {
+      "key": "skill.sakura_t1_petal",
+      "text": "花びらダッシュ"
+    },
+    {
+      "key": "effect.sakura_t1_petal",
+      "text": "さくらえび全員の移動速度 +25%・渋滞減速耐性 +25%"
+    },
+    {
+      "key": "skill.sakura_t2_vigor",
+      "text": "春風スタミナ"
+    },
+    {
+      "key": "effect.sakura_t2_vigor",
+      "text": "さくらえび全員の体力消耗 -25%・作業速度 +15%"
+    },
+    {
+      "key": "skill.btiger_t1_haul",
+      "text": "剛力シェル"
+    },
+    {
+      "key": "effect.btiger_t1_haul",
+      "text": "ぶらっくたいがー全員の運搬量 +2・作業速度 +20%"
+    },
+    {
+      "key": "skill.btiger_t2_mason",
+      "text": "石工の匠"
+    },
+    {
+      "key": "effect.btiger_t2_mason",
+      "text": "ぶらっくたいがー全員の移動速度 +15%・体力消耗 -20%"
+    },
+    {
+      "key": "skill.kuruma_t1_harvest",
+      "text": "車輪の回転"
+    },
+    {
+      "key": "effect.kuruma_t1_harvest",
+      "text": "くるまえび全員の加工・採集速度 +25%"
+    },
+    {
+      "key": "skill.kuruma_t2_feast",
+      "text": "職人キッチン"
+    },
+    {
+      "key": "effect.kuruma_t2_feast",
+      "text": "くるまえび全員の満足度基準 +12・運搬量 +1"
+    },
+    {
+      "key": "skill.ise_t1_royal",
+      "text": "重鎮の貫禄"
+    },
+    {
+      "key": "effect.ise_t1_royal",
+      "text": "いせえび全員の運搬量 +2・作業速度 +30%"
+    },
+    {
+      "key": "skill.ise_t2_legend",
+      "text": "大海老の加護"
+    },
+    {
+      "key": "effect.ise_t2_legend",
+      "text": "いせえび全員の体力消耗 -30%・渋滞減速耐性 +40%"
+    },
+    {
+      "key": "skill.ebifly_rest",
+      "text": "ころも休憩"
+    },
+    {
+      "key": "effect.ebifly_rest",
+      "text": "体力消耗 -15%"
+    },
+    {
+      "key": "skill.commander_ebi_rest",
+      "text": "現場指揮"
+    },
+    {
+      "key": "effect.commander_ebi_rest",
+      "text": "指揮官本人の建築速度 +40%"
+    },
+    {
+      "key": "skill.traffic_ebi_rest",
+      "text": "水門の先読み"
+    },
+    {
+      "key": "effect.traffic_ebi_rest",
+      "text": "判断間隔 -15%・渋滞減速耐性 +20%"
+    },
+    {
+      "key": "skill.mama_ebi_rest",
+      "text": "お世話手帳"
+    },
+    {
+      "key": "effect.mama_ebi_rest",
+      "text": "判断間隔 -15%・体力消耗 -10%"
+    },
+    {
+      "key": "skill.sakuraebi_bag",
+      "text": "花びら便"
+    },
+    {
+      "key": "effect.sakuraebi_bag",
+      "text": "村内の運搬量 +1・移動速度 +10%"
+    },
+    {
+      "key": "skill.black_tiger_rest",
+      "text": "夜の石積み"
+    },
+    {
+      "key": "effect.black_tiger_rest",
+      "text": "本人の建築速度 +30%・村内の運搬量 +1"
+    },
+    {
+      "key": "skill.kurumaebi_rest",
+      "text": "早朝仕込み"
+    },
+    {
+      "key": "effect.kurumaebi_rest",
+      "text": "作業速度 +20%・体力消耗 -10%"
+    },
+    {
+      "key": "skill.ise_ebi_rest",
+      "text": "大海老の背"
+    },
+    {
+      "key": "effect.ise_ebi_rest",
+      "text": "村内の運搬量 +3"
+    },
+    {
+      "key": "skill.explorer_ebi_stride",
+      "text": "潮目読み"
+    },
+    {
+      "key": "effect.explorer_ebi_stride",
+      "text": "村内の移動速度 +15%"
+    },
+    {
+      "key": "skill.explorer_ebi_pack",
+      "text": "標本かご"
+    },
+    {
+      "key": "effect.explorer_ebi_pack",
+      "text": "村内の運搬量 +2・帰還時に特産品 +1個"
+    },
+    {
+      "key": "skill.explorer_ebi_rest",
+      "text": "星読み航法"
+    },
+    {
+      "key": "effect.explorer_ebi_rest",
+      "text": "次回出発から遠征時間 -20%"
+    },
+    {
+      "key": "skill.carrier_ebi_stride",
+      "text": "荷運び歩法"
+    },
+    {
+      "key": "effect.carrier_ebi_stride",
+      "text": "村内の移動速度 +15%・渋滞減速耐性 +10%"
+    },
+    {
+      "key": "skill.carrier_ebi_pack",
+      "text": "船倉の増設"
+    },
+    {
+      "key": "effect.carrier_ebi_pack",
+      "text": "村内の運搬量 +2・遠征の積載倍率 +1"
+    },
+    {
+      "key": "skill.carrier_ebi_rest",
+      "text": "長距離輸送"
+    },
+    {
+      "key": "effect.carrier_ebi_rest",
+      "text": "体力消耗 -25%・渋滞減速耐性 +35%"
+    },
+    {
+      "key": "name.0",
+      "text": "えびまる"
+    },
+    {
+      "key": "name.1",
+      "text": "ぷりお"
+    },
+    {
+      "key": "name.2",
+      "text": "ころも"
+    },
+    {
+      "key": "name.3",
+      "text": "サクサク"
+    },
+    {
+      "key": "name.4",
+      "text": "てんちゃん"
+    },
+    {
+      "key": "name.5",
+      "text": "しっぽ"
+    },
+    {
+      "key": "name.6",
+      "text": "あまえび"
+    },
+    {
+      "key": "name.7",
+      "text": "こはく"
+    },
+    {
+      "key": "name.8",
+      "text": "ひらり"
+    },
+    {
+      "key": "name.9",
+      "text": "もぐもぐ"
+    },
+    {
+      "key": "name.10",
+      "text": "ぴょん吉"
+    },
+    {
+      "key": "name.11",
+      "text": "うみちゃん"
+    },
+    {
+      "key": "name.12",
+      "text": "わかば"
+    },
+    {
+      "key": "name.13",
+      "text": "あかね"
+    },
+    {
+      "key": "name.14",
+      "text": "すみれ"
+    },
+    {
+      "key": "name.15",
+      "text": "くるみ"
+    },
+    {
+      "key": "name.16",
+      "text": "つばき"
+    },
+    {
+      "key": "name.17",
+      "text": "なぎさ"
+    },
+    {
+      "key": "learn",
+      "text": "強化する"
+    },
+    {
+      "key": "learned",
+      "text": "習得済"
+    },
+    {
+      "key": "ready",
+      "text": "強化可能"
+    },
+    {
+      "key": "supplies",
+      "text": "資材待ち"
+    },
+    {
+      "key": "locked",
+      "text": "未解放"
+    },
+    {
+      "key": "applies",
+      "text": "同じ種族の全員に適用"
+    },
+    {
+      "key": "materials",
+      "text": "必要資材"
+    },
+    {
+      "key": "fav",
+      "text": "★登録"
+    },
+    {
+      "key": "unfav",
+      "text": "★解除"
+    },
+    {
+      "key": "onDuty",
+      "text": "日勤"
+    },
+    {
+      "key": "nightDuty",
+      "text": "夜勤"
+    },
+    {
+      "key": "noCarry",
+      "text": "なし"
+    },
+    {
+      "key": "searchFriend",
+      "text": "まだ募集中"
+    },
+    {
+      "key": "state",
+      "text": "状態"
+    },
+    {
+      "key": "goods",
+      "text": "所持品"
+    },
+    {
+      "key": "ability",
+      "text": "熟練"
+    },
+    {
+      "key": "meal",
+      "text": "食"
+    },
+    {
+      "key": "pal",
+      "text": "仲良し"
+    },
+    {
+      "key": "memories",
+      "text": "大切な思い出"
+    },
+    {
+      "key": "recent",
+      "text": "最近の出来事"
+    },
+    {
+      "key": "plans",
+      "text": "指揮官えび（現在 {0}体）— 住居・産業・満足度施設を自動建築指示"
+    },
+    {
+      "key": "canalPlan",
+      "text": "交通えび（現在 {0}体）— 渋滞や歩行履歴を見て地上水路を自動敷設"
+    },
+    {
+      "key": "babies",
+      "text": "ままえび（現在 {0}体）— 余剰資材と住居空きを見てえびを自動生産"
+    },
+    {
+      "key": "network",
+      "text": "水路ネットワーク・渋滞可視化"
+    },
+    {
+      "key": "aBuild",
+      "text": "自動建築"
+    },
+    {
+      "key": "aCanal",
+      "text": "自動水路"
+    },
+    {
+      "key": "aHatch",
+      "text": "自動生産"
+    },
+    {
+      "key": "aJam",
+      "text": "渋滞表示"
+    },
+    {
+      "key": "eCrew",
+      "text": "【1. 担当えびを選択（待機中の探検えび・運搬えび）】"
+    },
+    {
+      "key": "eEmpty",
+      "text": "・工場で「探検えび」または「運搬えび」を生産してください。"
+    },
+    {
+      "key": "eDest",
+      "text": "【2. 遠征先を選択（遠征港→海岸端へ水路を連続接続すると開通）】"
+    },
+    {
+      "key": "eOptions",
+      "text": "【3. 遠征規模・希望資源・自動再出発】"
+    },
+    {
+      "key": "eStart",
+      "text": "遠征出発！"
+    },
+    {
+      "key": "eIdle",
+      "text": "・現在進行中の遠征はありません。"
+    },
+    {
+      "key": "eNoHistory",
+      "text": "・まだ遠征帰還の記録はありません。"
+    },
+    {
+      "key": "eLimit",
+      "text": "自動再出発は帰還時に航路の特産品が{0}個以上で停止"
+    },
+    {
+      "key": "eReason",
+      "text": "自動再出発を停止"
+    },
+    {
+      "key": "eCount",
+      "text": "開通 {0}方面　遠征中 {1}組　完了 {2}回"
+    },
+    {
+      "key": "focus.auto",
+      "text": "おまかせ"
+    },
+    {
+      "key": "focus.lumber",
+      "text": "木材重視"
+    },
+    {
+      "key": "focus.food",
+      "text": "ころも粉重視"
+    },
+    {
+      "key": "focus.water",
+      "text": "ぷるぷる水重視"
+    },
+    {
+      "key": "focus.crystal",
+      "text": "生命結晶重視"
+    },
+    {
+      "key": "parcel",
+      "text": "搬入音"
+    },
+    {
+      "key": "route.North",
+      "text": "北の雪解け川"
+    },
+    {
+      "key": "reward.North",
+      "text": "冷たい水・生命結晶（温水融雪ボーナス）"
+    },
+    {
+      "key": "route.East",
+      "text": "東の大海原"
+    },
+    {
+      "key": "reward.East",
+      "text": "真珠貝・生命結晶・ぷるぷる水"
+    },
+    {
+      "key": "route.South",
+      "text": "南の温泉郷"
+    },
+    {
+      "key": "reward.South",
+      "text": "温泉湯玉・ころも粉・生命結晶"
+    },
+    {
+      "key": "route.West",
+      "text": "西の大森林"
+    },
+    {
+      "key": "reward.West",
+      "text": "巨木の材・ころも粉"
+    },
+    {
+      "key": "route.NorthEast",
+      "text": "北東の珊瑚礁"
+    },
+    {
+      "key": "reward.NorthEast",
+      "text": "珊瑚のかけら・ぷるぷる水・石材"
+    },
+    {
+      "key": "route.SouthEast",
+      "text": "南東の沈没船"
+    },
+    {
+      "key": "reward.SouthEast",
+      "text": "羅針盤・生命結晶・木材"
+    },
+    {
+      "key": "route.SouthWest",
+      "text": "南西の湿地帯"
+    },
+    {
+      "key": "reward.SouthWest",
+      "text": "蓮の実・ころも粉・ぷるぷる水"
+    },
+    {
+      "key": "route.NorthWest",
+      "text": "北西の山岳地帯"
+    },
+    {
+      "key": "reward.NorthWest",
+      "text": "星屑鉱石・原石・生命結晶"
+    },
+    {
+      "key": "species.ebifly",
+      "text": "えび"
+    },
+    {
+      "key": "species.commander_ebi",
+      "text": "指揮官えび"
+    },
+    {
+      "key": "species.traffic_ebi",
+      "text": "交通えび"
+    },
+    {
+      "key": "species.mama_ebi",
+      "text": "ままえび"
+    },
+    {
+      "key": "species.sakuraebi",
+      "text": "さくらえび"
+    },
+    {
+      "key": "species.black_tiger",
+      "text": "ぶらっくたいがー"
+    },
+    {
+      "key": "species.kurumaebi",
+      "text": "くるまえび"
+    },
+    {
+      "key": "species.ise_ebi",
+      "text": "いせえび"
+    },
+    {
+      "key": "species.explorer_ebi",
+      "text": "探検えび"
+    },
+    {
+      "key": "species.carrier_ebi",
+      "text": "運搬えび"
+    },
+    {
+      "key": "act.0",
+      "text": "待機"
+    },
+    {
+      "key": "act.1",
+      "text": "散歩"
+    },
+    {
+      "key": "act.2",
+      "text": "採集へ移動"
+    },
+    {
+      "key": "act.3",
+      "text": "採集中"
+    },
+    {
+      "key": "act.4",
+      "text": "受取へ移動"
+    },
+    {
+      "key": "act.5",
+      "text": "搬入中"
+    },
+    {
+      "key": "act.6",
+      "text": "建設現場へ"
+    },
+    {
+      "key": "act.7",
+      "text": "建築中"
+    },
+    {
+      "key": "act.8",
+      "text": "加工所へ"
+    },
+    {
+      "key": "act.9",
+      "text": "加工中"
+    },
+    {
+      "key": "act.10",
+      "text": "食事へ"
+    },
+    {
+      "key": "act.11",
+      "text": "食事中"
+    },
+    {
+      "key": "act.12",
+      "text": "就寝場所へ"
+    },
+    {
+      "key": "act.13",
+      "text": "睡眠中"
+    },
+    {
+      "key": "act.14",
+      "text": "遊びに移動"
+    },
+    {
+      "key": "act.15",
+      "text": "休憩中"
+    },
+    {
+      "key": "act.16",
+      "text": "行動不能"
+    },
+    {
+      "key": "act.17",
+      "text": "交流へ"
+    },
+    {
+      "key": "act.18",
+      "text": "遠征中"
+    },
+    {
+      "key": "meal.0",
+      "text": "野草"
+    },
+    {
+      "key": "meal.1",
+      "text": "麦と水"
+    },
+    {
+      "key": "meal.2",
+      "text": "ころも粉"
+    },
+    {
+      "key": "story.0",
+      "text": "ころも水郷の村へやってきた"
+    },
+    {
+      "key": "story.1",
+      "text": "生産工場で誕生"
+    },
+    {
+      "key": "story.2",
+      "text": "ルームシェア"
+    },
+    {
+      "key": "story.3",
+      "text": "目標達成"
+    },
+    {
+      "key": "story.4",
+      "text": "理想郷"
+    },
+    {
+      "key": "story.5",
+      "text": "温冷交代浴"
+    },
+    {
+      "key": "story.6",
+      "text": "助けに来て"
+    },
+    {
+      "key": "story.7",
+      "text": "救出した"
+    },
+    {
+      "key": "story.8",
+      "text": "励ました"
+    },
+    {
+      "key": "story.9",
+      "text": "励ましてもらった"
+    },
+    {
+      "key": "story.10",
+      "text": "おしゃべり"
+    },
+    {
+      "key": "story.11",
+      "text": "仲良しに"
+    },
+    {
+      "key": "story.12",
+      "text": "初めての仕事"
+    },
+    {
+      "key": "story.13",
+      "text": "お腹いっぱい"
+    },
+    {
+      "key": "story.14",
+      "text": "を建てた"
+    },
+    {
+      "key": "story.15",
+      "text": "引っ越した"
+    },
+    {
+      "key": "story.16",
+      "text": "巨大えび"
+    },
+    {
+      "key": "story.17",
+      "text": "花壇"
+    },
+    {
+      "key": "story.18",
+      "text": "遠征"
+    },
+    {
+      "key": "story.19",
+      "text": "お世話"
+    },
+    {
+      "key": "story.20",
+      "text": "ケア"
+    },
+    {
+      "key": "trait.Relaxed",
+      "text": "のんびり屋"
+    },
+    {
+      "key": "trait.Hardworker",
+      "text": "働き者"
+    },
+    {
+      "key": "trait.Foodie",
+      "text": "食いしん坊"
+    },
+    {
+      "key": "trait.WaterwayLover",
+      "text": "水路マニア"
+    },
+    {
+      "key": "trait.Caretaker",
+      "text": "お世話好き"
+    },
+    {
+      "key": "trait.Explorer",
+      "text": "探検好き"
+    }
   ]
 }

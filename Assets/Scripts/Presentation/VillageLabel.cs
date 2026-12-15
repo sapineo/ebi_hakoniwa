@@ -22,7 +22,8 @@ namespace EbiHakoniwa.Presentation
                 foreach (var row in Load("ja"))
                 {
                     Japanese.Add(row.key,row.text);
-                    OriginalKeys[row.text] = row.key;
+                    if (!row.key.Contains(".") && !OriginalKeys.ContainsKey(row.text))
+                        OriginalKeys[row.text] = row.key;
                 }
                 foreach (var row in Load("en")) Translated.Add(row.key,row.text);
             }
@@ -33,6 +34,7 @@ namespace EbiHakoniwa.Presentation
         public static Entry[] Load(string locale) =>
             JsonUtility.FromJson<Table>(Resources.Load<TextAsset>("Data/i18n_"+locale).text).entries;
 
+        internal static string Original(string key) => Japanese[key];
         public static string Get(string key)
         {
             if (English && Translated.TryGetValue(key,out string translated)) return translated;

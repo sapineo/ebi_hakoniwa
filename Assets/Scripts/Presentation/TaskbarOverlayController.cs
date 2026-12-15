@@ -30,6 +30,16 @@ namespace EbiHakoniwa.Presentation
             return new Vector2Int(Math.Min(w, width), Math.Min(h, height));
         }
 
+        internal Vector2Int MonitorSize()
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            var hwnd=ResolveWindowHandle();
+            if (hwnd!=IntPtr.Zero && TryGetWorkArea(hwnd,out var screen,true)) return screen.size;
+#endif
+            var display=Screen.mainWindowDisplayInfo;
+            return new Vector2Int(display.width,display.height);
+        }
+
         public static RectInt DockBounds(RectInt work, int preset)
         {
             var size = WindowSize(work.width, work.height, preset, true);
@@ -117,13 +127,13 @@ namespace EbiHakoniwa.Presentation
         [DllImport("user32.dll")]
         private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
 
-        private static bool TryGetWorkArea(IntPtr hwnd, out RectInt area)
+        private static bool TryGetWorkArea(IntPtr hwnd, out RectInt area, bool full=false)
         {
             var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
             var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
             area = default;
             if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
-            var r = info.Work;
+            var r = full ? info.Bounds : info.Work;
             area = new RectInt(r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top);
             return area.width > 0 && area.height > 0;
         }

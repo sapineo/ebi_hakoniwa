@@ -241,6 +241,12 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
+            // Scale the public canal network with the number of destinations. Manual placement stays unrestricted.
+            if (sim.Map.Waterways.CountActiveWaterways() >= 32 + sim.Buildings.Count * 3)
+            {
+                LastTrafficNote = "施設数に対して十分な水路があります";
+                return;
+            }
             Vector2Int bestTile = new Vector2Int(-1, -1);
             float bestScore = 0.05f;
 
@@ -255,11 +261,12 @@ namespace EbiHakoniwa.Simulation
 
                     float heat = sim.Map.Waterways.GetOffRoadHeat(x, y);
                     int wwNeighbors = CountSurfaceWaterwayNeighbors(sim.Map, x, y);
+                    if (wwNeighbors >= 3 || (wwNeighbors == 2 && WouldFillSquare(sim.Map.Waterways,x,y))) continue;
                     int congestedNeighbor = HasCongestedWaterwayNeighbor(sim, x, y) ? 1 : 0;
                     int nearBldg = HasAdjacentBuilding(sim.Map, x, y) ? 1 : 0;
 
                     bool needsBldgLink = nearBldg > 0 && BuildingNeedsWaterwayConnector(sim.Map, x, y);
-                    if (heat < 0.45f && congestedNeighbor == 0 && !needsBldgLink) continue;
+                    if (!needsBldgLink && heat < (congestedNeighbor > 0 ? .45f : wwNeighbors > 0 ? .8f : .9f)) continue;
 
                     float score = heat * 2.2f + congestedNeighbor * 4.5f + (needsBldgLink ? 1.8f : 0f) + (wwNeighbors > 0 ? 0.6f : 0f);
                     if (score > bestScore)
@@ -521,10 +528,19 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        public static bool WouldFillSquare(WaterwayNetwork net,int x,int y)
+        {
+            for (int dx=-1;dx<=1;dx+=2)
+                if (net.HasWaterway(x+dx,y))
+                    for (int dy=-1;dy<=1;dy+=2)
+                        if (net.HasWaterway(x,y+dy) && net.HasWaterway(x+dx,y+dy)) return true;
+            return false;
+        }
+
+        private static readonly int[] nx = { 0, 1, 0, -1 };
+        private static readonly int[] ny = { -1, 0, 1, 0 };
         private static bool BuildingNeedsWaterwayConnector(WorldMap map, int x, int y)
         {
-            int[] nx = { 0, 1, 0, -1 };
-            int[] ny = { -1, 0, 1, 0 };
             for (int i = 0; i < 4; i++)
             {
                 int bx = x + nx[i];

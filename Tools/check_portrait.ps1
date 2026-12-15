@@ -18,7 +18,7 @@ if ($checks.LastWriteTimeUtc -lt $start) { throw "Stale rectangle report" }
 $report = Get-Content -LiteralPath $checks.FullName
 $names = foreach ($lang in "ja","en") {
     $prefix = if ($lang -eq "ja") { "portrait" } else { "portrait-en" }
-    foreach ($mode in "normal","follow","factory","upgrades","construction","care","settings") {
+    foreach ($mode in "normal","follow","factory","upgrades","construction","care","automation","voyages","settings") {
         if (!($report -match "^$lang $mode PASS ")) { throw "Missing rectangle check $lang/$mode" }
         if ($mode -eq "normal") { "$prefix.png" } else { "$prefix-$mode.png" }
     }
