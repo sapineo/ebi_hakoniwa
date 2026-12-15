@@ -22,12 +22,14 @@
    - `ComputeComfortCeiling` により野草依存時は約64%上限に収束し、ころも粉＋食事/休憩/娯楽施設で85%〜100%へ上昇するよう改善。
    - `WorldMap.TickResourceRegeneration` の複数ステップ対応・人口連動施設増設・`Pathfinder` 到達不能キャッシュ・30秒較正＋マクロ進行により、オフライン1h→24hの継続成長を達成。
    - `TrafficShrimp` の製材所稼働前木材使い切り防止 (`reserve = 15`)、工場UIの複数工場自動振分 (`TryEnqueueShrimpAutoFactory`)＆住居満杯時の「家を建てる」誘導ボタン、村の出来事ログ・えび個性(`Personality`)表示を追加。
-8. ~~第3〜4次監査指摘事項（破損/空/ID整合セーブ検証・おしゃべり満足度過多・オフライン1h差・接近交流・永久思い出/仲良し・指揮官住宅乱立・不足施設ガイド・性格行動差）~~ → **解決済み**:
-   - **優先度S（セーブ論理整合性拡張）**: `SaveManager.TryLoadFile` で `schemaVersion` 検証後に、住民0/建物0・マップ寸法不正・工場(`factory`)または倉庫(`warehouse`)欠落・建物/住民IDの重複や `<= 0`・未登録 `defId`/`speciesId`・`nextBuildingId <= maxBuildingId` / `nextShrimpId <= maxShrimpId` を `FailedCorrupt` として拒否し、正常 `.bak` へ自動フォールバック復旧するよう拡張（未来バージョン `v99` は依然 `.bak` を使わず即保護停止）。
-   - **優先度S（おしゃべり満足度バランス再調整）**: `SocialActivityKind`（`PeerChat` / `CaretakerHelp` / `FacilityRecreation`）を分離し、日常のおしゃべり回復を **`-6pt`**（かつ環境快適上限 `minDisForEnv - 4f` 未満には下げない）・励まし `-15pt`・娯楽施設 `-28pt` へ再調整。完全放置1h後半平均満足度 **`66.9%`** / 80%以上割合 **`0.0%`**（農地/娯楽なしでの80%超過を防止）を実測確認。
-   - **優先度A（物理接近交流・仲良し友好度・永久思い出分離）**: `ShrimpActivityState.MovingToSocial` により遠方のおしゃべり/励まし相手へ実際に歩み寄ってから向かい合い（`fx_bubble` / 仲良し時 `fx_heart` 表示）、`Friendships` 友好度（`30+` で仲良し）と永久保存 `MilestoneMemories`（出身・誕生・初仕事・初めての仲良し・救助救出・ステージクリア最大16件、日次 `Memories` 最大12件と別枠保存）を追加。
-   - **優先度A（オフライン1h通常進行整合性・高速化）**: `EstimateMacroResourceRate` の架空資源加算撤廃に加え、`Pathfinder` LRUキャッシュを `512→2048` へ拡張し、Phase A (`0..3600s`) を **`dt=0.20s` + 探索予算スケーリング** に調整。結果、1h オフラインが **`pop=40 / bldg=36 / 粉216 / 水45 / 晶55` (`5.46s`)** と通常進行（`pop=40 / bldg=37 / 粉208`）水準に収束し、24h オフラインも `pop=40 / bldg=37 / 481日` (`6.81s`) を維持。
-   - **優先度A（指揮官住宅乱立抑制・供給施設ガイド・6種性格差）**: `mama_ebi` 不在時は住宅上限を `min(softCap, 人口 + キュー + 2)` に制限、不足5施設/指揮官誘導の常設バナー (`GuidanceBanner`)、6種性格の実速度/耐性/探索/介助反映を実装。
+8. ~~第3〜5次監査指摘事項（セーブ・ロード状態復元精度/会話情報消失・思い出キー/上限・起動時同期フリーズ・移設/撤去/装飾・追跡/お気に入り・昼夜天候・クリア後目標）~~ → **解決済み**:
+   - **優先度S（セーブ・ロード状態復元精度＆会話情報保持）**: `SaveDataV1` / `SavedShrimpData` に `aiStartCursor`・`rngState`・`offRoadHeat`・`regenTimer`・`claimedColonyMilestones`・`pathPacked`+`pathIndex`・`idleWaitTimer`・`stuckTimer`・`roleActionCooldown`・`socialCooldown`・`currentSocialKind`・`socialTargetShrimpId`・`isFavorite`・`reservedStockAmount` を追加。2パス復元で `Wandering`/`Idle`/施設作業/在庫予約/`MovingToSocial`/`Recreating` を忠実復元し、60秒ごとの連続保存・再読込20分間でも進行停滞なし（連続 `pop=26/bldg=28` に対し再読込 `pop=29/bldg=30`）を確認。
+   - **優先度S（セーブ論理整合性拡張＆おしゃべり満足度制限）**: `SaveManager.TryLoadFile` で `warehouse`/`factory` 欠落・ID重複/不正・未登録種族/建物・`nextId` 不整合を `FailedCorrupt` 拒否＋`.bak` 自動復旧。日常会話回復 `-6pt` 制限で完全放置1h後半平均 `66.9%` / 80%超過 `0.0%` を維持。
+   - **優先度A（思い出の識別キー保存＆コア記録の無制限永久保存）**: `SavedMilestoneEntry`（`key`+`text`）で識別キーを文章と分離して永続化。出身・誕生・初仕事・初めての仲良し・初応援・クリア・理想郷などのコア記録は無制限永久保存とし、反復しやすい救出記録 (`rescue_*`/`rescued_*`) は直近8件上限で自動整理するよう改善。
+   - **優先度A（起動時オフライン復帰の分割実行＆進捗ロード画面）**: `BeginOfflineProgress` / `StepOfflineProgress(600)` によるフレーム分割実行と `HakoniwaUIManager` の進捗バー (`LoadingOverlay`) を追加（60秒以上のオフライン復帰時に滑らかに進捗表示）。
+   - **優先度A（施設移設・撤去・装飾3種＆追跡・お気に入り・昼夜天候・クリア後目標）**:
+     - `TryRelocateBuilding` / `TryDemolishBuilding`（最後の工場/倉庫は保護、50%/100%資材返還）と装飾3種（`ころも灯籠`/`水辺の花壇`/`えび記念像`、満足度最大 `+6%`）を追加。
+     - えび追跡カメラ (`FollowShrimpId`)・お気に入り (`IsFavorite`)・昼夜/天候（`朝/昼/夕/夜`＋`晴れ/そよ風/小雨/星空` の環境色変化）・クリア後3段階マイルストーン（`賑わいの水郷` / `仲良しコロニー` / `えびの理想郷`、自動人口上限 `40→50→60` 拡張）を実装。
 
 ---
 
@@ -36,14 +38,14 @@
 ### 高〜中優先度（ゲーム魅力・長期バランス・UI）
 1. **1ヶ月放置相当の長期バランス曲線の実機/長期検証未実施**
    - `stages.json` の `progressionPaceScale` は工場・作業速度・専門職間隔へ反映済みだが、実際の1ヶ月想定バランス値の設計・長時間連続稼働検証は未実施。
-2. **魅力・愛着・放置後レポート・同期ロード演出の拡充余地**
-   - 接近交流・仲良し・永久思い出・日次思い出・出来事ログ・供給ガイドバナーは実装済み。オフライン復帰時（1h〜24hで約5.5〜6.8秒の同期シミュレーション）の進捗バー/ロード画面表示、および装飾設置・施設移設・景観時間変化・次ステージ導線は未実装。
+2. **魅力・愛着・常駐モード専用観察演出の拡充余地**
+   - 装飾3種・施設移設/撤去・追跡カメラ・お気に入り・昼夜天候・クリア後マイルストーンは実装済み。常駐モード専用の観察演出（ハイライト表示・通知ダイジェスト等）や季節演出・次ステージ遷移は次段階。
 3. **グラフィック・視認性・世界観UIの磨き込み**
    - えび重なり時のオフセット分散、建物半透明時の視認性調整、草地背景の環境バリエーション、えび世界観に合わせたボタン装飾、略称（`木・粉・水・晶`）からツールチップ／アイコン付き表記への改善、本ドット絵への差し替え（現在 PixelLab 追加生成は一時保留中）。
 
 ### 技術・保守・実機検証（Phase 8 / Codex 継続課題）
 4. **大規模ファイル分割の余地**
-   - `SimulationEngine.cs`（約2,670行）と `HakoniwaUIManager.cs`（約1,590行）が肥大化しているため、AIディスパッチ・セーブ変換・UIモーダル単位の分割を次段階推奨。
+   - `SimulationEngine.cs`（約3,300行）と `HakoniwaUIManager.cs`（約1,720行）が肥大化しているため、AIディスパッチ・セーブ変換・UIモーダル単位の分割を次段階推奨。
 5. **Windows 常駐モードの実ウィンドウ対話＆Android 実機テスト未実施**
    - `TaskbarOverlayController` の24FPS切替・終了前位置保存はコード統合・ビルド検証済みだが、実デスクトップ上で複数回ドック移動した際のWin32視覚確認は手動検証待ち。
    - Android 実機/エミュレーター接続端末不在のため実機APK動作・タッチ・30FPS実測は未実施。

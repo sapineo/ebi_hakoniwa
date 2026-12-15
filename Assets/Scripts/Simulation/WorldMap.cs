@@ -55,13 +55,13 @@ namespace EbiHakoniwa.Simulation
 
         public TileData GetTile(int x, int y) => _tiles[y * Width + x];
 
-        public void SetTerrain(int x, int y, TerrainType terrain, int resourceAmount = 0)
+        public void SetTerrain(int x, int y, TerrainType terrain, int resourceAmount = 0, float regenTimer = 0f)
         {
             if (!InBounds(x, y)) return;
             ref var t = ref _tiles[y * Width + x];
             t.Terrain = terrain;
             t.ResourceRemaining = resourceAmount;
-            t.ResourceRegenTimer = 0f;
+            t.ResourceRegenTimer = regenTimer;
             MapVersion++;
         }
 
@@ -100,7 +100,10 @@ namespace EbiHakoniwa.Simulation
             MapVersion++;
         }
 
-        public bool CanPlaceBuilding(int gx, int gy, int bw, int bh)
+        public bool CanPlaceBuilding(int gx, int gy, int bw, int bh) =>
+            CanPlaceBuildingIgnoring(gx, gy, bw, bh, -1);
+
+        public bool CanPlaceBuildingIgnoring(int gx, int gy, int bw, int bh, int ignoreBuildingId)
         {
             for (int dy = 0; dy < bh; dy++)
             {
@@ -109,7 +112,9 @@ namespace EbiHakoniwa.Simulation
                     int tx = gx + dx;
                     int ty = gy + dy;
                     if (!InBounds(tx, ty)) return false;
-                    if (!_tiles[ty * Width + tx].IsBuildable) return false;
+                    ref readonly var t = ref _tiles[ty * Width + tx];
+                    if (t.Terrain != TerrainType.Grass && t.Terrain != TerrainType.Dirt) return false;
+                    if (t.HasBuilding && t.OccupyingBuildingId != ignoreBuildingId) return false;
                 }
             }
             return true;

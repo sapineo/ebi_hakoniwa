@@ -47,6 +47,7 @@ namespace EbiHakoniwa.Presentation
         private DateTime _lastActiveUtc;
         private float _activeTimeCheckAccum;
         private string _startupNotice;
+        private double _pendingOfflineSeconds;
 
         public void NotifyManualSaveConfirmed()
         {
@@ -90,11 +91,16 @@ namespace EbiHakoniwa.Presentation
                         double elapsed = (DateTime.UtcNow - savedAtUtc.ToUniversalTime()).TotalSeconds;
                         if (elapsed > 1.0 && Sim.SimSpeed > 0f)
                         {
-                            Sim.ApplyOfflineProgress(elapsed);
-                            var sum = Sim.LastOfflineSummary;
-                            if (sum != null && sum.SimulatedSeconds >= 30f)
+                            if (elapsed < 60.0)
                             {
-                                _startupNotice = $"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})";
+                                Sim.ApplyOfflineProgress(elapsed);
+                                var sum = Sim.LastOfflineSummary;
+                                if (sum != null && sum.SimulatedSeconds >= 30f)
+                                    _startupNotice = $"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})";
+                            }
+                            else
+                            {
+                                _pendingOfflineSeconds = elapsed;
                             }
                         }
                     }
@@ -134,6 +140,9 @@ namespace EbiHakoniwa.Presentation
                 _ui.ShowToast(_startupNotice);
 
             _renderer.SyncVisuals();
+
+            if (!_isCaptureMode && _pendingOfflineSeconds >= 60.0)
+                StartCoroutine(RunStartupOfflineRoutine());
 
             if (_isCaptureMode)
             {
@@ -677,9 +686,36 @@ namespace EbiHakoniwa.Presentation
             AddWorldLabel(parent, text, norm, size, color);
         }
 
+        private IEnumerator RunStartupOfflineRoutine()
+        {
+            double elapsed = _pendingOfflineSeconds;
+            _pendingOfflineSeconds = 0.0;
+            Sim.BeginOfflineProgress(elapsed);
+            if (_ui != null)
+                _ui.SetLoadingOverlay(true, 0f, "不在中の箱庭を計算中... (0%)");
+
+            while (Sim.IsOfflineProgressRunning)
+            {
+                Sim.StepOfflineProgress(600);
+                if (_ui != null)
+                {
+                    int pct = Mathf.RoundToInt(Sim.OfflineProgress01 * 100f);
+                    _ui.SetLoadingOverlay(true, Sim.OfflineProgress01, $"不在中の箱庭を計算中... ({pct}%)");
+                }
+                yield return null;
+            }
+
+            if (_ui != null)
+                _ui.SetLoadingOverlay(false, 1f, "");
+            _renderer?.SyncVisuals();
+            var sum = Sim.LastOfflineSummary;
+            if (_ui != null && sum != null && sum.SimulatedSeconds >= 30f)
+                _ui.ShowToast($"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})");
+        }
+
         private void Update()
         {
-            if (Sim == null || _disableAutoSimInUpdate) return;
+            if (Sim == null || _disableAutoSimInUpdate || Sim.IsOfflineProgressRunning) return;
 
             _activeTimeCheckAccum += Time.unscaledDeltaTime;
             if (_activeTimeCheckAccum >= 1.0f)

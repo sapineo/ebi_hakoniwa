@@ -37,7 +37,18 @@ namespace EbiHakoniwa.Simulation
 
         private readonly Dictionary<int, BuildingInstance> _buildingById = new Dictionary<int, BuildingInstance>();
         private readonly Dictionary<int, ShrimpAgent> _shrimpById = new Dictionary<int, ShrimpAgent>();
-        private readonly System.Random _rng = new System.Random(2026);
+        private uint _rngState = 2026u;
+
+        private int NextRngRange(int minInclusive, int maxExclusive)
+        {
+            uint x = _rngState == 0u ? 2026u : _rngState;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            _rngState = x;
+            int span = maxExclusive - minInclusive;
+            return minInclusive + (int)(x % (uint)span);
+        }
 
         public float TotalSimSeconds { get; private set; }
         public int Day { get; private set; } = 1;
@@ -50,7 +61,67 @@ namespace EbiHakoniwa.Simulation
         public bool IsStageCleared { get; private set; }
         public float ClearedAtSimSeconds { get; private set; }
         public int WaterwayVersion { get; private set; } = 1;
+        public int BuildingLayoutVersion { get; private set; } = 1;
         public OfflineProgressSummary LastOfflineSummary { get; private set; }
+        public readonly HashSet<string> ClaimedColonyMilestones = new HashSet<string>();
+
+        public static readonly ColonyMilestoneDef[] PostClearMilestones =
+        {
+            new ColonyMilestoneDef
+            {
+                Id = "rank_canal_town",
+                Title = "賑わいの水郷",
+                Description = "人口35体・満足度85%以上・地上水路40マス達成（人口上限+10）",
+                SoftPopCapBonus = 10
+            },
+            new ColonyMilestoneDef
+            {
+                Id = "rank_harmony_village",
+                Title = "仲良しコロニー",
+                Description = "仲良し5組・装飾3つ以上・満足度90%以上達成（人口上限+10）",
+                SoftPopCapBonus = 10
+            },
+            new ColonyMilestoneDef
+            {
+                Id = "rank_shrimp_utopia",
+                Title = "えびの理想郷",
+                Description = "人口55体・種族強化10個・満足度92%以上達成",
+                SoftPopCapBonus = 0
+            }
+        };
+
+        private OfflineProgressSession _offlineSession;
+        public bool IsOfflineProgressRunning => _offlineSession != null && !_offlineSession.Finished;
+        public float OfflineProgress01 => _offlineSession != null
+            ? Mathf.Clamp01((float)(_offlineSession.Simulated / Math.Max(1.0, _offlineSession.SimTarget)))
+            : 1f;
+
+        private sealed class OfflineProgressSession
+        {
+            public double ElapsedRealSeconds;
+            public double SimTarget;
+            public double MainTarget;
+            public double SettleReserve;
+            public double PhaseAEnd;
+            public double Simulated;
+            public int TotalSteps;
+            public int OrigPathBudget;
+            public int BeforeShrimp;
+            public int BeforeActiveBldgs;
+            public int BeforeWw;
+            public bool WasCleared;
+            public bool InMacroBlock;
+            public int MacroPhase; // 0=idle/PhaseA, 1=Sampling30s, 2=MacroChunks, 3=Settling
+            public int SampleTicksLeft;
+            public double BlockRemain;
+            public float MacroRemain;
+            public int MaxMacroChunks;
+            public int SettleTicksLeft;
+            public Dictionary<string, int> SampleStartProd;
+            public Dictionary<string, int> SampleStartCons;
+            public Dictionary<string, float> ProdRatesPerSec;
+            public bool Finished;
+        }
 
         private int _nextBuildingId = 1;
         private int _nextShrimpId = 1;
@@ -104,7 +175,12 @@ namespace EbiHakoniwa.Simulation
             ClearHoldProgressSec = 0f;
             IsStageCleared = false;
             ClearedAtSimSeconds = 0f;
+            ClaimedColonyMilestones.Clear();
+            _offlineSession = null;
+            _aiStartCursor = 0;
+            _rngState = 2026u;
             WaterwayVersion++;
+            BuildingLayoutVersion++;
 
             // Initial buildings on cleared central plaza
             var factory = PlaceBuildingImmediate("factory", 28, 28, BuildingState.Active);
@@ -181,8 +257,224 @@ namespace EbiHakoniwa.Simulation
             }
 
             created = PlaceBuildingImmediate(defId, gx, gy, BuildingState.Planned);
+            if (created != null) BuildingLayoutVersion++;
             error = string.Empty;
             return created != null;
+        }
+
+        public bool TryRelocateBuilding(int buildingId, int newGx, int newGy, out string error)
+        {
+            var b = GetBuilding(buildingId);
+            if (b == null)
+            {
+                error = "指定された建物が見つかりません。";
+                return false;
+            }
+            if (b.State != BuildingState.Active)
+            {
+                error = "稼働中の建物のみ移設できます。";
+                return false;
+            }
+            if (!Map.CanPlaceBuildingIgnoring(newGx, newGy, b.Width, b.Height, b.InstanceId))
+            {
+                error = "ここには移設できません（地形または他の建物と重なっています）。";
+                return false;
+            }
+            if (b.GridX == newGx && b.GridY == newGy)
+            {
+                error = string.Empty;
+                return true;
+            }
+
+            Map.ClearBuildingFootprint(b.GridX, b.GridY, b.Width, b.Height, b.InstanceId);
+            b.GridX = newGx;
+            b.GridY = newGy;
+            Map.SetBuildingFootprint(b.GridX, b.GridY, b.Width, b.Height, b.InstanceId);
+            BuildingLayoutVersion++;
+            WaterwayVersion++;
+
+            string bName = Config.Buildings.TryGetValue(b.DefId, out var def) ? def.name : b.DefId;
+            AddEventLog($"{bName} を ({newGx},{newGy}) へ移設しました");
+            error = string.Empty;
+            return true;
+        }
+
+        public bool TryDemolishBuilding(int buildingId, out string error, out string refundSummary)
+        {
+            refundSummary = string.Empty;
+            var b = GetBuilding(buildingId);
+            if (b == null)
+            {
+                error = "指定された建物が見つかりません。";
+                return false;
+            }
+            if (b.DefId == "factory" && CountBuildingsByDefAnyState("factory") <= 1)
+            {
+                error = "最後のえび生産工場は撤去できません。";
+                return false;
+            }
+            if (b.DefId == "warehouse" && CountBuildingsByDefAnyState("warehouse") <= 1)
+            {
+                error = "最後の倉庫は撤去できません。";
+                return false;
+            }
+
+            Reservations.ReleaseAllForBuilding(b.InstanceId);
+            for (int i = 0; i < Shrimp.Count; i++)
+            {
+                var s = Shrimp[i];
+                if (s.HomeBuildingId == b.InstanceId) s.HomeBuildingId = -1;
+                if (s.TargetBuildingId == b.InstanceId) ResetToIdle(s, "施設撤去のため中断");
+            }
+
+            // Refund 50% of active cost or 100% of delivered construction materials
+            var refunded = new List<string>();
+            if (Config.Buildings.TryGetValue(b.DefId, out var def) && def.buildCost != null)
+            {
+                for (int i = 0; i < def.buildCost.Count; i++)
+                {
+                    var cost = def.buildCost[i];
+                    int amt = b.State == BuildingState.Active
+                        ? Math.Max(cost.amount >= 2 ? 1 : 0, cost.amount / 2)
+                        : b.GetDelivered(cost.resourceId);
+                    if (amt > 0)
+                    {
+                        AddToWarehouseExcluding(cost.resourceId, amt, b.InstanceId);
+                        refunded.Add($"{Config.GetResourceName(cost.resourceId)}+{amt}");
+                    }
+                }
+            }
+            if (b.DefId == "warehouse")
+            {
+                foreach (var kv in b.LocalStorage)
+                {
+                    if (kv.Value > 0)
+                        AddToWarehouseExcluding(kv.Key, kv.Value, b.InstanceId);
+                }
+            }
+
+            Map.ClearBuildingFootprint(b.GridX, b.GridY, b.Width, b.Height, b.InstanceId);
+            _buildingById.Remove(b.InstanceId);
+            Buildings.Remove(b);
+            AssignHomelessShrimp();
+            BuildingLayoutVersion++;
+            WaterwayVersion++;
+
+            string bName = def != null ? def.name : b.DefId;
+            refundSummary = refunded.Count > 0 ? $"資材返還: {string.Join(", ", refunded)}" : "返還資材なし";
+            AddEventLog($"{bName} を撤去しました（{refundSummary}）");
+            error = string.Empty;
+            return true;
+        }
+
+        private int CountBuildingsByDefAnyState(string defId)
+        {
+            int c = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Buildings[i].DefId == defId) c++;
+            return c;
+        }
+
+        private void AddToWarehouseExcluding(string resourceId, int amount, int excludedBuildingId)
+        {
+            if (amount <= 0) return;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var w = Buildings[i];
+                if (w.InstanceId != excludedBuildingId && w.State == BuildingState.Active && w.DefId == "warehouse")
+                {
+                    w.AddStored(resourceId, amount);
+                    return;
+                }
+            }
+        }
+
+        public WeatherKind CurrentWeather
+        {
+            get
+            {
+                int m = Math.Abs(Day) % 7;
+                if (m == 3) return WeatherKind.LightRain;
+                if (m == 2 || m == 5) return WeatherKind.Breeze;
+                if (TimeOfDay < 0.22f || TimeOfDay >= 0.80f) return WeatherKind.Starry;
+                return WeatherKind.Sunny;
+            }
+        }
+
+        public string GetTimeOfDayLabel()
+        {
+            if (TimeOfDay < 0.20f || TimeOfDay >= 0.80f) return "夜";
+            if (TimeOfDay < 0.35f) return "朝";
+            if (TimeOfDay < 0.68f) return "昼";
+            return "夕";
+        }
+
+        public string GetWeatherLabel()
+        {
+            switch (CurrentWeather)
+            {
+                case WeatherKind.Breeze: return "そよ風";
+                case WeatherKind.LightRain: return "小雨";
+                case WeatherKind.Starry: return "星空";
+                default: return "晴れ";
+            }
+        }
+
+        public int GetCurrentSoftPopCap()
+        {
+            int cap = CurrentStage != null ? Math.Max(CurrentStage.clearTargetPopulation + 16, 40) : 40;
+            for (int i = 0; i < PostClearMilestones.Length; i++)
+            {
+                if (ClaimedColonyMilestones.Contains(PostClearMilestones[i].Id))
+                    cap += PostClearMilestones[i].SoftPopCapBonus;
+            }
+            return cap;
+        }
+
+        public int CountCloseFriendPairs()
+        {
+            int pairs = 0;
+            for (int i = 0; i < Shrimp.Count; i++)
+            {
+                var a = Shrimp[i];
+                for (int j = 0; j < a.Friendships.Count; j++)
+                {
+                    var f = a.Friendships[j];
+                    if (f.PartnerId > a.Id && f.Affinity >= ShrimpAgent.CloseFriendThreshold)
+                        pairs++;
+                }
+            }
+            return pairs;
+        }
+
+        public int CountActiveDecorations()
+        {
+            int count = 0;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.State == BuildingState.Active &&
+                    Config.Buildings.TryGetValue(b.DefId, out var def) &&
+                    def.category == "decor")
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public string GetNextColonyGoalSummary()
+        {
+            if (!IsStageCleared && CurrentStage != null)
+                return $"目標:{CurrentStage.clearTargetPopulation}体&{CurrentStage.clearTargetSatisfaction:F0}%";
+
+            if (!ClaimedColonyMilestones.Contains("rank_canal_town"))
+                return $"次:{Shrimp.Count}/35体&水路{Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}/40";
+            if (!ClaimedColonyMilestones.Contains("rank_harmony_village"))
+                return $"次:仲良し{CountCloseFriendPairs()}/5&装飾{CountActiveDecorations()}/3";
+            if (!ClaimedColonyMilestones.Contains("rank_shrimp_utopia"))
+                return $"次:{Shrimp.Count}/55体&強化{Upgrades.UnlockedIds.Count}/10";
+            return "★理想郷達成!";
         }
 
         private StageDef ResolveStage(string stageId, int fallbackSeed)
@@ -295,135 +587,195 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
-        public int ApplyOfflineProgress(double elapsedRealSeconds)
+        public void BeginOfflineProgress(double elapsedRealSeconds)
         {
             if (elapsedRealSeconds <= 1.0 || SimSpeed <= 0f)
             {
                 LastOfflineSummary = new OfflineProgressSummary { ElapsedRealSeconds = elapsedRealSeconds };
-                return 0;
+                _offlineSession = null;
+                return;
             }
 
             double simTarget = Math.Min(86400.0, elapsedRealSeconds);
-            int beforeShrimp = Shrimp.Count;
-            int beforeActiveBldgs = CountActiveBuildings();
-            int beforeWw = Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface);
-            bool wasCleared = IsStageCleared;
-
-            double simulated = 0.0;
-            int totalSteps = 0;
-
-            // Reserve final 30s settle window inside simTarget so TotalSimSeconds matches elapsed exactly
             double settleReserve = simTarget > 3600.0 ? 30.0 : 0.0;
             double mainTarget = simTarget - settleReserve;
 
-            // Phase A: Simulate first 1 hour (0..3600s at 0.20s) with scaled pathfinder budget to closely match active 0.1s play
-            int origBudget = Pathfinder.MaxFreshSearchesPerTick;
+            _offlineSession = new OfflineProgressSession
+            {
+                ElapsedRealSeconds = elapsedRealSeconds,
+                SimTarget = simTarget,
+                MainTarget = mainTarget,
+                SettleReserve = settleReserve,
+                PhaseAEnd = Math.Min(3600.0, mainTarget),
+                Simulated = 0.0,
+                OrigPathBudget = Pathfinder.MaxFreshSearchesPerTick,
+                BeforeShrimp = Shrimp.Count,
+                BeforeActiveBldgs = CountActiveBuildings(),
+                BeforeWw = Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface),
+                WasCleared = IsStageCleared,
+                MacroPhase = 0
+            };
+        }
+
+        public bool StepOfflineProgress(int maxTicksThisSlice = 600)
+        {
+            var s = _offlineSession;
+            if (s == null || s.Finished) return true;
+            if (maxTicksThisSlice <= 0) maxTicksThisSlice = 1;
+
+            int ticksUsed = 0;
             try
             {
-                double phaseAEnd = Math.Min(3600.0, mainTarget);
-                Pathfinder.MaxFreshSearchesPerTick = Math.Max(origBudget, origBudget * 2);
-                while (simulated + 0.001 < phaseAEnd)
+                while (ticksUsed < maxTicksThisSlice)
                 {
-                    float step = (float)Math.Min(0.20, phaseAEnd - simulated);
-                    if (step < 0.001f) break;
-                    Tick(step);
-                    simulated += step;
-                    totalSteps++;
-                }
-
-                // Phase B: Hours 2..24 use 30s real-sim calibration + 300s macro chunks
-                Pathfinder.MaxFreshSearchesPerTick = Math.Max(origBudget, origBudget * 5);
-                while (simulated + 0.001 < mainTarget)
-                {
-                    double blockTotal = Math.Min(3600.0, mainTarget - simulated);
-                    if (blockTotal <= 300.0)
+                    if (s.MacroPhase == 0)
                     {
-                        while (simulated + 0.001 < mainTarget)
+                        if (s.Simulated + 0.001 < s.PhaseAEnd)
                         {
-                            float step = (float)Math.Min(0.5, mainTarget - simulated);
-                            if (step < 0.001f) break;
+                            Pathfinder.MaxFreshSearchesPerTick = Math.Max(s.OrigPathBudget, s.OrigPathBudget * 2);
+                            float step = (float)Math.Min(0.20, s.PhaseAEnd - s.Simulated);
+                            if (step < 0.001f) { s.Simulated = s.PhaseAEnd; continue; }
                             Tick(step);
-                            simulated += step;
-                            totalSteps++;
+                            s.Simulated += step;
+                            s.TotalSteps++;
+                            ticksUsed++;
                         }
-                        break;
+                        else if (s.Simulated + 0.001 < s.MainTarget)
+                        {
+                            Pathfinder.MaxFreshSearchesPerTick = Math.Max(s.OrigPathBudget, s.OrigPathBudget * 5);
+                            double blockTotal = Math.Min(3600.0, s.MainTarget - s.Simulated);
+                            if (blockTotal <= 300.0)
+                            {
+                                float step = (float)Math.Min(0.5, s.MainTarget - s.Simulated);
+                                if (step < 0.001f) { s.Simulated = s.MainTarget; continue; }
+                                Tick(step);
+                                s.Simulated += step;
+                                s.TotalSteps++;
+                                ticksUsed++;
+                            }
+                            else
+                            {
+                                s.SampleStartProd = new Dictionary<string, int>();
+                                s.SampleStartCons = new Dictionary<string, int>();
+                                foreach (var kv in FlowStats)
+                                {
+                                    s.SampleStartProd[kv.Key] = kv.Value.Gathered + kv.Value.Processed;
+                                    s.SampleStartCons[kv.Key] = kv.Value.Consumed;
+                                }
+                                s.BlockRemain = blockTotal;
+                                s.SampleTicksLeft = 60;
+                                s.MacroPhase = 1;
+                            }
+                        }
+                        else
+                        {
+                            s.SettleTicksLeft = s.SettleReserve > 0.0 ? 60 : 0;
+                            s.MacroPhase = 3;
+                        }
                     }
-
-                    // 30s real-sim calibration sample at 0.5s step
-                    const float sampleSec = 30f;
-                    var sampleStartProd = new Dictionary<string, int>();
-                    var sampleStartCons = new Dictionary<string, int>();
-                    foreach (var kv in FlowStats)
+                    else if (s.MacroPhase == 1)
                     {
-                        sampleStartProd[kv.Key] = kv.Value.Gathered + kv.Value.Processed;
-                        sampleStartCons[kv.Key] = kv.Value.Consumed;
+                        if (s.SampleTicksLeft > 0)
+                        {
+                            Pathfinder.MaxFreshSearchesPerTick = Math.Max(s.OrigPathBudget, s.OrigPathBudget * 5);
+                            Tick(0.5f);
+                            s.Simulated += 0.5;
+                            s.TotalSteps++;
+                            s.SampleTicksLeft--;
+                            ticksUsed++;
+                        }
+                        else
+                        {
+                            const float sampleSec = 30f;
+                            s.ProdRatesPerSec = new Dictionary<string, float>();
+                            foreach (var r in Config.ResourceOrder)
+                            {
+                                FlowStats.TryGetValue(r.id, out var rec);
+                                int p0 = s.SampleStartProd.TryGetValue(r.id, out int sp0) ? sp0 : 0;
+                                int c0 = s.SampleStartCons.TryGetValue(r.id, out int sc0) ? sc0 : 0;
+                                int produced = Math.Max(0, (rec != null ? rec.Gathered + rec.Processed : 0) - p0);
+                                int consumed = Math.Max(0, (rec != null ? rec.Consumed : 0) - c0);
+                                s.ProdRatesPerSec[r.id] = Math.Max(0f, (produced - consumed * 0.45f) / sampleSec);
+                            }
+                            s.MacroRemain = (float)(s.BlockRemain - sampleSec);
+                            s.MaxMacroChunks = 64;
+                            s.MacroPhase = 2;
+                        }
                     }
-
-                    for (int i = 0; i < 60; i++)
+                    else if (s.MacroPhase == 2)
                     {
-                        Tick(0.5f);
-                        totalSteps++;
+                        if (s.MacroRemain > 0.01f && s.MaxMacroChunks-- > 0)
+                        {
+                            float curChunk = Math.Min(300f, s.MacroRemain);
+                            AdvanceMacroChunk(curChunk, s.ProdRatesPerSec);
+                            s.MacroRemain -= curChunk;
+                            s.Simulated += curChunk;
+                            s.TotalSteps++;
+                            ticksUsed++;
+                        }
+                        else
+                        {
+                            s.MacroPhase = 0;
+                        }
                     }
-                    simulated += sampleSec;
-
-                    float macroRemain = (float)(blockTotal - sampleSec);
-                    var prodRatesPerSec = new Dictionary<string, float>();
-                    foreach (var r in Config.ResourceOrder)
+                    else if (s.MacroPhase == 3)
                     {
-                        FlowStats.TryGetValue(r.id, out var rec);
-                        int p0 = sampleStartProd.TryGetValue(r.id, out int sp0) ? sp0 : 0;
-                        int c0 = sampleStartCons.TryGetValue(r.id, out int sc0) ? sc0 : 0;
-                        int produced = Math.Max(0, (rec != null ? rec.Gathered + rec.Processed : 0) - p0);
-                        int consumed = Math.Max(0, (rec != null ? rec.Consumed : 0) - c0);
-                        prodRatesPerSec[r.id] = Math.Max(0f, (produced - consumed * 0.45f) / sampleSec);
-                    }
-
-                    float chunk = 300f;
-                    int maxChunks = 64;
-                    while (macroRemain > 0.01f && maxChunks-- > 0)
-                    {
-                        float curChunk = Math.Min(chunk, macroRemain);
-                        AdvanceMacroChunk(curChunk, prodRatesPerSec);
-                        macroRemain -= curChunk;
-                        simulated += curChunk;
-                        totalSteps++;
-                    }
-                }
-
-                // Final 30s settle window (already reserved out of mainTarget) so paths & visuals settle at exact simTarget
-                if (settleReserve > 0.0)
-                {
-                    for (int i = 0; i < 60; i++)
-                    {
-                        Tick(0.5f);
-                        simulated += 0.5;
-                        totalSteps++;
+                        if (s.SettleTicksLeft > 0)
+                        {
+                            Pathfinder.MaxFreshSearchesPerTick = Math.Max(s.OrigPathBudget, s.OrigPathBudget * 5);
+                            Tick(0.5f);
+                            s.Simulated += 0.5;
+                            s.TotalSteps++;
+                            s.SettleTicksLeft--;
+                            ticksUsed++;
+                        }
+                        else
+                        {
+                            FinalizeOfflineSession(s);
+                            return true;
+                        }
                     }
                 }
             }
-            finally
+            catch
             {
-                Pathfinder.MaxFreshSearchesPerTick = origBudget;
+                Pathfinder.MaxFreshSearchesPerTick = s.OrigPathBudget;
+                s.Finished = true;
+                throw;
             }
 
-            int bornDelta = Math.Max(0, Shrimp.Count - beforeShrimp);
-            int bldgDelta = Math.Max(0, CountActiveBuildings() - beforeActiveBldgs);
-            int wwDelta = Math.Max(0, Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface) - beforeWw);
+            return false;
+        }
+
+        private void FinalizeOfflineSession(OfflineProgressSession s)
+        {
+            Pathfinder.MaxFreshSearchesPerTick = s.OrigPathBudget;
+            s.Finished = true;
+
+            int bornDelta = Math.Max(0, Shrimp.Count - s.BeforeShrimp);
+            int bldgDelta = Math.Max(0, CountActiveBuildings() - s.BeforeActiveBldgs);
+            int wwDelta = Math.Max(0, Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface) - s.BeforeWw);
 
             LastOfflineSummary = new OfflineProgressSummary
             {
-                ElapsedRealSeconds = elapsedRealSeconds,
-                SimulatedSeconds = (float)simulated,
+                ElapsedRealSeconds = s.ElapsedRealSeconds,
+                SimulatedSeconds = (float)s.Simulated,
                 ShrimpBorn = bornDelta,
                 BuildingsCompleted = bldgDelta,
                 WaterwaysBuilt = wwDelta,
-                StageClearedDuringOffline = !wasCleared && IsStageCleared
+                StageClearedDuringOffline = !s.WasCleared && IsStageCleared
             };
 
-            if (simulated >= 60f && (bornDelta > 0 || bldgDelta > 0 || wwDelta > 0))
-                AddEventLog($"不在復帰 ({Mathf.RoundToInt((float)simulated / 60f)}分): 誕生+{bornDelta}, 建物+{bldgDelta}, 水路+{wwDelta}");
+            if (s.Simulated >= 60f && (bornDelta > 0 || bldgDelta > 0 || wwDelta > 0))
+                AddEventLog($"不在復帰 ({Mathf.RoundToInt((float)s.Simulated / 60f)}分): 誕生+{bornDelta}, 建物+{bldgDelta}, 水路+{wwDelta}");
+        }
 
-            return totalSteps;
+        public int ApplyOfflineProgress(double elapsedRealSeconds)
+        {
+            BeginOfflineProgress(elapsedRealSeconds);
+            if (_offlineSession == null) return 0;
+            while (!StepOfflineProgress(int.MaxValue)) { }
+            return _offlineSession.TotalSteps;
         }
 
         private void AdvanceSimClock(float dt)
@@ -869,6 +1221,41 @@ namespace EbiHakoniwa.Simulation
                     ClearHoldProgressSec = 0f;
                 }
             }
+
+            if (IsStageCleared)
+                EvaluatePostClearMilestones();
+        }
+
+        private void EvaluatePostClearMilestones()
+        {
+            if (!ClaimedColonyMilestones.Contains("rank_canal_town") &&
+                Shrimp.Count >= 35 &&
+                AverageSatisfaction >= 85f &&
+                Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface) >= 40)
+            {
+                ClaimedColonyMilestones.Add("rank_canal_town");
+                AddEventLog("★目標達成「賑わいの水郷」！自動人口上限が +10 拡張されました");
+            }
+
+            if (!ClaimedColonyMilestones.Contains("rank_harmony_village") &&
+                CountCloseFriendPairs() >= 5 &&
+                CountActiveDecorations() >= 3 &&
+                AverageSatisfaction >= 90f)
+            {
+                ClaimedColonyMilestones.Add("rank_harmony_village");
+                AddEventLog("★目標達成「仲良しコロニー」！自動人口上限がさらに +10 拡張されました");
+            }
+
+            if (!ClaimedColonyMilestones.Contains("rank_shrimp_utopia") &&
+                Shrimp.Count >= 55 &&
+                Upgrades.UnlockedIds.Count >= 10 &&
+                AverageSatisfaction >= 92f)
+            {
+                ClaimedColonyMilestones.Add("rank_shrimp_utopia");
+                AddEventLog("★★最終称号「えびの理想郷」達成！ころも水郷の村は永遠の繁栄を迎えました");
+                for (int i = 0; i < Shrimp.Count; i++)
+                    Shrimp[i].AddMilestoneMemory(Day, "utopia", "えびの理想郷の仲間として祝福された");
+            }
         }
 
         private float ComputeComfortCeiling(ShrimpAgent s) =>
@@ -898,12 +1285,13 @@ namespace EbiHakoniwa.Simulation
                 : 0f;
             float restBonus = restCnt > 0 ? 5f * Mathf.Clamp01((restCnt * 18f) / pop) : 0f;
             float recBonus = recCnt > 0 ? 8f * Mathf.Clamp01((recCnt * 18f) / pop) : 0f;
+            float decorBonus = Mathf.Min(6f, CountActiveDecorations() * 1.0f);
             float upgBonus = mods.SatisfactionBonus;
             float traitBonus = 0f;
             if (s.Personality == ShrimpPersonality.Relaxed) traitBonus += 4f;
             if (s.Personality == ShrimpPersonality.Foodie && s.LastMealQuality == 2) traitBonus += 4f;
 
-            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + upgBonus + traitBonus, 25f, 100f);
+            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + decorBonus + upgBonus + traitBonus, 25f, 100f);
         }
 
         private int CountActiveBuildingsByDef(string defId)
@@ -2277,8 +2665,8 @@ namespace EbiHakoniwa.Simulation
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
             for (int attempt = 0; attempt < 5; attempt++)
             {
-                int gx = Mathf.Clamp(start.x + _rng.Next(-5, 6), 4, Map.Width - 5);
-                int gy = Mathf.Clamp(start.y + _rng.Next(-5, 6), 4, Map.Height - 5);
+                int gx = Mathf.Clamp(start.x + NextRngRange(-5, 6), 4, Map.Width - 5);
+                int gy = Mathf.Clamp(start.y + NextRngRange(-5, 6), 4, Map.Height - 5);
                 if (!Map.GetTile(gx, gy).IsWalkable) continue;
                 if (Pathfinder.FindPath(start, new Vector2Int(gx, gy), s.Path))
                 {
@@ -2313,6 +2701,8 @@ namespace EbiHakoniwa.Simulation
                 nextShrimpId = _nextShrimpId,
                 nextOrderId = Factory.NextOrderId,
                 totalProducedCount = Factory.TotalProducedCount,
+                aiStartCursor = _aiStartCursor,
+                rngState = _rngState,
                 automationPolicy = new AutomationPolicy
                 {
                     AllowAutoBuild = Policy.AllowAutoBuild,
@@ -2329,14 +2719,15 @@ namespace EbiHakoniwa.Simulation
                 {
                     var cur = Map.GetTile(x, y);
                     var bas = baseline.GetTile(x, y);
-                    if (cur.Terrain != bas.Terrain || cur.ResourceRemaining != bas.ResourceRemaining)
+                    if (cur.Terrain != bas.Terrain || cur.ResourceRemaining != bas.ResourceRemaining || cur.ResourceRegenTimer > 0.01f)
                     {
                         data.tileOverrides.Add(new SavedTileOverride
                         {
                             x = x,
                             y = y,
                             terrain = (int)cur.Terrain,
-                            remaining = cur.ResourceRemaining
+                            remaining = cur.ResourceRemaining,
+                            regenTimer = cur.ResourceRegenTimer
                         });
                     }
                     foreach (WaterwayLayer layer in new[] { WaterwayLayer.Underground, WaterwayLayer.Surface, WaterwayLayer.Elevated })
@@ -2344,11 +2735,16 @@ namespace EbiHakoniwa.Simulation
                         if (Map.Waterways.HasWaterway(x, y, layer))
                             data.waterways.Add(new SavedWaterwayTile { x = x, y = y, layer = (int)layer });
                     }
+                    float heat = Map.Waterways.GetOffRoadHeat(x, y);
+                    if (heat > 0.05f)
+                        data.offRoadHeat.Add(new SavedHeatTile { x = x, y = y, heat = heat });
                 }
             }
 
             foreach (string upgId in Upgrades.UnlockedIds)
                 data.unlockedUpgrades.Add(upgId);
+            foreach (string msId in ClaimedColonyMilestones)
+                data.claimedColonyMilestones.Add(msId);
 
             foreach (var b in Buildings)
             {
@@ -2383,6 +2779,21 @@ namespace EbiHakoniwa.Simulation
                         affinity = s.Friendships[fi].Affinity
                     });
                 }
+                var savedMilestones = new List<SavedMilestoneEntry>(s.MilestoneMemories.Count);
+                for (int mi = 0; mi < s.MilestoneMemories.Count; mi++)
+                {
+                    string mKey = mi < s.MilestoneKeys.Count ? s.MilestoneKeys[mi] : string.Empty;
+                    savedMilestones.Add(new SavedMilestoneEntry { key = mKey, text = s.MilestoneMemories[mi] });
+                }
+                var packedPath = new List<int>(s.Path.Count);
+                for (int pi = 0; pi < s.Path.Count; pi++)
+                    packedPath.Add(s.Path[pi].y * 1024 + s.Path[pi].x);
+                int reservedAmt = 0;
+                if (s.ActivityState == ShrimpActivityState.MovingToPickup && s.TargetBuildingId >= 0 && !string.IsNullOrEmpty(s.PendingResourceId))
+                    reservedAmt = Reservations.GetShrimpStockReservation(s.TargetBuildingId, s.PendingResourceId, s.Id);
+                else if (s.ActivityState == ShrimpActivityState.MovingToEat && s.PendingAmount > 0 && !string.IsNullOrEmpty(s.PendingResourceId))
+                    reservedAmt = Reservations.GetShrimpStockReservation(s.PendingAmount, s.PendingResourceId, s.Id);
+
                 data.shrimp.Add(new SavedShrimpData
                 {
                     id = s.Id,
@@ -2399,6 +2810,7 @@ namespace EbiHakoniwa.Simulation
                     targetTileY = s.TargetTile.y,
                     pendingResourceId = s.PendingResourceId,
                     pendingAmount = s.PendingAmount,
+                    reservedStockAmount = reservedAmt,
                     actionTimer = s.ActionTimer,
                     statusText = s.StatusText,
                     carriedResourceId = s.CarriedResourceId,
@@ -2412,8 +2824,18 @@ namespace EbiHakoniwa.Simulation
                     currentLayer = (int)s.CurrentLayer,
                     happiness = s.Happiness,
                     workSkill = s.WorkSkill,
+                    currentSocialKind = (int)s.CurrentSocialKind,
+                    socialTargetShrimpId = s.SocialTargetShrimpId,
+                    socialCooldown = s.SocialCooldown,
+                    roleActionCooldown = s.RoleActionCooldown,
+                    idleWaitTimer = s.IdleWaitTimer,
+                    stuckTimer = s.StuckTimer,
+                    isFavorite = s.IsFavorite,
+                    pathPacked = packedPath,
+                    pathIndex = s.PathIndex,
                     memories = new List<string>(s.Memories),
                     milestoneMemories = new List<string>(s.MilestoneMemories),
+                    milestoneEntries = savedMilestones,
                     friendships = savedFriends
                 });
             }
@@ -2462,8 +2884,28 @@ namespace EbiHakoniwa.Simulation
             if (data.tileOverrides != null)
             {
                 foreach (var ov in data.tileOverrides)
-                    Map.SetTerrain(ov.x, ov.y, (TerrainType)ov.terrain, ov.remaining);
+                    Map.SetTerrain(ov.x, ov.y, (TerrainType)ov.terrain, ov.remaining, ov.regenTimer);
                 Map.RebuildNodeIndices();
+            }
+
+            if (data.offRoadHeat != null)
+            {
+                for (int i = 0; i < data.offRoadHeat.Count; i++)
+                {
+                    var ht = data.offRoadHeat[i];
+                    if (ht != null)
+                        Map.Waterways.SetOffRoadHeat(ht.x, ht.y, ht.heat);
+                }
+            }
+
+            ClaimedColonyMilestones.Clear();
+            if (data.claimedColonyMilestones != null)
+            {
+                for (int i = 0; i < data.claimedColonyMilestones.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(data.claimedColonyMilestones[i]))
+                        ClaimedColonyMilestones.Add(data.claimedColonyMilestones[i]);
+                }
             }
 
             if (data.schemaVersion >= 2 && data.waterways != null)
@@ -2548,15 +2990,41 @@ namespace EbiHakoniwa.Simulation
                     CurrentLayer = (WaterwayLayer)ss.currentLayer,
                     Happiness = ss.happiness,
                     WorkSkill = ss.workSkill > 0f ? ss.workSkill : 1.0f,
-                    ActivityState = ss.isImmobilized ? ShrimpActivityState.Immobilized : (ShrimpActivityState)ss.activityState,
-                    IdleWaitTimer = 0.05f
+                    CurrentSocialKind = (SocialActivityKind)ss.currentSocialKind,
+                    SocialTargetShrimpId = ss.socialTargetShrimpId,
+                    SocialCooldown = ss.socialCooldown,
+                    RoleActionCooldown = ss.roleActionCooldown,
+                    IdleWaitTimer = ss.idleWaitTimer,
+                    StuckTimer = ss.stuckTimer,
+                    IsFavorite = ss.isFavorite,
+                    ActivityState = ss.isImmobilized ? ShrimpActivityState.Immobilized : (ShrimpActivityState)ss.activityState
                 };
+                if (ss.pathPacked != null && ss.pathPacked.Count > 0)
+                {
+                    for (int pi = 0; pi < ss.pathPacked.Count; pi++)
+                    {
+                        int packed = ss.pathPacked[pi];
+                        int px = packed % 1024;
+                        int py = packed / 1024;
+                        agent.Path.Add(new Vector2Int(px, py));
+                    }
+                    agent.PathIndex = Mathf.Clamp(ss.pathIndex, 0, Math.Max(0, agent.Path.Count - 1));
+                }
                 if (ss.memories != null)
                 {
                     for (int m = 0; m < ss.memories.Count; m++)
                         agent.Memories.Add(ss.memories[m]);
                 }
-                if (ss.milestoneMemories != null)
+                if (ss.milestoneEntries != null && ss.milestoneEntries.Count > 0)
+                {
+                    for (int m = 0; m < ss.milestoneEntries.Count; m++)
+                    {
+                        var me = ss.milestoneEntries[m];
+                        if (me != null)
+                            agent.RestoreMilestoneEntry(me.key, me.text);
+                    }
+                }
+                else if (ss.milestoneMemories != null)
                 {
                     for (int m = 0; m < ss.milestoneMemories.Count; m++)
                         agent.RestoreMilestoneMemory(ss.milestoneMemories[m]);
@@ -2570,9 +3038,24 @@ namespace EbiHakoniwa.Simulation
                             agent.Friendships.Add(new ShrimpFriendship { PartnerId = f.partnerId, Affinity = Mathf.Clamp(f.affinity, 0, 100) });
                     }
                 }
-                RestoreShrimpStateAfterLoad(agent);
                 Shrimp.Add(agent);
                 _shrimpById[agent.Id] = agent;
+            }
+
+            // Second pass: restore active reservations & fallback paths with full shrimp registry & boosted path budget
+            int origBudget = Pathfinder.MaxFreshSearchesPerTick;
+            try
+            {
+                Pathfinder.MaxFreshSearchesPerTick = Math.Max(origBudget, Math.Max(256, Shrimp.Count * 2));
+                for (int i = 0; i < Shrimp.Count; i++)
+                {
+                    int resAmt = i < data.shrimp.Count && data.shrimp[i] != null ? data.shrimp[i].reservedStockAmount : 0;
+                    RestoreShrimpStateAfterLoad(Shrimp[i], resAmt);
+                }
+            }
+            finally
+            {
+                Pathfinder.MaxFreshSearchesPerTick = origBudget;
             }
 
             Factory.Queue.Clear();
@@ -2608,6 +3091,9 @@ namespace EbiHakoniwa.Simulation
                 : (data.simSpeed > 0f ? data.simSpeed : 1.0f);
             _nextBuildingId = Math.Max(1, data.nextBuildingId);
             _nextShrimpId = Math.Max(1, data.nextShrimpId);
+            _aiStartCursor = Shrimp.Count > 0 ? Mathf.Clamp(data.aiStartCursor, 0, Shrimp.Count - 1) : 0;
+            _rngState = data.rngState != 0u ? data.rngState : 2026u;
+            BuildingLayoutVersion++;
 
             EventLog.Clear();
             if (data.eventLog != null)
@@ -2617,7 +3103,7 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
-        private void RestoreShrimpStateAfterLoad(ShrimpAgent s)
+        private void RestoreShrimpStateAfterLoad(ShrimpAgent s, int savedReservedStock = 0)
         {
             if (s.IsImmobilized)
             {
@@ -2628,14 +3114,33 @@ namespace EbiHakoniwa.Simulation
 
             switch (s.ActivityState)
             {
+                case ShrimpActivityState.Idle:
+                    s.Motion = ShrimpMotion.Idle;
+                    break;
+
+                case ShrimpActivityState.Wandering:
+                    if (s.Path.Count > 0 && s.PathIndex < s.Path.Count)
+                        s.Motion = ShrimpMotion.Walk;
+                    else
+                    {
+                        s.ActivityState = ShrimpActivityState.Idle;
+                        s.Motion = ShrimpMotion.Idle;
+                    }
+                    break;
+
                 case ShrimpActivityState.MovingToGatherNode:
                     if (s.TargetTile.x >= 0 && Map.InBounds(s.TargetTile.x, s.TargetTile.y))
                     {
+                        Reservations.TryReserveTileNode(s.TargetTile, s.Id, 1, Map.Width);
+                        if (s.Path.Count > 0 && s.PathIndex < s.Path.Count)
+                        {
+                            s.Motion = s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk;
+                            return;
+                        }
                         Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
                         var adj = Pathfinder.FindNearestWalkableAdjacent(s.TargetTile, start);
                         if (adj.HasValue && Pathfinder.FindPath(start, adj.Value, s.Path))
                         {
-                            Reservations.TryReserveTileNode(s.TargetTile, s.Id, 1, Map.Width);
                             s.PathIndex = 0;
                             s.Motion = s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk;
                             return;
@@ -2662,10 +3167,47 @@ namespace EbiHakoniwa.Simulation
                 case ShrimpActivityState.MovingToRecreation:
                 {
                     var b = GetBuilding(s.TargetBuildingId);
-                    if (b == null || !TryStartPathToBuilding(s, b, s.ActivityState, s.StatusText))
+                    if (b == null)
+                    {
                         ResetToIdle(s, "移動再開");
-                    else
+                        break;
+                    }
+                    // Re-establish target resource or slot reservation across save/load
+                    if (s.ActivityState == ShrimpActivityState.MovingToPickup && !string.IsNullOrEmpty(s.PendingResourceId))
+                    {
+                        int desired = savedReservedStock > 0 ? savedReservedStock : GetCarryCapacity(s);
+                        int take = Math.Min(desired, b.GetStored(s.PendingResourceId));
+                        if (take > 0) Reservations.TryReserveStock(b.InstanceId, s.PendingResourceId, s.Id, take, b.GetStored(s.PendingResourceId));
+                    }
+                    else if (s.ActivityState == ShrimpActivityState.MovingToEat && s.PendingResourceId != "wild_forage" && s.PendingAmount > 0)
+                    {
+                        var wh = GetBuilding(s.PendingAmount);
+                        if (wh != null && !string.IsNullOrEmpty(s.PendingResourceId))
+                        {
+                            int eatAmt = savedReservedStock > 0 ? savedReservedStock : 1;
+                            Reservations.TryReserveStock(wh.InstanceId, s.PendingResourceId, s.Id, eatAmt, wh.GetStored(s.PendingResourceId));
+                        }
+                    }
+                    else if (s.ActivityState == ShrimpActivityState.MovingToBuildSite)
+                    {
+                        Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, 2);
+                    }
+                    else if (s.ActivityState == ShrimpActivityState.MovingToProcess ||
+                             s.ActivityState == ShrimpActivityState.MovingToSleep ||
+                             s.ActivityState == ShrimpActivityState.MovingToRecreation)
+                    {
+                        int cap = Config.Buildings.TryGetValue(b.DefId, out var bdef)
+                            ? Math.Max(1, s.ActivityState == ShrimpActivityState.MovingToProcess ? bdef.maxWorkers : bdef.userCapacity)
+                            : 2;
+                        Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, cap);
+                    }
+
+                    if (s.Path.Count > 0 && s.PathIndex < s.Path.Count)
                         s.Motion = s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk;
+                    else if (TryStartPathToBuilding(s, b, s.ActivityState, s.StatusText))
+                        s.Motion = s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk;
+                    else
+                        ResetToIdle(s, "移動再開");
                     break;
                 }
 
@@ -2675,8 +3217,13 @@ namespace EbiHakoniwa.Simulation
                     var b = GetBuilding(s.TargetBuildingId);
                     if (b != null)
                     {
-                        Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, 4);
-                        s.Motion = ShrimpMotion.Build;
+                        int cap = s.ActivityState == ShrimpActivityState.Building
+                            ? 2
+                            : (Config.Buildings.TryGetValue(b.DefId, out var bdef) ? Math.Max(1, bdef.maxWorkers) : 2);
+                        Config.Buildings.TryGetValue(b.DefId, out var bdef2);
+                        Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, cap);
+                        s.Motion = s.ActivityState == ShrimpActivityState.Building ? ShrimpMotion.Build :
+                                   (bdef2 != null && bdef2.category == "gather" ? ShrimpMotion.Gather : ShrimpMotion.Build);
                     }
                     else ResetToIdle(s, "作業再開");
                     break;
@@ -2692,17 +3239,42 @@ namespace EbiHakoniwa.Simulation
 
                 case ShrimpActivityState.Recreating:
                     s.Motion = ShrimpMotion.Idle;
-                    if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("娯楽"))
-                        s.CurrentSocialKind = SocialActivityKind.FacilityRecreation;
-                    else if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("励ま"))
-                        s.CurrentSocialKind = SocialActivityKind.CaretakerHelp;
-                    else
-                        s.CurrentSocialKind = SocialActivityKind.PeerChat;
+                    if (s.CurrentSocialKind == SocialActivityKind.None)
+                    {
+                        if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("娯楽"))
+                            s.CurrentSocialKind = SocialActivityKind.FacilityRecreation;
+                        else if (!string.IsNullOrEmpty(s.StatusText) && s.StatusText.Contains("励ま"))
+                            s.CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+                        else
+                            s.CurrentSocialKind = SocialActivityKind.PeerChat;
+                    }
                     break;
 
                 case ShrimpActivityState.MovingToSocial:
-                    ResetToIdle(s, "交流再開");
+                {
+                    var target = GetShrimp(s.SocialTargetShrimpId);
+                    if (target != null && s.Path.Count > 0 && s.PathIndex < s.Path.Count)
+                    {
+                        s.Motion = ShrimpMotion.Walk;
+                    }
+                    else if (target != null)
+                    {
+                        Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
+                        Vector2Int tgt = new Vector2Int(Mathf.RoundToInt(target.GridPos.x), Mathf.RoundToInt(target.GridPos.y));
+                        var adj = Pathfinder.FindNearestWalkableAdjacent(tgt, start);
+                        if (adj.HasValue && Pathfinder.FindPath(start, adj.Value, s.Path))
+                        {
+                            s.PathIndex = 0;
+                            s.Motion = ShrimpMotion.Walk;
+                        }
+                        else ResetToIdle(s, "交流再開");
+                    }
+                    else
+                    {
+                        ResetToIdle(s, "交流再開");
+                    }
                     break;
+                }
 
                 default:
                     s.ActivityState = ShrimpActivityState.Idle;

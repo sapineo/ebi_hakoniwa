@@ -19,6 +19,7 @@ namespace EbiHakoniwa.Simulation
         public int y;
         public int terrain;
         public int remaining;
+        public float regenTimer;
     }
 
     [Serializable]
@@ -47,6 +48,21 @@ namespace EbiHakoniwa.Simulation
     }
 
     [Serializable]
+    public class SavedMilestoneEntry
+    {
+        public string key;
+        public string text;
+    }
+
+    [Serializable]
+    public class SavedHeatTile
+    {
+        public int x;
+        public int y;
+        public float heat;
+    }
+
+    [Serializable]
     public class SavedFriendshipData
     {
         public int partnerId;
@@ -70,6 +86,7 @@ namespace EbiHakoniwa.Simulation
         public int targetTileY = -1;
         public string pendingResourceId;
         public int pendingAmount;
+        public int reservedStockAmount;
         public float actionTimer;
         public string statusText;
         public string carriedResourceId;
@@ -83,8 +100,18 @@ namespace EbiHakoniwa.Simulation
         public int currentLayer;
         public float happiness;
         public float workSkill;
+        public int currentSocialKind;
+        public int socialTargetShrimpId = -1;
+        public float socialCooldown;
+        public float roleActionCooldown;
+        public float idleWaitTimer;
+        public float stuckTimer;
+        public bool isFavorite;
+        public List<int> pathPacked = new List<int>();
+        public int pathIndex;
         public List<string> memories = new List<string>();
         public List<string> milestoneMemories = new List<string>();
+        public List<SavedMilestoneEntry> milestoneEntries = new List<SavedMilestoneEntry>();
         public List<SavedFriendshipData> friendships = new List<SavedFriendshipData>();
     }
 
@@ -127,11 +154,15 @@ namespace EbiHakoniwa.Simulation
         public int nextShrimpId;
         public int nextOrderId;
         public int totalProducedCount;
+        public int aiStartCursor;
+        public uint rngState = 2026u;
         public AutomationPolicy automationPolicy = new AutomationPolicy();
 
         public List<SavedTileOverride> tileOverrides = new List<SavedTileOverride>();
         public List<SavedWaterwayTile> waterways = new List<SavedWaterwayTile>();
+        public List<SavedHeatTile> offRoadHeat = new List<SavedHeatTile>();
         public List<string> unlockedUpgrades = new List<string>();
+        public List<string> claimedColonyMilestones = new List<string>();
         public List<SavedBuildingData> buildings = new List<SavedBuildingData>();
         public List<SavedShrimpData> shrimp = new List<SavedShrimpData>();
         public List<FactoryOrder> factoryOrders = new List<FactoryOrder>();

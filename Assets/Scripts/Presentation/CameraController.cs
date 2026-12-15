@@ -26,6 +26,9 @@ namespace EbiHakoniwa.Presentation
         private const float TapThresholdPx = 12f;
 
         public string ActiveBuildDefId { get; private set; }
+        public int ActiveRelocateBuildingId { get; private set; } = -1;
+        public bool IsRelocateMode => ActiveRelocateBuildingId >= 0;
+        public int FollowShrimpId { get; private set; } = -1;
         public Vector2Int PreviewTile { get; private set; } = new Vector2Int(32, 32);
         public bool IsBuildMode => !string.IsNullOrEmpty(ActiveBuildDefId);
         public bool IsWaterwayMode { get; private set; }
@@ -57,6 +60,7 @@ namespace EbiHakoniwa.Presentation
         public void EnterBuildMode(string buildingDefId)
         {
             ExitWaterwayMode();
+            ActiveRelocateBuildingId = -1;
             ActiveBuildDefId = buildingDefId;
             Vector2 centerGrid = IsoMath.WorldToGrid(_cam.transform.position);
             PreviewTile = new Vector2Int(
@@ -65,10 +69,32 @@ namespace EbiHakoniwa.Presentation
             UpdateBuildPreviewVisual();
         }
 
+        public void EnterRelocateMode(int buildingId)
+        {
+            var b = _sim.GetBuilding(buildingId);
+            if (b == null || b.State != BuildingState.Active) return;
+            ExitWaterwayMode();
+            ActiveRelocateBuildingId = buildingId;
+            ActiveBuildDefId = b.DefId;
+            PreviewTile = new Vector2Int(b.GridX, b.GridY);
+            UpdateBuildPreviewVisual();
+        }
+
         public void ExitBuildMode()
         {
             ActiveBuildDefId = null;
+            ActiveRelocateBuildingId = -1;
             _renderer.SetBuildPreview(null, 0, 0, false, false);
+        }
+
+        public void SetFollowShrimp(int shrimpId)
+        {
+            FollowShrimpId = shrimpId;
+        }
+
+        public void ClearFollowShrimp()
+        {
+            FollowShrimpId = -1;
         }
 
         public void EnterWaterwayMode(bool removeMode = false)
@@ -94,7 +120,9 @@ namespace EbiHakoniwa.Presentation
         {
             if (!IsBuildMode) return false;
             if (!_sim.Config.Buildings.TryGetValue(ActiveBuildDefId, out var def)) return false;
-            return _sim.Map.CanPlaceBuilding(PreviewTile.x, PreviewTile.y, def.width, def.height);
+            return IsRelocateMode
+                ? _sim.Map.CanPlaceBuildingIgnoring(PreviewTile.x, PreviewTile.y, def.width, def.height, ActiveRelocateBuildingId)
+                : _sim.Map.CanPlaceBuilding(PreviewTile.x, PreviewTile.y, def.width, def.height);
         }
 
         private void Update()
@@ -113,10 +141,28 @@ namespace EbiHakoniwa.Presentation
             if (Input.touchCount == 1)
             {
                 HandleSingleTouch(Input.GetTouch(0));
-                return;
+            }
+            else
+            {
+                HandleMouseInput();
             }
 
-            HandleMouseInput();
+            if (FollowShrimpId >= 0)
+            {
+                var target = _sim.GetShrimp(FollowShrimpId);
+                if (target != null)
+                {
+                    Vector2 wp = IsoMath.GridToWorld(target.GridPos);
+                    Vector3 cur = _cam.transform.position;
+                    Vector3 next = Vector3.Lerp(cur, new Vector3(wp.x, wp.y, -10f), Mathf.Min(1f, Time.unscaledDeltaTime * 8f));
+                    _cam.transform.position = next;
+                    ClampCameraToMap();
+                }
+                else
+                {
+                    FollowShrimpId = -1;
+                }
+            }
         }
 
         private void HandleKeyboardPanAndZoom()
@@ -125,6 +171,7 @@ namespace EbiHakoniwa.Presentation
             float v = Input.GetAxisRaw("Vertical");
             if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
             {
+                FollowShrimpId = -1;
                 float spd = KeyboardPanSpeed * (_cam.orthographicSize / 6f) * Time.unscaledDeltaTime;
                 _cam.transform.position += new Vector3(h * spd, v * spd, 0f);
                 ClampCameraToMap();
@@ -165,6 +212,7 @@ namespace EbiHakoniwa.Presentation
                     _dragMovedBeyondTap = true;
                 if (_dragMovedBeyondTap)
                 {
+                    FollowShrimpId = -1;
                     Vector3 curWorld = _cam.ScreenToWorldPoint(t.position);
                     _cam.transform.position += (_dragStartWorld - curWorld);
                     ClampCameraToMap();
@@ -202,6 +250,7 @@ namespace EbiHakoniwa.Presentation
                     _dragMovedBeyondTap = true;
                 if (_dragMovedBeyondTap)
                 {
+                    FollowShrimpId = -1;
                     Vector3 curWorld = _cam.ScreenToWorldPoint(mp);
                     _cam.transform.position += (_dragStartWorld - curWorld);
                     ClampCameraToMap();

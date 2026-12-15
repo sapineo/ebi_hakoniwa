@@ -244,10 +244,81 @@ def generate_role_shrimp(manifest: Dict) -> None:
                 )
 
 
+def generate_decor_sprites(manifest: Dict) -> None:
+    bldg_dir = os.path.join(SPRITE_ROOT, "Buildings")
+    os.makedirs(bldg_dir, exist_ok=True)
+
+    # 1. bldg_decor_lantern (Koromo Stone Lantern)
+    im_l = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    dl = ImageDraw.Draw(im_l)
+    dl.ellipse([18, 42, 46, 56], fill=(40, 44, 52, 90))
+    dl.rectangle([26, 38, 38, 48], fill=(148, 152, 160, 255), outline=(48, 52, 60, 255))
+    dl.rectangle([29, 25, 35, 39], fill=(170, 174, 180, 255), outline=(48, 52, 60, 255))
+    dl.rectangle([24, 16, 40, 26], fill=(255, 224, 130, 255), outline=(88, 66, 36, 255))
+    dl.polygon([(20, 17), (32, 8), (44, 17)], fill=(120, 126, 136, 255), outline=(44, 48, 56, 255))
+    p_l = os.path.join(bldg_dir, "bldg_decor_lantern.png")
+    im_l.save(p_l, "PNG")
+
+    # 2. bldg_decor_flowerbed (Waterside Flowerbed)
+    im_f = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    df = ImageDraw.Draw(im_f)
+    df.polygon([(12, 42), (32, 32), (52, 42), (32, 52)], fill=(142, 92, 58, 255), outline=(66, 42, 26, 255))
+    df.polygon([(16, 41), (32, 34), (48, 41), (32, 49)], fill=(66, 148, 72, 255))
+    for fx, fy, col in [(24, 38, (255, 132, 168, 255)), (32, 35, (255, 220, 96, 255)), (40, 39, (255, 156, 98, 255)), (32, 43, (150, 210, 255, 255))]:
+        df.ellipse([fx - 3, fy - 3, fx + 3, fy + 3], fill=col, outline=(70, 40, 50, 255))
+    p_f = os.path.join(bldg_dir, "bldg_decor_flowerbed.png")
+    im_f.save(p_f, "PNG")
+
+    # 3. bldg_decor_statue (Golden Shrimp Statue)
+    im_s = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    ds = ImageDraw.Draw(im_s)
+    ds.ellipse([18, 42, 46, 56], fill=(40, 44, 52, 95))
+    ds.rectangle([22, 36, 42, 48], fill=(168, 174, 184, 255), outline=(54, 58, 68, 255))
+    ds.ellipse([24, 16, 40, 34], fill=(246, 196, 72, 255), outline=(110, 74, 22, 255))
+    ds.polygon([(26, 17), (32, 8), (38, 17)], fill=(255, 228, 128, 255), outline=(110, 74, 22, 255))
+    ds.rectangle([28, 32, 36, 37], fill=(238, 154, 64, 255), outline=(110, 74, 22, 255))
+    p_s = os.path.join(bldg_dir, "bldg_decor_statue.png")
+    im_s.save(p_s, "PNG")
+
+    for lid, fpath in [
+        ("bldg_decor_lantern", p_l),
+        ("bldg_decor_flowerbed", p_f),
+        ("bldg_decor_statue", p_s),
+    ]:
+        rel = os.path.relpath(fpath, PROJECT_ROOT).replace("\\", "/")
+        params = {"bldg_id": lid, "size": [64, 64]}
+        upsert_entry(
+            manifest,
+            {
+                "logical_asset_id": lid,
+                "category": "building",
+                "prototype_image": None,
+                "generator_tool": "local_provisional_placeholder",
+                "generation_params": params,
+                "params_hash": compute_params_hash(params),
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "job_id": f"placeholder_{lid}",
+                "direction": "iso",
+                "motion": "static",
+                "frame_count": 1,
+                "frame_width": 64,
+                "frame_height": 64,
+                "resolution": "64x64",
+                "pivot": {"x": 0.5, "y": 0.25},
+                "file_path": rel,
+                "cost_credits": 0,
+                "validation_result": "ok",
+                "adoption_status": "provisional_placeholder",
+                "is_pixellab_generated": False,
+            },
+        )
+
+
 def main() -> None:
     manifest = load_manifest()
     generate_waterway_tiles(manifest)
     generate_stage1_fx(manifest)
+    generate_decor_sprites(manifest)
     generate_role_shrimp(manifest)
     save_manifests(manifest)
     items = manifest.get("assets", [])

@@ -291,6 +291,93 @@ namespace EbiHakoniwa.Presentation
             SyncShrimp(minX, maxX, minY, maxY);
             SyncSelectionHighlight();
             SyncDebugPaths();
+            SyncAmbientTimeAndWeather();
+        }
+
+        private Color ComputeAmbientTint(out Color skyColor)
+        {
+            float tod = _sim.TimeOfDay;
+            Color nightSky = new Color(0.10f, 0.14f, 0.24f, 1f);
+            Color dawnSky = new Color(0.28f, 0.24f, 0.34f, 1f);
+            Color daySky = new Color(0.16f, 0.23f, 0.30f, 1f);
+            Color duskSky = new Color(0.32f, 0.21f, 0.26f, 1f);
+
+            Color nightTint = new Color(0.76f, 0.82f, 0.96f, 1f);
+            Color dawnTint = new Color(1.00f, 0.93f, 0.88f, 1f);
+            Color dayTint = Color.white;
+            Color duskTint = new Color(1.00f, 0.87f, 0.78f, 1f);
+
+            Color baseTint;
+            if (tod < 0.20f)
+            {
+                skyColor = nightSky;
+                baseTint = nightTint;
+            }
+            else if (tod < 0.32f)
+            {
+                float k = (tod - 0.20f) / 0.12f;
+                skyColor = Color.Lerp(nightSky, dawnSky, k);
+                baseTint = Color.Lerp(nightTint, dawnTint, k);
+            }
+            else if (tod < 0.40f)
+            {
+                float k = (tod - 0.32f) / 0.08f;
+                skyColor = Color.Lerp(dawnSky, daySky, k);
+                baseTint = Color.Lerp(dawnTint, dayTint, k);
+            }
+            else if (tod < 0.68f)
+            {
+                skyColor = daySky;
+                baseTint = dayTint;
+            }
+            else if (tod < 0.78f)
+            {
+                float k = (tod - 0.68f) / 0.10f;
+                skyColor = Color.Lerp(daySky, duskSky, k);
+                baseTint = Color.Lerp(dayTint, duskTint, k);
+            }
+            else if (tod < 0.86f)
+            {
+                float k = (tod - 0.78f) / 0.08f;
+                skyColor = Color.Lerp(duskSky, nightSky, k);
+                baseTint = Color.Lerp(duskTint, nightTint, k);
+            }
+            else
+            {
+                skyColor = nightSky;
+                baseTint = nightTint;
+            }
+
+            if (_sim.CurrentWeather == WeatherKind.LightRain)
+            {
+                skyColor = Color.Lerp(skyColor, new Color(0.14f, 0.20f, 0.28f, 1f), 0.35f);
+                baseTint = Color.Lerp(baseTint, new Color(0.84f, 0.90f, 0.98f, 1f), 0.25f);
+            }
+            return baseTint;
+        }
+
+        private void SyncAmbientTimeAndWeather()
+        {
+            if (_cam == null || _sim == null) return;
+            Color tint = ComputeAmbientTint(out Color skyColor);
+            _cam.backgroundColor = skyColor;
+
+            if (_tileRenderers != null)
+            {
+                for (int i = 0; i < _tileRenderers.Length; i++)
+                {
+                    var tr = _tileRenderers[i];
+                    if (tr != null && tr.enabled) tr.color = tint;
+                }
+            }
+            if (_natureRenderers != null)
+            {
+                for (int i = 0; i < _natureRenderers.Length; i++)
+                {
+                    var nr = _natureRenderers[i];
+                    if (nr != null && nr.enabled) nr.color = tint;
+                }
+            }
         }
 
         private void SyncTerrainCullingAndNature(float minX, float maxX, float minY, float maxY)
@@ -425,6 +512,27 @@ namespace EbiHakoniwa.Presentation
         private void SyncBuildings(float minX, float maxX, float minY, float maxY)
         {
             float tNow = Time.unscaledTime;
+
+            // Remove visuals of demolished buildings
+            List<int> staleIds = null;
+            foreach (var kv in _buildingViews)
+            {
+                if (_sim.GetBuilding(kv.Key) == null)
+                {
+                    staleIds ??= new List<int>();
+                    staleIds.Add(kv.Key);
+                }
+            }
+            if (staleIds != null)
+            {
+                for (int i = 0; i < staleIds.Count; i++)
+                {
+                    int id = staleIds[i];
+                    if (_buildingViews.TryGetValue(id, out var sv) && sv?.Main != null)
+                        Destroy(sv.Main.gameObject);
+                    _buildingViews.Remove(id);
+                }
+            }
 
             for (int i = 0; i < _sim.Buildings.Count; i++)
             {

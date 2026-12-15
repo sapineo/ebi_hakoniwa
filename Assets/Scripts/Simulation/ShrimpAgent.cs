@@ -53,11 +53,14 @@ namespace EbiHakoniwa.Simulation
         public float SocialCooldown;
         public SocialActivityKind CurrentSocialKind = SocialActivityKind.None;
         public int SocialTargetShrimpId = -1;
+        public bool IsFavorite;
         public readonly List<string> Memories = new List<string>();
         public readonly List<string> MilestoneMemories = new List<string>();
+        public readonly List<string> MilestoneKeys = new List<string>();
         private readonly HashSet<string> _milestoneKeys = new HashSet<string>();
         public readonly List<ShrimpFriendship> Friendships = new List<ShrimpFriendship>();
         public const int CloseFriendThreshold = 30;
+        public const int MaxRescueMilestoneHistory = 8;
 
         public readonly List<Vector2Int> Path = new List<Vector2Int>(64);
         public int PathIndex;
@@ -117,29 +120,65 @@ namespace EbiHakoniwa.Simulation
 
         public bool HasMilestoneKey(string key) => !string.IsNullOrEmpty(key) && _milestoneKeys.Contains(key);
 
+        private static bool IsRescueMilestoneKey(string key) =>
+            !string.IsNullOrEmpty(key) && (key.StartsWith("rescue_") || key.StartsWith("rescued_"));
+
         public bool AddMilestoneMemory(int day, string key, string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return false;
             if (!string.IsNullOrEmpty(key) && _milestoneKeys.Contains(key)) return false;
             string entry = $"{day}日目: {text}";
             if (MilestoneMemories.Contains(entry)) return false;
-            if (MilestoneMemories.Count >= 16) return false;
+
+            if (IsRescueMilestoneKey(key))
+            {
+                int rescueCount = 0;
+                int oldestRescueIdx = -1;
+                for (int i = 0; i < MilestoneKeys.Count; i++)
+                {
+                    if (IsRescueMilestoneKey(MilestoneKeys[i]))
+                    {
+                        if (oldestRescueIdx < 0) oldestRescueIdx = i;
+                        rescueCount++;
+                    }
+                }
+                if (rescueCount >= MaxRescueMilestoneHistory && oldestRescueIdx >= 0)
+                {
+                    string oldKey = MilestoneKeys[oldestRescueIdx];
+                    MilestoneKeys.RemoveAt(oldestRescueIdx);
+                    MilestoneMemories.RemoveAt(oldestRescueIdx);
+                    if (!string.IsNullOrEmpty(oldKey))
+                        _milestoneKeys.Remove(oldKey);
+                }
+            }
+
             if (!string.IsNullOrEmpty(key)) _milestoneKeys.Add(key);
+            MilestoneKeys.Add(key ?? string.Empty);
             MilestoneMemories.Add(entry);
             return true;
         }
 
-        public void RestoreMilestoneMemory(string entry)
+        public void RestoreMilestoneEntry(string key, string entry)
         {
             if (string.IsNullOrWhiteSpace(entry) || MilestoneMemories.Contains(entry)) return;
+            string effectiveKey = key;
+            if (string.IsNullOrEmpty(effectiveKey))
+            {
+                if (entry.Contains("やってきた")) effectiveKey = "origin";
+                else if (entry.Contains("誕生した")) effectiveKey = "birth";
+                else if (entry.Contains("初めての仕事")) effectiveKey = "first_job";
+                else if (entry.Contains("初めての仲良し")) effectiveKey = "first_friend";
+                else if (entry.Contains("初めて仲間")) effectiveKey = "first_help";
+                else if (entry.Contains("目標達成")) effectiveKey = "stage_clear";
+                else effectiveKey = string.Empty;
+            }
+            if (!string.IsNullOrEmpty(effectiveKey) && _milestoneKeys.Contains(effectiveKey)) return;
+            if (!string.IsNullOrEmpty(effectiveKey)) _milestoneKeys.Add(effectiveKey);
+            MilestoneKeys.Add(effectiveKey);
             MilestoneMemories.Add(entry);
-            if (entry.Contains("やってきた")) _milestoneKeys.Add("origin");
-            else if (entry.Contains("誕生した")) _milestoneKeys.Add("birth");
-            else if (entry.Contains("初めての仕事")) _milestoneKeys.Add("first_job");
-            else if (entry.Contains("初めての仲良し")) _milestoneKeys.Add("first_friend");
-            else if (entry.Contains("初めて仲間を励ました")) _milestoneKeys.Add("first_help");
-            else if (entry.Contains("目標達成")) _milestoneKeys.Add("stage_clear");
         }
+
+        public void RestoreMilestoneMemory(string entry) => RestoreMilestoneEntry(string.Empty, entry);
 
         public int GetAffinity(int partnerId)
         {

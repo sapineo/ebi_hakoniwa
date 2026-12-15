@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-14T18:44:02.455235+00:00",
+  "updated_at": "2026-12-15T02:29:01.982749+00:00",
   "assets": [
     {
       "logical_asset_id": "tile_grass",
@@ -6899,7 +6899,7 @@
         ]
       },
       "params_hash": "dd2f16c28325b3ad",
-      "generated_at": "2026-12-14T18:44:02.277639+00:00",
+      "generated_at": "2026-12-15T02:29:01.771196+00:00",
       "job_id": "placeholder_tile_waterway_mask_00",
       "direction": "iso",
       "motion": "static",
@@ -6931,7 +6931,7 @@
         ]
       },
       "params_hash": "2f7557660feb6e9e",
-      "generated_at": "2026-12-14T18:44:02.279665+00:00",
+      "generated_at": "2026-12-15T02:29:01.774268+00:00",
       "job_id": "placeholder_tile_waterway_mask_01",
       "direction": "iso",
       "motion": "static",
@@ -6963,7 +6963,7 @@
         ]
       },
       "params_hash": "0f5b079abdaa0b1a",
-      "generated_at": "2026-12-14T18:44:02.282716+00:00",
+      "generated_at": "2026-12-15T02:29:01.776302+00:00",
       "job_id": "placeholder_tile_waterway_mask_02",
       "direction": "iso",
       "motion": "static",
@@ -6995,7 +6995,7 @@
         ]
       },
       "params_hash": "44d558aa26667d8d",
-      "generated_at": "2026-12-14T18:44:02.285787+00:00",
+      "generated_at": "2026-12-15T02:29:01.780372+00:00",
       "job_id": "placeholder_tile_waterway_mask_03",
       "direction": "iso",
       "motion": "static",
@@ -7027,7 +7027,7 @@
         ]
       },
       "params_hash": "ae3a5616e058f144",
-      "generated_at": "2026-12-14T18:44:02.287830+00:00",
+      "generated_at": "2026-12-15T02:29:01.782410+00:00",
       "job_id": "placeholder_tile_waterway_mask_04",
       "direction": "iso",
       "motion": "static",
@@ -7059,7 +7059,7 @@
         ]
       },
       "params_hash": "686b924dbe0f1a27",
-      "generated_at": "2026-12-14T18:44:02.290893+00:00",
+      "generated_at": "2026-12-15T02:29:01.784452+00:00",
       "job_id": "placeholder_tile_waterway_mask_05",
       "direction": "iso",
       "motion": "static",
@@ -7091,7 +7091,7 @@
         ]
       },
       "params_hash": "eb081564972b968a",
-      "generated_at": "2026-12-14T18:44:02.292919+00:00",
+      "generated_at": "2026-12-15T02:29:01.788521+00:00",
       "job_id": "placeholder_tile_waterway_mask_06",
       "direction": "iso",
       "motion": "static",
@@ -7123,7 +7123,7 @@
         ]
       },
       "params_hash": "1615120ed2d4aef4",
-      "generated_at": "2026-12-14T18:44:02.294976+00:00",
+      "generated_at": "2026-12-15T02:29:01.791594+00:00",
       "job_id": "placeholder_tile_waterway_mask_07",
       "direction": "iso",
       "motion": "static",
@@ -7155,7 +7155,7 @@
         ]
       },
       "params_hash": "77c17de778258076",
-      "generated_at": "2026-12-14T18:44:02.298043+00:00",
+      "generated_at": "2026-12-15T02:29:01.794663+00:00",
       "job_id": "placeholder_tile_waterway_mask_08",
       "direction": "iso",
       "motion": "static",
@@ -7187,7 +7187,7 @@
         ]
       },
       "params_hash": "1e78d93ab1ff9d5b",
-      "generated_at": "2026-12-14T18:44:02.300083+00:00",
+      "generated_at": "2026-12-15T02:29:01.796692+00:00",
       "job_id": "placeholder_tile_waterway_mask_09",
       "direction": "iso",
       "motion": "static",
@@ -7219,7 +7219,7 @@
         ]
       },
       "params_hash": "694c0f7f058313a0",
-      "generated_at": "2026-12-14T18:44:02.302124+00:00",
+      "generated_at": "2026-12-15T02:29:01.799758+00:00",
       "job_id": "placeholder_tile_waterway_mask_10",
       "direction": "iso",
       "motion": "static",
@@ -7251,7 +7251,7 @@
         ]
       },
       "params_hash": "36fe535d517f79e5",
-      "generated_at": "2026-12-14T18:44:02.304156+00:00",
+      "generated_at": "2026-12-15T02:29:01.802835+00:00",
       "job_id": "placeholder_tile_waterway_mask_11",
       "direction": "iso",
       "motion": "static",
@@ -7283,7 +7283,7 @@
         ]
       },
       "params_hash": "d594b32248fdbcfc",
-      "generated_at": "2026-12-14T18:44:02.307229+00:00",
+      "generated_at": "2026-12-15T02:29:01.805895+00:00",
       "job_id": "placeholder_tile_waterway_mask_12",
       "direction": "iso",
       "motion": "static",
@@ -7315,7 +7315,7 @@
         ]
       },
       "params_hash": "ee1f1673fe27831b",
-      "generated_at": "2026-12-14T18:44:02.309275+00:00",
+      "generated_at": "2026-12-15T02:29:01.808398+00:00",
       "job_id": "placeholder_tile_waterway_mask_13",
       "direction": "iso",
       "motion": "static",
@@ -7347,7 +7347,7 @@
         ]
       },
       "params_hash": "ee1edad9e471e027",
-      "generated_at": "2026-12-14T18:44:02.314360+00:00",
+      "generated_at": "2026-12-15T02:29:01.811398+00:00",
       "job_id": "placeholder_tile_waterway_mask_14",
       "direction": "iso",
       "motion": "static",
@@ -7379,7 +7379,7 @@
         ]
       },
       "params_hash": "22421f8c576d2f4a",
-      "generated_at": "2026-12-14T18:44:02.316396+00:00",
+      "generated_at": "2026-12-15T02:29:01.813897+00:00",
       "job_id": "placeholder_tile_waterway_mask_15",
       "direction": "iso",
       "motion": "static",
@@ -7410,7 +7410,7 @@
         ]
       },
       "params_hash": "4642356e8f12c1c8",
-      "generated_at": "2026-12-14T18:44:02.318435+00:00",
+      "generated_at": "2026-12-15T02:29:01.815898+00:00",
       "job_id": "procedural_fx_immobilized",
       "direction": "iso",
       "motion": "static",
@@ -7441,7 +7441,7 @@
         ]
       },
       "params_hash": "4dcf69baa0f85382",
-      "generated_at": "2026-12-14T18:44:02.318435+00:00",
+      "generated_at": "2026-12-15T02:29:01.815898+00:00",
       "job_id": "procedural_fx_jam",
       "direction": "iso",
       "motion": "static",
@@ -7476,7 +7476,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "a7e2585586b1e6d4",
-      "generated_at": "2026-12-14T18:44:02.320474+00:00",
+      "generated_at": "2026-12-15T02:29:01.821335+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_idle",
       "direction": "SW",
       "motion": "idle",
@@ -7511,7 +7511,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f4ae8bd9a5bcd8df",
-      "generated_at": "2026-12-14T18:44:02.321496+00:00",
+      "generated_at": "2026-12-15T02:29:01.822357+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_walk",
       "direction": "SW",
       "motion": "walk",
@@ -7546,7 +7546,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "24165bede0412b5e",
-      "generated_at": "2026-12-14T18:44:02.323543+00:00",
+      "generated_at": "2026-12-15T02:29:01.824383+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_gather",
       "direction": "SW",
       "motion": "gather",
@@ -7581,7 +7581,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f3c95814ea782f7b",
-      "generated_at": "2026-12-14T18:44:02.325593+00:00",
+      "generated_at": "2026-12-15T02:29:01.826429+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_carry",
       "direction": "SW",
       "motion": "carry",
@@ -7616,7 +7616,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "af83aae2738d61f7",
-      "generated_at": "2026-12-14T18:44:02.327635+00:00",
+      "generated_at": "2026-12-15T02:29:01.828464+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_build",
       "direction": "SW",
       "motion": "build",
@@ -7651,7 +7651,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "9ecf865eff451699",
-      "generated_at": "2026-12-14T18:44:02.328654+00:00",
+      "generated_at": "2026-12-15T02:29:01.829483+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_eat",
       "direction": "SW",
       "motion": "eat",
@@ -7686,7 +7686,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "2a00a3443b617b50",
-      "generated_at": "2026-12-14T18:44:02.331731+00:00",
+      "generated_at": "2026-12-15T02:29:01.841752+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SW_sleep",
       "direction": "SW",
       "motion": "sleep",
@@ -7721,7 +7721,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "1ef81655cce7bc20",
-      "generated_at": "2026-12-14T18:44:02.332749+00:00",
+      "generated_at": "2026-12-15T02:29:01.843817+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_idle",
       "direction": "SE",
       "motion": "idle",
@@ -7756,7 +7756,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "ea9d1ec9a4c0f806",
-      "generated_at": "2026-12-14T18:44:02.334789+00:00",
+      "generated_at": "2026-12-15T02:29:01.845863+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_walk",
       "direction": "SE",
       "motion": "walk",
@@ -7791,7 +7791,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "187d6ca3ec4daf4b",
-      "generated_at": "2026-12-14T18:44:02.336843+00:00",
+      "generated_at": "2026-12-15T02:29:01.847889+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_gather",
       "direction": "SE",
       "motion": "gather",
@@ -7826,7 +7826,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "778fad8e5feae30d",
-      "generated_at": "2026-12-14T18:44:02.337870+00:00",
+      "generated_at": "2026-12-15T02:29:01.849923+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_carry",
       "direction": "SE",
       "motion": "carry",
@@ -7861,7 +7861,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "34fc3dea88a54ac0",
-      "generated_at": "2026-12-14T18:44:02.339942+00:00",
+      "generated_at": "2026-12-15T02:29:01.851952+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_build",
       "direction": "SE",
       "motion": "build",
@@ -7896,7 +7896,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "19972e506a70e181",
-      "generated_at": "2026-12-14T18:44:02.341985+00:00",
+      "generated_at": "2026-12-15T02:29:01.854007+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_eat",
       "direction": "SE",
       "motion": "eat",
@@ -7931,7 +7931,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "adfb71fb47e2478f",
-      "generated_at": "2026-12-14T18:44:02.344026+00:00",
+      "generated_at": "2026-12-15T02:29:01.856051+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_SE_sleep",
       "direction": "SE",
       "motion": "sleep",
@@ -7966,7 +7966,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "b93bd342b4546880",
-      "generated_at": "2026-12-14T18:44:02.345053+00:00",
+      "generated_at": "2026-12-15T02:29:01.858089+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_idle",
       "direction": "NW",
       "motion": "idle",
@@ -8001,7 +8001,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "313afe5e75f47675",
-      "generated_at": "2026-12-14T18:44:02.347108+00:00",
+      "generated_at": "2026-12-15T02:29:01.859108+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_walk",
       "direction": "NW",
       "motion": "walk",
@@ -8036,7 +8036,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "8f35228ed759428e",
-      "generated_at": "2026-12-14T18:44:02.348140+00:00",
+      "generated_at": "2026-12-15T02:29:01.861152+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_gather",
       "direction": "NW",
       "motion": "gather",
@@ -8071,7 +8071,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "3a5bf05f28933ed1",
-      "generated_at": "2026-12-14T18:44:02.350181+00:00",
+      "generated_at": "2026-12-15T02:29:01.862173+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_carry",
       "direction": "NW",
       "motion": "carry",
@@ -8106,7 +8106,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "6c899360581b0d44",
-      "generated_at": "2026-12-14T18:44:02.351207+00:00",
+      "generated_at": "2026-12-15T02:29:01.864224+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_build",
       "direction": "NW",
       "motion": "build",
@@ -8141,7 +8141,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "20a087edea0b7eb1",
-      "generated_at": "2026-12-14T18:44:02.352239+00:00",
+      "generated_at": "2026-12-15T02:29:01.865463+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_eat",
       "direction": "NW",
       "motion": "eat",
@@ -8176,7 +8176,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "25a1fc6742d41b32",
-      "generated_at": "2026-12-14T18:44:02.354282+00:00",
+      "generated_at": "2026-12-15T02:29:01.867487+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NW_sleep",
       "direction": "NW",
       "motion": "sleep",
@@ -8211,7 +8211,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "401ff44c721f45bd",
-      "generated_at": "2026-12-14T18:44:02.356338+00:00",
+      "generated_at": "2026-12-15T02:29:01.870532+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_idle",
       "direction": "NE",
       "motion": "idle",
@@ -8246,7 +8246,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "7f431021e92573a0",
-      "generated_at": "2026-12-14T18:44:02.357356+00:00",
+      "generated_at": "2026-12-15T02:29:01.872559+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_walk",
       "direction": "NE",
       "motion": "walk",
@@ -8281,7 +8281,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "df1ee55e3212127e",
-      "generated_at": "2026-12-14T18:44:02.358377+00:00",
+      "generated_at": "2026-12-15T02:29:01.874632+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_gather",
       "direction": "NE",
       "motion": "gather",
@@ -8316,7 +8316,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "3ab2e03e32deca5b",
-      "generated_at": "2026-12-14T18:44:02.360416+00:00",
+      "generated_at": "2026-12-15T02:29:01.875649+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_carry",
       "direction": "NE",
       "motion": "carry",
@@ -8351,7 +8351,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "6587f1b94a5ca111",
-      "generated_at": "2026-12-14T18:44:02.361428+00:00",
+      "generated_at": "2026-12-15T02:29:01.877677+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_build",
       "direction": "NE",
       "motion": "build",
@@ -8386,7 +8386,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "c191751f8cdfa667",
-      "generated_at": "2026-12-14T18:44:02.363489+00:00",
+      "generated_at": "2026-12-15T02:29:01.878693+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_eat",
       "direction": "NE",
       "motion": "eat",
@@ -8421,7 +8421,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "744f90fcfe6688c0",
-      "generated_at": "2026-12-14T18:44:02.364508+00:00",
+      "generated_at": "2026-12-15T02:29:01.881756+00:00",
       "job_id": "placeholder_shrimp_commander_ebi_NE_sleep",
       "direction": "NE",
       "motion": "sleep",
@@ -8456,7 +8456,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "2be11660a4a7e7a2",
-      "generated_at": "2026-12-14T18:44:02.366541+00:00",
+      "generated_at": "2026-12-15T02:29:01.883804+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_idle",
       "direction": "SW",
       "motion": "idle",
@@ -8491,7 +8491,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "47ed4f203686e066",
-      "generated_at": "2026-12-14T18:44:02.368591+00:00",
+      "generated_at": "2026-12-15T02:29:01.884826+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_walk",
       "direction": "SW",
       "motion": "walk",
@@ -8526,7 +8526,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "cac561a65e9d11e6",
-      "generated_at": "2026-12-14T18:44:02.369606+00:00",
+      "generated_at": "2026-12-15T02:29:01.886861+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_gather",
       "direction": "SW",
       "motion": "gather",
@@ -8561,7 +8561,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "bde1e083de2b3a2a",
-      "generated_at": "2026-12-14T18:44:02.371635+00:00",
+      "generated_at": "2026-12-15T02:29:01.888891+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_carry",
       "direction": "SW",
       "motion": "carry",
@@ -8596,7 +8596,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "add9da3977a98927",
-      "generated_at": "2026-12-14T18:44:02.373686+00:00",
+      "generated_at": "2026-12-15T02:29:01.890951+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_build",
       "direction": "SW",
       "motion": "build",
@@ -8631,7 +8631,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "9c974c7ce50f0d8f",
-      "generated_at": "2026-12-14T18:44:02.374710+00:00",
+      "generated_at": "2026-12-15T02:29:01.893000+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_eat",
       "direction": "SW",
       "motion": "eat",
@@ -8666,7 +8666,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "fd006760c45e7dda",
-      "generated_at": "2026-12-14T18:44:02.377763+00:00",
+      "generated_at": "2026-12-15T02:29:01.895053+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SW_sleep",
       "direction": "SW",
       "motion": "sleep",
@@ -8701,7 +8701,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "3f27f10be7ad60e9",
-      "generated_at": "2026-12-14T18:44:02.378791+00:00",
+      "generated_at": "2026-12-15T02:29:01.897093+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_idle",
       "direction": "SE",
       "motion": "idle",
@@ -8736,7 +8736,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "c4d16f45eab41e2a",
-      "generated_at": "2026-12-14T18:44:02.380826+00:00",
+      "generated_at": "2026-12-15T02:29:01.899126+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_walk",
       "direction": "SE",
       "motion": "walk",
@@ -8771,7 +8771,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "618ff7677349342a",
-      "generated_at": "2026-12-14T18:44:02.382879+00:00",
+      "generated_at": "2026-12-15T02:29:01.901158+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_gather",
       "direction": "SE",
       "motion": "gather",
@@ -8806,7 +8806,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "d37f3f0bc623ab66",
-      "generated_at": "2026-12-14T18:44:02.383899+00:00",
+      "generated_at": "2026-12-15T02:29:01.902185+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_carry",
       "direction": "SE",
       "motion": "carry",
@@ -8841,7 +8841,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "89e5d3e15c4dc148",
-      "generated_at": "2026-12-14T18:44:02.385936+00:00",
+      "generated_at": "2026-12-15T02:29:01.904226+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_build",
       "direction": "SE",
       "motion": "build",
@@ -8876,7 +8876,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "8502a198b7c6fd9c",
-      "generated_at": "2026-12-14T18:44:02.386965+00:00",
+      "generated_at": "2026-12-15T02:29:01.906267+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_eat",
       "direction": "SE",
       "motion": "eat",
@@ -8911,7 +8911,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "ac81adf28c520da0",
-      "generated_at": "2026-12-14T18:44:02.390025+00:00",
+      "generated_at": "2026-12-15T02:29:01.909318+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_SE_sleep",
       "direction": "SE",
       "motion": "sleep",
@@ -8946,7 +8946,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "c3f7b307b0cefb52",
-      "generated_at": "2026-12-14T18:44:02.391044+00:00",
+      "generated_at": "2026-12-15T02:29:01.910339+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_idle",
       "direction": "NW",
       "motion": "idle",
@@ -8981,7 +8981,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "e70d4547ecc18a86",
-      "generated_at": "2026-12-14T18:44:02.392052+00:00",
+      "generated_at": "2026-12-15T02:29:01.912378+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_walk",
       "direction": "NW",
       "motion": "walk",
@@ -9016,7 +9016,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "96f830a7e36f4008",
-      "generated_at": "2026-12-14T18:44:02.394094+00:00",
+      "generated_at": "2026-12-15T02:29:01.913405+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_gather",
       "direction": "NW",
       "motion": "gather",
@@ -9051,7 +9051,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "bd492d87eb379d3a",
-      "generated_at": "2026-12-14T18:44:02.395117+00:00",
+      "generated_at": "2026-12-15T02:29:01.915454+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_carry",
       "direction": "NW",
       "motion": "carry",
@@ -9086,7 +9086,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "b0ea2d28bed2b9d0",
-      "generated_at": "2026-12-14T18:44:02.397152+00:00",
+      "generated_at": "2026-12-15T02:29:01.917485+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_build",
       "direction": "NW",
       "motion": "build",
@@ -9121,7 +9121,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "1853f6abbfce8817",
-      "generated_at": "2026-12-14T18:44:02.398171+00:00",
+      "generated_at": "2026-12-15T02:29:01.918497+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_eat",
       "direction": "NW",
       "motion": "eat",
@@ -9156,7 +9156,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "b6fa0f0dcec7b565",
-      "generated_at": "2026-12-14T18:44:02.400208+00:00",
+      "generated_at": "2026-12-15T02:29:01.920527+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NW_sleep",
       "direction": "NW",
       "motion": "sleep",
@@ -9191,7 +9191,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "524b0879e9243698",
-      "generated_at": "2026-12-14T18:44:02.402234+00:00",
+      "generated_at": "2026-12-15T02:29:01.922560+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_idle",
       "direction": "NE",
       "motion": "idle",
@@ -9226,7 +9226,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "473e44a92463a85a",
-      "generated_at": "2026-12-14T18:44:02.403265+00:00",
+      "generated_at": "2026-12-15T02:29:01.923575+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_walk",
       "direction": "NE",
       "motion": "walk",
@@ -9261,7 +9261,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "9a11f70d91f91afa",
-      "generated_at": "2026-12-14T18:44:02.404280+00:00",
+      "generated_at": "2026-12-15T02:29:01.925632+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_gather",
       "direction": "NE",
       "motion": "gather",
@@ -9296,7 +9296,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "5e3ed7d36578cab3",
-      "generated_at": "2026-12-14T18:44:02.406318+00:00",
+      "generated_at": "2026-12-15T02:29:01.927664+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_carry",
       "direction": "NE",
       "motion": "carry",
@@ -9331,7 +9331,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "2b85ba121ee29c05",
-      "generated_at": "2026-12-14T18:44:02.407339+00:00",
+      "generated_at": "2026-12-15T02:29:01.928677+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_build",
       "direction": "NE",
       "motion": "build",
@@ -9366,7 +9366,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "1ac6669ee9ebbd6e",
-      "generated_at": "2026-12-14T18:44:02.409377+00:00",
+      "generated_at": "2026-12-15T02:29:01.930714+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_eat",
       "direction": "NE",
       "motion": "eat",
@@ -9401,7 +9401,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "d1f24572cd0a1b82",
-      "generated_at": "2026-12-14T18:44:02.411416+00:00",
+      "generated_at": "2026-12-15T02:29:01.932747+00:00",
       "job_id": "placeholder_shrimp_traffic_ebi_NE_sleep",
       "direction": "NE",
       "motion": "sleep",
@@ -9436,7 +9436,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f7d8f9c971bcf9e5",
-      "generated_at": "2026-12-14T18:44:02.413478+00:00",
+      "generated_at": "2026-12-15T02:29:01.934793+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_idle",
       "direction": "SW",
       "motion": "idle",
@@ -9471,7 +9471,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "9c68fe578a65c8d5",
-      "generated_at": "2026-12-14T18:44:02.414496+00:00",
+      "generated_at": "2026-12-15T02:29:01.935809+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_walk",
       "direction": "SW",
       "motion": "walk",
@@ -9506,7 +9506,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "075756dfbd2cec05",
-      "generated_at": "2026-12-14T18:44:02.416531+00:00",
+      "generated_at": "2026-12-15T02:29:01.937849+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_gather",
       "direction": "SW",
       "motion": "gather",
@@ -9541,7 +9541,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "45f7e7ed5124226c",
-      "generated_at": "2026-12-14T18:44:02.417551+00:00",
+      "generated_at": "2026-12-15T02:29:01.938860+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_carry",
       "direction": "SW",
       "motion": "carry",
@@ -9576,7 +9576,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "775144c1c055d97d",
-      "generated_at": "2026-12-14T18:44:02.419581+00:00",
+      "generated_at": "2026-12-15T02:29:01.940912+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_build",
       "direction": "SW",
       "motion": "build",
@@ -9611,7 +9611,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "835a90bc85d2abc7",
-      "generated_at": "2026-12-14T18:44:02.421106+00:00",
+      "generated_at": "2026-12-15T02:29:01.942948+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_eat",
       "direction": "SW",
       "motion": "eat",
@@ -9646,7 +9646,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "d05880fc9fb628bc",
-      "generated_at": "2026-12-14T18:44:02.423610+00:00",
+      "generated_at": "2026-12-15T02:29:01.944982+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SW_sleep",
       "direction": "SW",
       "motion": "sleep",
@@ -9681,7 +9681,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "200e93b5a2245072",
-      "generated_at": "2026-12-14T18:44:02.424624+00:00",
+      "generated_at": "2026-12-15T02:29:01.947017+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_idle",
       "direction": "SE",
       "motion": "idle",
@@ -9716,7 +9716,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "c9df368067642471",
-      "generated_at": "2026-12-14T18:44:02.426658+00:00",
+      "generated_at": "2026-12-15T02:29:01.949054+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_walk",
       "direction": "SE",
       "motion": "walk",
@@ -9751,7 +9751,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "e4554b245fca54fa",
-      "generated_at": "2026-12-14T18:44:02.427682+00:00",
+      "generated_at": "2026-12-15T02:29:01.951092+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_gather",
       "direction": "SE",
       "motion": "gather",
@@ -9786,7 +9786,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "5453f67a3ffefa31",
-      "generated_at": "2026-12-14T18:44:02.429734+00:00",
+      "generated_at": "2026-12-15T02:29:01.952108+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_carry",
       "direction": "SE",
       "motion": "carry",
@@ -9821,7 +9821,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "7fea73b184bcab1f",
-      "generated_at": "2026-12-14T18:44:02.430745+00:00",
+      "generated_at": "2026-12-15T02:29:01.954152+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_build",
       "direction": "SE",
       "motion": "build",
@@ -9856,7 +9856,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "fbac09fa788b71a7",
-      "generated_at": "2026-12-14T18:44:02.432787+00:00",
+      "generated_at": "2026-12-15T02:29:01.957226+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_eat",
       "direction": "SE",
       "motion": "eat",
@@ -9891,7 +9891,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f8d49035c2eb556a",
-      "generated_at": "2026-12-14T18:44:02.434835+00:00",
+      "generated_at": "2026-12-15T02:29:01.959265+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_SE_sleep",
       "direction": "SE",
       "motion": "sleep",
@@ -9926,7 +9926,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f5eb0eaf81e5967b",
-      "generated_at": "2026-12-14T18:44:02.435850+00:00",
+      "generated_at": "2026-12-15T02:29:01.960279+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_idle",
       "direction": "NW",
       "motion": "idle",
@@ -9961,7 +9961,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "956d3f50c490fc63",
-      "generated_at": "2026-12-14T18:44:02.437882+00:00",
+      "generated_at": "2026-12-15T02:29:01.962333+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_walk",
       "direction": "NW",
       "motion": "walk",
@@ -9996,7 +9996,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "f497f586b9e244d0",
-      "generated_at": "2026-12-14T18:44:02.438893+00:00",
+      "generated_at": "2026-12-15T02:29:01.963354+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_gather",
       "direction": "NW",
       "motion": "gather",
@@ -10031,7 +10031,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "cd5c8100ae0af0b3",
-      "generated_at": "2026-12-14T18:44:02.439920+00:00",
+      "generated_at": "2026-12-15T02:29:01.965396+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_carry",
       "direction": "NW",
       "motion": "carry",
@@ -10066,7 +10066,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "5b89b5d3e2acaf6c",
-      "generated_at": "2026-12-14T18:44:02.441951+00:00",
+      "generated_at": "2026-12-15T02:29:01.966417+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_build",
       "direction": "NW",
       "motion": "build",
@@ -10101,7 +10101,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "e340649350401e2f",
-      "generated_at": "2026-12-14T18:44:02.442969+00:00",
+      "generated_at": "2026-12-15T02:29:01.968452+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_eat",
       "direction": "NW",
       "motion": "eat",
@@ -10136,7 +10136,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "dbee5f84316f2933",
-      "generated_at": "2026-12-14T18:44:02.445008+00:00",
+      "generated_at": "2026-12-15T02:29:01.970479+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NW_sleep",
       "direction": "NW",
       "motion": "sleep",
@@ -10171,7 +10171,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "2f4e3e7864b7b494",
-      "generated_at": "2026-12-14T18:44:02.446030+00:00",
+      "generated_at": "2026-12-15T02:29:01.971499+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_idle",
       "direction": "NE",
       "motion": "idle",
@@ -10206,7 +10206,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "480a62875763640f",
-      "generated_at": "2026-12-14T18:44:02.447056+00:00",
+      "generated_at": "2026-12-15T02:29:01.973527+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_walk",
       "direction": "NE",
       "motion": "walk",
@@ -10241,7 +10241,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "54d2d0f7759a0388",
-      "generated_at": "2026-12-14T18:44:02.449097+00:00",
+      "generated_at": "2026-12-15T02:29:01.974547+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_gather",
       "direction": "NE",
       "motion": "gather",
@@ -10276,7 +10276,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "e8ff569d2f3e3c48",
-      "generated_at": "2026-12-14T18:44:02.450119+00:00",
+      "generated_at": "2026-12-15T02:29:01.976581+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_carry",
       "direction": "NE",
       "motion": "carry",
@@ -10311,7 +10311,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "fe2be2510ab235a4",
-      "generated_at": "2026-12-14T18:44:02.451149+00:00",
+      "generated_at": "2026-12-15T02:29:01.978614+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_build",
       "direction": "NE",
       "motion": "build",
@@ -10346,7 +10346,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "4d198fc10eb755c5",
-      "generated_at": "2026-12-14T18:44:02.453183+00:00",
+      "generated_at": "2026-12-15T02:29:01.980632+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_eat",
       "direction": "NE",
       "motion": "eat",
@@ -10381,7 +10381,7 @@
         "stage": "stage1_placeholder"
       },
       "params_hash": "25a2020798e23ebf",
-      "generated_at": "2026-12-14T18:44:02.455235+00:00",
+      "generated_at": "2026-12-15T02:29:01.982749+00:00",
       "job_id": "placeholder_shrimp_mama_ebi_NE_sleep",
       "direction": "NE",
       "motion": "sleep",
@@ -10394,6 +10394,99 @@
         "y": 0.12
       },
       "file_path": "Assets/Resources/Sprites/Shrimp/mama_ebi/mama_ebi_NE_sleep.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_decor_lantern",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "bldg_id": "bldg_decor_lantern",
+        "size": [
+          64,
+          64
+        ]
+      },
+      "params_hash": "8d911747b078490b",
+      "generated_at": "2026-12-15T02:29:01.818260+00:00",
+      "job_id": "placeholder_bldg_decor_lantern",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_decor_lantern.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_decor_flowerbed",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "bldg_id": "bldg_decor_flowerbed",
+        "size": [
+          64,
+          64
+        ]
+      },
+      "params_hash": "1859a68fe3a64575",
+      "generated_at": "2026-12-15T02:29:01.818260+00:00",
+      "job_id": "placeholder_bldg_decor_flowerbed",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_decor_flowerbed.png",
+      "cost_credits": 0,
+      "validation_result": "ok",
+      "adoption_status": "provisional_placeholder",
+      "is_pixellab_generated": false
+    },
+    {
+      "logical_asset_id": "bldg_decor_statue",
+      "category": "building",
+      "prototype_image": null,
+      "generator_tool": "local_provisional_placeholder",
+      "generation_params": {
+        "bldg_id": "bldg_decor_statue",
+        "size": [
+          64,
+          64
+        ]
+      },
+      "params_hash": "9f9c16a2416f218e",
+      "generated_at": "2026-12-15T02:29:01.818260+00:00",
+      "job_id": "placeholder_bldg_decor_statue",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "resolution": "64x64",
+      "pivot": {
+        "x": 0.5,
+        "y": 0.25
+      },
+      "file_path": "Assets/Resources/Sprites/Buildings/bldg_decor_statue.png",
       "cost_credits": 0,
       "validation_result": "ok",
       "adoption_status": "provisional_placeholder",

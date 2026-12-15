@@ -11,18 +11,18 @@
 - **PixelLab 生成枠**: 前回実績（`35 / 40` 使用、残り `5 / 40`）から追加消費なし（`$0.00`）。
 - Stage 1 仮素材パイプライン実行:
   - `python Tools/asset_pipeline/generate_stage1_placeholders.py` — 終了コード `0`
-  - 地上水路16パターン（`tile_waterway_mask_00..15`）、専門職えび3種4方向シート（`commander_ebi`, `traffic_ebi`, `mama_ebi`）、状態エモート（`fx_immobilized`, `fx_jam`）を追加生成。
-- マニフェスト総数: **`304` エントリ**（`is_pixellab_generated: true` の既存 PixelLab 資産 **`55` 件**を改変せず保全）。
+  - 地上水路16パターン（`tile_waterway_mask_00..15`）、専門職えび3種4方向シート（`commander_ebi`, `traffic_ebi`, `mama_ebi`）、状態エモート（`fx_immobilized`, `fx_jam`）、装飾3種（`bldg_decor_lantern`, `bldg_decor_flowerbed`, `bldg_decor_statue`）を追加生成。
+- マニフェスト総数: **`307` エントリ**（`is_pixellab_generated: true` の既存 PixelLab 資産 **`55` 件**を改変せず保全）。
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
 - 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **35 / 35 全件合格（失敗 0 / スキップ 0 / 所要時間 17.337s）**
+- 結果: **40 / 40 全件合格（失敗 0 / スキップ 0 / 所要時間 28.653s）**
   - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
-  - **監査対応・無チート化＆第2〜4次監査回帰テスト 22 件**:
+  - **監査対応・無チート化＆第2〜5次監査回帰テスト 27 件**:
     1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）
     2. `IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding` — **Passed**（1時間実時間相当で 完全放置=健康かつ満足度55〜76%帯維持 / 指揮官のみ=`koromo_flour<200`蓄積抑制 / 指揮官+まま＆まま+指揮官=両方クリア達成）
     3. `OfflineProgress_ScalesUpTo24Hours_AndRespectsPause` — **Passed**（10分・1時間・8時間・24時間比例進行・30秒収束予約で時刻一致・一時停止 `0x` 無進行）
-    4. `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` — **Passed**（`dt=0.20s` Phase A + パス探索予算/LRU2048 により 1h `pop=40 / bldg=36 / 粉216 / 水45 / 晶55 / 5.46s` → 24h `pop=40 / bldg=37 / 481日 / 6.81s`、通常進行と同等水準・在庫維持）
+    4. `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` — **Passed**（`dt=0.20s` Phase A + パス探索予算/LRU2048 により 1h `pop=40 / bldg=37 / 粉185 / 水10 / 晶52 / 5.04s` → 24h `pop=40 / bldg=39 / 481日 / 6.81s`）
     5. `SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved` — **Passed**（水路全撤去維持・`0x`一時停止維持・運搬移動状態復元）
     6. `SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines` — **Passed**（破損JSON/`schemaVersion=99` 拒否＋原本無傷退避）
     7. `SaveManager_UnsupportedPrimaryWithValidBackup_DoesNotFallbackOrOverwrite` — **Passed**（正常v3`.bak`共存時もv99メイン読込失敗時は即停止しサイレントダウングレード/上書き防止）
@@ -41,13 +41,18 @@
     20. `SaveManager_RejectsMissingWarehouse_DuplicateIds_UnknownSpecies_AndStaleNextIds` — **Passed**（倉庫欠落・住民ID重複・未登録種族・`nextShrimpId`/`nextBuildingId` 不整合をすべて `FailedCorrupt` 拒否＋ `.bak` 復旧）
     21. `Socializing_ApproachesPhysically_BeforeChattingAndCaretakerHelp` — **Passed**（遠方の会話/介助対象へ `MovingToSocial` で物理接近してから `Recreating` 開始＆友好度加算）
     22. `MilestoneMemories_PersistSeparatelyFromDailyLog_AndTrackFriendships` — **Passed**（日次思い出25件後も `origin`/`first_friend` 永久思い出を維持し、仲良し友好度と共に Save v3 往復復元）
+    23. `SaveLoad_Repeated60sReloads_PreservesGrowthTrajectoryAndSocialTimers` — **Passed**（60秒ごと連続ロード20回でも停滞なし `cont pop=26/bldg=28 vs reloaded pop=29/bldg=30`、会話中 `SocialTargetShrimpId`/`SocialCooldown`/`CurrentSocialKind`/`RoleActionCooldown` 完全復元）
+    24. `MilestoneMemories_KeyPersistedAcrossReload_AndRescuesNeverBlockCoreMilestones` — **Passed**（`first_help` 等キー分離保存・救出12件発生後もコア永久思い出保持）
+    25. `OfflineProgress_ChunkedStepping_MatchesSynchronousAndReportsProgress` — **Passed**（`BeginOfflineProgress`+`StepOfflineProgress(600)` で進捗 `0→1`・同期と完全一致）
+    26. `Buildings_Relocate_DemolishProtection_AndDecorationsComfortBonus` — **Passed**（装飾3種移設・旧マス解放・撤去時返還・最後の工場/倉庫撤去拒否）
+    27. `PostClearMilestones_ExpandSoftPopCap_AndPersistFavoritesAndWeather` — **Passed**（`rank_canal_town`/`rank_harmony_village` 解放による上限 `40→60`・`IsFavorite` 永続化・昼夜天候）
 
 ### C. Windows x64 ビルド & Android APK 再ビルド
 - Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)
-- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,989,965` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
+- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,990,247` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
 
 ### D. Windows GPU 実画面 & Stage 1 UI 目視検証（第2次監査改修直後に撮影）
-`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み（※第3〜4次監査で追加した `GuidanceBanner`・インスペクタの仲良し/思い出拡張・交流時エモート切替の新規スクリーンショット再撮影は本レポート時点で未実施）:
+`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み（※第3〜5次監査で追加した `GuidanceBanner`・`LoadingOverlay`・装飾/移設/追跡/お気に入り/昼夜演出の新規スクリーンショット再撮影は本レポート時点で未実施）:
 - 全景（地上水路・専門職3種・渋滞警告・行動不能表示・TopBar/BottomBar）: [ArtSource/Previews/stage1/stage1_overview.png](ArtSource/Previews/stage1/stage1_overview.png)
 - 種族別共有強化ツリーモーダル（解放済み＆次ティア強化ボタン）: [ArtSource/Previews/stage1/stage1_upgrades_modal.png](ArtSource/Previews/stage1/stage1_upgrades_modal.png)
 - 自律役割＆手動介入切替モーダル（660×470・4項目クリップなし）: [ArtSource/Previews/stage1/stage1_auto_modal.png](ArtSource/Previews/stage1/stage1_auto_modal.png)

@@ -116,7 +116,7 @@ namespace EbiHakoniwa.Simulation
             int targetDining = Math.Min(3, 1 + sim.Shrimp.Count / 16);
             int targetRecreation = Math.Min(3, 1 + sim.Shrimp.Count / 18);
             bool hasMama = CountSpeciesAndQueued(sim, "mama_ebi") > 0;
-            int softPopCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
+            int softPopCap = sim.GetCurrentSoftPopCap();
             int demandHousingCap = Math.Min(softPopCap, sim.Shrimp.Count + pendingQueued + (hasMama ? 6 : 2));
 
             // Prioritize essential supply chain before burning lumber on surplus houses

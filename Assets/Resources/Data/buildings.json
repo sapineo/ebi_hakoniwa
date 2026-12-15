@@ -282,6 +282,77 @@
       "assetId": "bldg_recreation",
       "isUnique": false,
       "housingCapacity": 0
+    },
+    {
+      "id": "decor_lantern",
+      "name": "ころも灯籠",
+      "description": "あたたかな明かりで水辺の風景とえびの満足度を彩る装飾。",
+      "width": 1,
+      "height": 1,
+      "buildCost": [
+        { "resourceId": "lumber", "amount": 3 },
+        { "resourceId": "raw_stone", "amount": 1 }
+      ],
+      "buildTimeSec": 2.5,
+      "maxWorkers": 0,
+      "inputResource": "",
+      "inputAmount": 0,
+      "outputResource": "",
+      "outputAmount": 0,
+      "processTimeSec": 0.0,
+      "storageCapacity": 0,
+      "userCapacity": 0,
+      "category": "decor",
+      "assetId": "bldg_decor_lantern",
+      "isUnique": false,
+      "housingCapacity": 0
+    },
+    {
+      "id": "decor_flowerbed",
+      "name": "水辺の花壇",
+      "description": "色とりどりの花が咲く癒やしの花壇（満足度UP）。",
+      "width": 1,
+      "height": 1,
+      "buildCost": [
+        { "resourceId": "lumber", "amount": 2 }
+      ],
+      "buildTimeSec": 2.0,
+      "maxWorkers": 0,
+      "inputResource": "",
+      "inputAmount": 0,
+      "outputResource": "",
+      "outputAmount": 0,
+      "processTimeSec": 0.0,
+      "storageCapacity": 0,
+      "userCapacity": 0,
+      "category": "decor",
+      "assetId": "bldg_decor_flowerbed",
+      "isUnique": false,
+      "housingCapacity": 0
+    },
+    {
+      "id": "decor_statue",
+      "name": "えび記念像",
+      "description": "村の発展を祝う黄金のえび像（満足度UP＆仲良しマイルストーン対象）。",
+      "width": 1,
+      "height": 1,
+      "buildCost": [
+        { "resourceId": "lumber", "amount": 4 },
+        { "resourceId": "raw_stone", "amount": 4 }
+      ],
+      "buildTimeSec": 4.0,
+      "maxWorkers": 0,
+      "inputResource": "",
+      "inputAmount": 0,
+      "outputResource": "",
+      "outputAmount": 0,
+      "processTimeSec": 0.0,
+      "storageCapacity": 0,
+      "userCapacity": 0,
+      "category": "decor",
+      "assetId": "bldg_decor_statue",
+      "isUnique": false,
+      "housingCapacity": 0
     }
   ]
 }

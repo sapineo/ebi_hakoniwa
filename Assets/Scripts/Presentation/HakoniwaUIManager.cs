@@ -75,6 +75,9 @@ namespace EbiHakoniwa.Presentation
         private GameObject _guidanceBanner;
         private RectTransform _guidanceBannerRt;
         private Text _guidanceText;
+        private GameObject _loadingOverlay;
+        private RectTransform _loadingFillRt;
+        private Text _loadingText;
         private bool _lastIsPortrait;
 
         private GameObject _buildDrawer;
@@ -312,6 +315,7 @@ namespace EbiHakoniwa.Presentation
             BuildGuidanceBanner();
             BuildToastBanner();
             BuildTaskbarMiniHud();
+            BuildLoadingOverlay();
             ApplySafeAreaIfChanged(true);
         }
 
@@ -914,9 +918,28 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlHeight = true;
 
             _buildConfirmLabel = CreateText(_buildConfirmBar.transform, "Label", "配置位置: (32, 32)", 14, Color.white, 220);
-            CreateButton(_buildConfirmBar.transform, "配置確定", new Color(0.22f, 0.62f, 0.34f), 100, () =>
+            CreateButton(_buildConfirmBar.transform, "確定", new Color(0.22f, 0.62f, 0.34f), 100, () =>
             {
                 if (!_cameraCtrl.IsBuildMode) return;
+                if (_cameraCtrl.IsRelocateMode)
+                {
+                    int bid = _cameraCtrl.ActiveRelocateBuildingId;
+                    if (_sim.TryRelocateBuilding(bid, _cameraCtrl.PreviewTile.x, _cameraCtrl.PreviewTile.y, out string rErr))
+                    {
+                        var relocB = _sim.GetBuilding(bid);
+                        string bName = relocB != null && _sim.Config.Buildings.TryGetValue(relocB.DefId, out var rDef) ? rDef.name : "施設";
+                        ShowToast($"{bName} を ({_cameraCtrl.PreviewTile.x},{_cameraCtrl.PreviewTile.y}) へ移設しました");
+                        _cameraCtrl.ExitBuildMode();
+                        _buildConfirmBar.SetActive(false);
+                        _renderer.SelectedBuildingId = bid;
+                        RefreshInspector();
+                    }
+                    else
+                    {
+                        ShowToast(rErr);
+                    }
+                    return;
+                }
                 if (_sim.TryPlacePlannedBuilding(
                         _cameraCtrl.ActiveBuildDefId,
                         _cameraCtrl.PreviewTile.x,
@@ -1085,10 +1108,18 @@ namespace EbiHakoniwa.Presentation
             for (int i = _shrimpListContent.childCount - 1; i >= 0; i--)
                 Destroy(_shrimpListContent.GetChild(i).gameObject);
 
-            for (int i = 0; i < Mathf.Min(_sim.Shrimp.Count, 80); i++)
+            var ordered = new List<ShrimpAgent>(_sim.Shrimp);
+            ordered.Sort((a, b) =>
             {
-                var agent = _sim.Shrimp[i];
-                var row = CreatePanel(_shrimpListContent, $"Sh_{agent.Id}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
+                int fc = b.IsFavorite.CompareTo(a.IsFavorite);
+                return fc != 0 ? fc : a.Id.CompareTo(b.Id);
+            });
+
+            for (int i = 0; i < Mathf.Min(ordered.Count, 80); i++)
+            {
+                var agent = ordered[i];
+                var row = CreatePanel(_shrimpListContent, $"Sh_{agent.Id}",
+                    agent.IsFavorite ? new Color(0.26f, 0.25f, 0.16f, 0.96f) : new Color(0.18f, 0.23f, 0.30f, 0.95f));
                 row.AddComponent<LayoutElement>().preferredHeight = 46f;
                 var hlg = row.AddComponent<HorizontalLayoutGroup>();
                 hlg.padding = new RectOffset(8, 8, 4, 4);
@@ -1097,21 +1128,33 @@ namespace EbiHakoniwa.Presentation
                 hlg.childControlHeight = true;
 
                 string spName = _sim.Config.Species.TryGetValue(agent.SpeciesId, out var sp) ? sp.name : agent.SpeciesId;
-                CreateText(row.transform, "Info", $"{agent.Name}({spName}) [{agent.StatusText}] 空腹:{agent.Hunger:F0}% 疲労:{agent.Fatigue:F0}%", 12, Color.white, 390);
+                string favMark = agent.IsFavorite ? "★" : "";
+                CreateText(row.transform, "Info", $"{favMark}{agent.Name}({spName}) [{agent.StatusText}] 空腹:{agent.Hunger:F0}% 疲労:{agent.Fatigue:F0}%", 12, Color.white, 340);
                 int sid = agent.Id;
-                CreateButton(row.transform, "注目", new Color(0.28f, 0.46f, 0.64f), 64, () =>
+                CreateButton(row.transform, "追跡", new Color(0.28f, 0.46f, 0.64f), 64, () =>
                 {
                     var target = _sim.GetShrimp(sid);
                     if (target != null)
                     {
                         _cameraCtrl.CenterOnGrid(target.GridPos.x, target.GridPos.y, 4.5f);
+                        _cameraCtrl.SetFollowShrimp(sid);
                         _renderer.SelectedShrimpId = sid;
                         _renderer.SelectedBuildingId = -1;
                         CloseAllModals();
                         RefreshInspector();
                     }
                 });
-                CreateButton(row.transform, "担当切替", new Color(0.42f, 0.46f, 0.32f), 82, () =>
+                CreateButton(row.transform, agent.IsFavorite ? "★解除" : "★登録", new Color(0.62f, 0.50f, 0.18f), 64, () =>
+                {
+                    var target = _sim.GetShrimp(sid);
+                    if (target != null)
+                    {
+                        target.IsFavorite = !target.IsFavorite;
+                        RefreshShrimpList();
+                        RefreshInspector();
+                    }
+                });
+                CreateButton(row.transform, "担当", new Color(0.42f, 0.46f, 0.32f), 58, () =>
                 {
                     var target = _sim.GetShrimp(sid);
                     if (target != null)
@@ -1142,6 +1185,15 @@ namespace EbiHakoniwa.Presentation
                 sb.AppendLine($"★ ヒント: {hint}");
                 sb.AppendLine();
             }
+
+            sb.AppendLine("【発展マイルストーン】");
+            for (int i = 0; i < SimulationEngine.PostClearMilestones.Length; i++)
+            {
+                var ms = SimulationEngine.PostClearMilestones[i];
+                bool done = _sim.ClaimedColonyMilestones.Contains(ms.Id);
+                sb.AppendLine($"・[{(done ? "達成" : "未")}] {ms.Title}: {ms.Description}");
+            }
+            sb.AppendLine();
 
             sb.AppendLine("【最近の出来事ログ】");
             int start = Mathf.Max(0, _sim.EventLog.Count - 6);
@@ -1221,6 +1273,61 @@ namespace EbiHakoniwa.Presentation
             _guidanceBanner.SetActive(false);
         }
 
+        private void BuildLoadingOverlay()
+        {
+            _loadingOverlay = CreatePanel(_safeAreaRoot, "LoadingOverlay", new Color(0.06f, 0.09f, 0.14f, 0.94f));
+            var rt = _loadingOverlay.GetComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+
+            var card = CreatePanel(_loadingOverlay.transform, "Card", new Color(0.14f, 0.19f, 0.27f, 0.98f));
+            var crt = card.GetComponent<RectTransform>();
+            crt.anchorMin = new Vector2(0.5f, 0.5f);
+            crt.anchorMax = new Vector2(0.5f, 0.5f);
+            crt.pivot = new Vector2(0.5f, 0.5f);
+            crt.sizeDelta = new Vector2(440f, 130f);
+
+            _loadingText = CreateText(card.transform, "Label", "不在中の箱庭を計算中... (0%)", 15, new Color(1f, 0.94f, 0.72f), 400, 32);
+            var lrt = _loadingText.GetComponent<RectTransform>();
+            lrt.anchoredPosition = new Vector2(0f, 22f);
+
+            var barBg = CreatePanel(card.transform, "BarBg", new Color(0.08f, 0.11f, 0.16f, 1f));
+            var bgrt = barBg.GetComponent<RectTransform>();
+            bgrt.anchorMin = new Vector2(0.5f, 0.5f);
+            bgrt.anchorMax = new Vector2(0.5f, 0.5f);
+            bgrt.pivot = new Vector2(0.5f, 0.5f);
+            bgrt.anchoredPosition = new Vector2(0f, -18f);
+            bgrt.sizeDelta = new Vector2(380f, 22f);
+
+            var fill = CreatePanel(barBg.transform, "Fill", new Color(0.32f, 0.76f, 0.52f, 1f));
+            _loadingFillRt = fill.GetComponent<RectTransform>();
+            _loadingFillRt.anchorMin = new Vector2(0f, 0f);
+            _loadingFillRt.anchorMax = new Vector2(0f, 1f);
+            _loadingFillRt.pivot = new Vector2(0f, 0.5f);
+            _loadingFillRt.offsetMin = new Vector2(2f, 2f);
+            _loadingFillRt.offsetMax = new Vector2(2f, -2f);
+            _loadingFillRt.sizeDelta = new Vector2(0f, 0f);
+
+            _loadingOverlay.SetActive(false);
+        }
+
+        public void SetLoadingOverlay(bool visible, float progress01, string message)
+        {
+            if (_loadingOverlay == null) return;
+            if (_loadingOverlay.activeSelf != visible)
+                _loadingOverlay.SetActive(visible);
+            if (!visible) return;
+            if (_loadingText != null && !string.IsNullOrEmpty(message))
+                _loadingText.text = message;
+            if (_loadingFillRt != null)
+            {
+                float w = Mathf.Clamp01(progress01) * 376f;
+                _loadingFillRt.sizeDelta = new Vector2(w, 0f);
+            }
+        }
+
         private void BuildToastBanner()
         {
             var toastPanel = CreatePanel(_safeAreaRoot, "Toast", new Color(0.08f, 0.12f, 0.18f, 0.92f));
@@ -1252,10 +1359,9 @@ namespace EbiHakoniwa.Presentation
         {
             if (_sim == null || _topSummaryText == null) return;
             string speedLabel = _sim.SimSpeed <= 0f ? "⏸" : $"{_sim.SimSpeed:F0}x";
-            string goalText = _sim.IsStageCleared
-                ? "Stage1達成!"
-                : $"目標:{_sim.CurrentStage.clearTargetPopulation}体&{_sim.CurrentStage.clearTargetSatisfaction:F0}%";
-            _topSummaryText.text = $"えび:{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()} | 満足:{_sim.AverageSatisfaction:F0}% | {goalText} | {_sim.Day}日({speedLabel})";
+            string goalText = _sim.GetNextColonyGoalSummary();
+            string sky = $"{_sim.GetTimeOfDayLabel()}/{_sim.GetWeatherLabel()}";
+            _topSummaryText.text = $"えび:{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()} | 満足:{_sim.AverageSatisfaction:F0}% | {goalText} | {_sim.Day}日({sky}・{speedLabel})";
             _topResourcesText.text =
                 $"木:{_sim.GetTotalStock("lumber")} 粉:{_sim.GetTotalStock("koromo_flour")} " +
                 $"水:{_sim.GetTotalStock("purupuru_water")} 晶:{_sim.GetTotalStock("life_crystal")} 水路:{_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}";
@@ -1283,7 +1389,8 @@ namespace EbiHakoniwa.Presentation
             if (_buildConfirmLabel == null || !_cameraCtrl.IsBuildMode) return;
             _sim.Config.Buildings.TryGetValue(_cameraCtrl.ActiveBuildDefId, out var def);
             string okStr = _cameraCtrl.CanPlaceAtPreview() ? "配置可" : "配置不可";
-            _buildConfirmLabel.text = $"{def?.name} ({_cameraCtrl.PreviewTile.x},{_cameraCtrl.PreviewTile.y}) [{okStr}]";
+            string prefix = _cameraCtrl.IsRelocateMode ? "移設: " : "";
+            _buildConfirmLabel.text = $"{prefix}{def?.name} ({_cameraCtrl.PreviewTile.x},{_cameraCtrl.PreviewTile.y}) [{okStr}]";
         }
 
         private void RefreshInspector()
@@ -1299,7 +1406,8 @@ namespace EbiHakoniwa.Presentation
                 {
                     _inspectorPanel.SetActive(true);
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
-                    _inspectorTitle.text = $"{s.Name} ({spName}・{s.GetPersonalityLabel()})";
+                    string favBadge = s.IsFavorite ? "★" : "";
+                    _inspectorTitle.text = $"{favBadge}{s.Name} ({spName}・{s.GetPersonalityLabel()})";
                     string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
                     string friendText = "まだ募集中";
                     var bestFriend = s.GetBestFriend();
@@ -1334,15 +1442,28 @@ namespace EbiHakoniwa.Presentation
                         $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
                         $"所持品: {carry}\n" +
                         $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%{milestoneLine}{memLine}";
-                    CreateButton(_inspectorActions, "担当変更", new Color(0.32f, 0.46f, 0.56f), 90, () =>
+                    CreateButton(_inspectorActions, "担当", new Color(0.32f, 0.46f, 0.56f), 64, () =>
                     {
                         s.AssignedJob = (JobType)(((int)s.AssignedJob + 1) % 6);
                         RefreshInspector();
                     });
-                    CreateButton(_inspectorActions, "ケアする", new Color(0.28f, 0.58f, 0.46f), 90, () =>
+                    CreateButton(_inspectorActions, "ケア", new Color(0.28f, 0.58f, 0.46f), 64, () =>
                     {
                         _sim.CareForShrimp(s.Id);
                         ShowToast($"{s.Name} を励まして体力・満足度を回復しました");
+                        RefreshInspector();
+                    });
+                    bool following = _cameraCtrl.FollowShrimpId == s.Id;
+                    CreateButton(_inspectorActions, following ? "追跡中" : "追跡", following ? new Color(0.24f, 0.56f, 0.72f) : new Color(0.28f, 0.42f, 0.60f), 72, () =>
+                    {
+                        if (_cameraCtrl.FollowShrimpId == s.Id) _cameraCtrl.ClearFollowShrimp();
+                        else _cameraCtrl.SetFollowShrimp(s.Id);
+                        RefreshInspector();
+                    });
+                    CreateButton(_inspectorActions, s.IsFavorite ? "★解除" : "★登録", new Color(0.66f, 0.52f, 0.18f), 76, () =>
+                    {
+                        s.IsFavorite = !s.IsFavorite;
+                        ShowToast(s.IsFavorite ? $"{s.Name} をお気に入りに登録しました" : $"{s.Name} のお気に入りを解除しました");
                         RefreshInspector();
                     });
                     return;
@@ -1378,9 +1499,10 @@ namespace EbiHakoniwa.Presentation
                     }
                     _inspectorBody.text = $"{def.description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
 
+                    int bid = b.InstanceId;
                     if (b.DefId == "factory")
                     {
-                        CreateButton(_inspectorActions, "生産画面を開く", new Color(0.75f, 0.34f, 0.38f), 120, () =>
+                        CreateButton(_inspectorActions, "生産", new Color(0.75f, 0.34f, 0.38f), 84, () =>
                         {
                             RefreshFactoryContent();
                             ToggleModal(_factoryModal);
@@ -1388,12 +1510,36 @@ namespace EbiHakoniwa.Presentation
                     }
                     else if (b.State == BuildingState.Active || b.State == BuildingState.Paused)
                     {
-                        CreateButton(_inspectorActions, b.IsEnabled ? "稼働停止" : "稼働再開", new Color(0.45f, 0.40f, 0.32f), 100, () =>
+                        CreateButton(_inspectorActions, b.IsEnabled ? "停止" : "再開", new Color(0.45f, 0.40f, 0.32f), 70, () =>
                         {
                             b.IsEnabled = !b.IsEnabled;
                             RefreshInspector();
                         });
                     }
+                    if (b.State == BuildingState.Active)
+                    {
+                        CreateButton(_inspectorActions, "移設", new Color(0.28f, 0.50f, 0.66f), 70, () =>
+                        {
+                            CloseAllModals();
+                            _cameraCtrl.EnterRelocateMode(bid);
+                            _buildConfirmBar.SetActive(true);
+                            RefreshBuildConfirmLabel();
+                            ShowToast($"{def.name} の移設先を選んで確定してください");
+                        });
+                    }
+                    CreateButton(_inspectorActions, "撤去", new Color(0.62f, 0.24f, 0.24f), 70, () =>
+                    {
+                        if (_sim.TryDemolishBuilding(bid, out string dErr, out string refund))
+                        {
+                            _renderer.SelectedBuildingId = -1;
+                            ShowToast($"{def.name} を撤去しました（{refund}）");
+                            RefreshInspector();
+                        }
+                        else
+                        {
+                            ShowToast(dErr);
+                        }
+                    });
                     return;
                 }
             }

@@ -98,6 +98,12 @@ namespace EbiHakoniwa.Simulation
             return _surfaceOffRoadHeat[y * Width + x];
         }
 
+        public void SetOffRoadHeat(int x, int y, float heat)
+        {
+            if (!InBounds(x, y)) return;
+            _surfaceOffRoadHeat[y * Width + x] = Mathf.Clamp(heat, 0f, 20f);
+        }
+
         /// <summary>
         /// Returns 1.0 when occupancy &lt;= capacity, scaling down smoothly under heavy congestion.
         /// Traffic Shrimp with CongestionResistance lose less speed in jams.

@@ -82,6 +82,13 @@ namespace EbiHakoniwa.Simulation
             return sum;
         }
 
+        public int GetShrimpStockReservation(int buildingId, string resourceId, int shrimpId)
+        {
+            if (!_stockReservations.TryGetValue((buildingId, resourceId), out var map))
+                return 0;
+            return map.TryGetValue(shrimpId, out int amount) ? amount : 0;
+        }
+
         public bool TryReserveStock(int buildingId, string resourceId, int shrimpId, int requestedAmount, int currentAvailable)
         {
             if (requestedAmount <= 0) return false;
@@ -118,6 +125,19 @@ namespace EbiHakoniwa.Simulation
                 kv.Value.Remove(shrimpId);
             foreach (var kv in _stockReservations)
                 kv.Value.Remove(shrimpId);
+        }
+
+        public void ReleaseAllForBuilding(int buildingId)
+        {
+            _buildingSlotReservations.Remove(buildingId);
+            var keysToRemove = new List<(int buildingId, string resourceId)>();
+            foreach (var kv in _stockReservations)
+            {
+                if (kv.Key.buildingId == buildingId)
+                    keysToRemove.Add(kv.Key);
+            }
+            for (int i = 0; i < keysToRemove.Count; i++)
+                _stockReservations.Remove(keysToRemove[i]);
         }
 
         public void ClearAll()

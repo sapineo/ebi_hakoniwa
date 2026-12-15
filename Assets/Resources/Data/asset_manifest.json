@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-14T18:44:02.455235+00:00",
+  "updated_at": "2026-12-15T02:29:01.982749+00:00",
   "has_only_placeholders": false,
   "entries": [
     {
@@ -4559,6 +4559,51 @@
       "frame_height": 64,
       "pivot_x": 0.5,
       "pivot_y": 0.12,
+      "is_pixellab_generated": false,
+      "adoption_status": "provisional_placeholder",
+      "generator_tool": "local_provisional_placeholder"
+    },
+    {
+      "logical_asset_id": "bldg_decor_lantern",
+      "resource_path": "Sprites/Buildings/bldg_decor_lantern",
+      "category": "building",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "pivot_x": 0.5,
+      "pivot_y": 0.25,
+      "is_pixellab_generated": false,
+      "adoption_status": "provisional_placeholder",
+      "generator_tool": "local_provisional_placeholder"
+    },
+    {
+      "logical_asset_id": "bldg_decor_flowerbed",
+      "resource_path": "Sprites/Buildings/bldg_decor_flowerbed",
+      "category": "building",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "pivot_x": 0.5,
+      "pivot_y": 0.25,
+      "is_pixellab_generated": false,
+      "adoption_status": "provisional_placeholder",
+      "generator_tool": "local_provisional_placeholder"
+    },
+    {
+      "logical_asset_id": "bldg_decor_statue",
+      "resource_path": "Sprites/Buildings/bldg_decor_statue",
+      "category": "building",
+      "direction": "iso",
+      "motion": "static",
+      "frame_count": 1,
+      "frame_width": 64,
+      "frame_height": 64,
+      "pivot_x": 0.5,
+      "pivot_y": 0.25,
       "is_pixellab_generated": false,
       "adoption_status": "provisional_placeholder",
       "generator_tool": "local_provisional_placeholder"

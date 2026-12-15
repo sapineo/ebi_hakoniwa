@@ -114,6 +114,22 @@ namespace EbiHakoniwa.Simulation
         CaretakerHelp = 3
     }
 
+    public enum WeatherKind
+    {
+        Sunny = 0,
+        Breeze = 1,
+        LightRain = 2,
+        Starry = 3
+    }
+
+    public class ColonyMilestoneDef
+    {
+        public string Id;
+        public string Title;
+        public string Description;
+        public int SoftPopCapBonus;
+    }
+
     [Serializable]
     public class ResourceAmount
     {

@@ -1398,5 +1398,230 @@ namespace EbiHakoniwa.Tests
                 if (File.Exists(tmpPath)) File.Delete(tmpPath);
             }
         }
+
+        [Test]
+        public void SaveLoad_Repeated60sReloads_PreservesGrowthTrajectoryAndSocialTimers()
+        {
+            var simContinuous = new SimulationEngine(_config, 1001);
+            var fc = simContinuous.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(simContinuous.Factory.TryEnqueueShrimp(simContinuous, fc.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(simContinuous.Factory.TryEnqueueShrimp(simContinuous, fc.InstanceId, "mama_ebi", out _));
+
+            var simReloaded = new SimulationEngine(_config, 1001);
+            var fr = simReloaded.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(simReloaded.Factory.TryEnqueueShrimp(simReloaded, fr.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(simReloaded.Factory.TryEnqueueShrimp(simReloaded, fr.InstanceId, "mama_ebi", out _));
+
+            for (int i = 0; i < 12000; i++)
+                simContinuous.Tick(0.1f);
+
+            for (int block = 0; block < 20; block++)
+            {
+                for (int t = 0; t < 600; t++)
+                    simReloaded.Tick(0.1f);
+                string json = JsonUtility.ToJson(simReloaded.CaptureSaveData());
+                var data = JsonUtility.FromJson<SaveDataV1>(json);
+                var next = new SimulationEngine(_config, 999);
+                next.RestoreFromSaveData(data);
+                simReloaded = next;
+            }
+
+            Debug.Log($"[RELOAD_PARITY] continuous pop={simContinuous.Shrimp.Count} bldg={simContinuous.Buildings.Count} flour={simContinuous.GetTotalStock("koromo_flour")} | reloaded pop={simReloaded.Shrimp.Count} bldg={simReloaded.Buildings.Count} flour={simReloaded.GetTotalStock("koromo_flour")}");
+            Assert.LessOrEqual(Mathf.Abs(simReloaded.Shrimp.Count - simContinuous.Shrimp.Count), 5,
+                $"Repeated 60s reloads drifted too far in population (cont={simContinuous.Shrimp.Count}, rel={simReloaded.Shrimp.Count}).");
+            Assert.LessOrEqual(Mathf.Abs(simReloaded.Buildings.Count - simContinuous.Buildings.Count), 4,
+                $"Repeated 60s reloads drifted too far in buildings (cont={simContinuous.Buildings.Count}, rel={simReloaded.Buildings.Count}).");
+
+            // Also verify mid-chat SocialTargetShrimpId, SocialCooldown, CurrentSocialKind, RoleActionCooldown survive save/load
+            var shA = simReloaded.Shrimp[0];
+            var shB = simReloaded.Shrimp[1];
+            shA.ActivityState = ShrimpActivityState.Recreating;
+            shA.CurrentSocialKind = SocialActivityKind.PeerChat;
+            shA.SocialTargetShrimpId = shB.Id;
+            shA.SocialCooldown = 65f;
+            shA.RoleActionCooldown = 2.4f;
+            string snap = JsonUtility.ToJson(simReloaded.CaptureSaveData());
+            var restored = new SimulationEngine(_config, 999);
+            restored.RestoreFromSaveData(JsonUtility.FromJson<SaveDataV1>(snap));
+            var rA = restored.GetShrimp(shA.Id);
+            Assert.AreEqual(SocialActivityKind.PeerChat, rA.CurrentSocialKind);
+            Assert.AreEqual(shB.Id, rA.SocialTargetShrimpId);
+            Assert.AreEqual(65f, rA.SocialCooldown, 0.01f);
+            Assert.AreEqual(2.4f, rA.RoleActionCooldown, 0.01f);
+        }
+
+        [Test]
+        public void MilestoneMemories_KeyPersistedAcrossReload_AndRescuesNeverBlockCoreMilestones()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var a = sim.Shrimp[0];
+
+            // Even with arbitrary custom name in milestone text, explicit key is preserved
+            Assert.IsTrue(a.AddMilestoneMemory(2, "first_help", "特製えび丸#99を励ました"));
+            for (int r = 1; r <= 12; r++)
+                Assert.IsTrue(a.AddMilestoneMemory(r + 2, $"rescue_2_{r}", $"仲間のピンチ #{r} を救出した"));
+            Assert.IsTrue(a.AddMilestoneMemory(20, "stage_clear", "ステージ目標達成を祝福した"));
+
+            Assert.IsTrue(a.HasMilestoneKey("origin"));
+            Assert.IsTrue(a.HasMilestoneKey("first_help"));
+            Assert.IsTrue(a.HasMilestoneKey("stage_clear"));
+
+            string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_mskey_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmp));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
+                var la = loaded.GetShrimp(a.Id);
+                Assert.IsTrue(la.HasMilestoneKey("origin"));
+                Assert.IsTrue(la.HasMilestoneKey("first_help"), "first_help key must persist across reload without text matching.");
+                Assert.IsTrue(la.HasMilestoneKey("stage_clear"));
+                Assert.IsFalse(la.AddMilestoneMemory(21, "first_help", "別メッセージでの重複登録テスト"));
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+            }
+        }
+
+        [Test]
+        public void OfflineProgress_ChunkedStepping_MatchesSynchronousAndReportsProgress()
+        {
+            var syncSim = new SimulationEngine(_config, 1001);
+            var fs = syncSim.Buildings.Find(b => b.DefId == "factory");
+            syncSim.Factory.TryEnqueueShrimp(syncSim, fs.InstanceId, "commander_ebi", out _);
+            syncSim.Factory.TryEnqueueShrimp(syncSim, fs.InstanceId, "mama_ebi", out _);
+            syncSim.ApplyOfflineProgress(3600.0);
+
+            var chunkSim = new SimulationEngine(_config, 1001);
+            var fc = chunkSim.Buildings.Find(b => b.DefId == "factory");
+            chunkSim.Factory.TryEnqueueShrimp(chunkSim, fc.InstanceId, "commander_ebi", out _);
+            chunkSim.Factory.TryEnqueueShrimp(chunkSim, fc.InstanceId, "mama_ebi", out _);
+            chunkSim.BeginOfflineProgress(3600.0);
+
+            Assert.IsTrue(chunkSim.IsOfflineProgressRunning);
+            float prevProg = 0f;
+            int slices = 0;
+            while (!chunkSim.StepOfflineProgress(600))
+            {
+                Assert.GreaterOrEqual(chunkSim.OfflineProgress01, prevProg);
+                prevProg = chunkSim.OfflineProgress01;
+                slices++;
+                Assert.Less(slices, 100, "Chunked stepping must finish cleanly.");
+            }
+            Assert.IsFalse(chunkSim.IsOfflineProgressRunning);
+            Assert.AreEqual(1f, chunkSim.OfflineProgress01, 0.001f);
+            Assert.AreEqual(syncSim.Shrimp.Count, chunkSim.Shrimp.Count);
+            Assert.AreEqual(syncSim.Buildings.Count, chunkSim.Buildings.Count);
+            Assert.AreEqual(syncSim.Day, chunkSim.Day);
+        }
+
+        [Test]
+        public void Buildings_Relocate_DemolishProtection_AndDecorationsComfortBonus()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Buildings.Find(b => b.DefId == "factory");
+            var warehouse = sim.Buildings.Find(b => b.DefId == "warehouse");
+            Assert.IsFalse(sim.TryDemolishBuilding(factory.InstanceId, out _, out _), "Last factory cannot be demolished.");
+            Assert.IsFalse(sim.TryDemolishBuilding(warehouse.InstanceId, out _, out _), "Last warehouse cannot be demolished.");
+
+            int startLumber = sim.GetTotalStock("lumber");
+            var lantern = sim.PlaceBuildingImmediate("decor_lantern", 27, 33, BuildingState.Active);
+            var flower = sim.PlaceBuildingImmediate("decor_flowerbed", 28, 33, BuildingState.Active);
+            var statue = sim.PlaceBuildingImmediate("decor_statue", 29, 33, BuildingState.Active);
+            Assert.IsNotNull(lantern);
+            Assert.IsNotNull(flower);
+            Assert.IsNotNull(statue);
+            Assert.AreEqual(3, sim.CountActiveDecorations());
+
+            // Relocate lantern to nearby grass tile (allowing non-overlapping move)
+            int lid = lantern.InstanceId;
+            Assert.IsTrue(sim.TryRelocateBuilding(lid, 36, 33, out string relErr), relErr);
+            Assert.AreEqual(36, lantern.GridX);
+            Assert.AreEqual(33, lantern.GridY);
+            Assert.IsFalse(sim.Map.GetTile(27, 33).HasBuilding, "Old footprint must be cleared after relocate.");
+            Assert.AreEqual(lid, sim.Map.GetTile(36, 33).OccupyingBuildingId);
+
+            // Demolish statue -> refunds 50% of build cost (lumber+2, raw_stone+2) and frees tile
+            int beforeDemolishLumber = sim.GetTotalStock("lumber");
+            Assert.IsTrue(sim.TryDemolishBuilding(statue.InstanceId, out string demErr, out string refund), demErr);
+            Assert.Greater(sim.GetTotalStock("lumber"), beforeDemolishLumber);
+            Assert.IsFalse(sim.Map.GetTile(29, 33).HasBuilding);
+            Assert.AreEqual(2, sim.CountActiveDecorations());
+            StringAssert.Contains("木材", refund);
+            Assert.GreaterOrEqual(startLumber, 0);
+        }
+
+        [Test]
+        public void PostClearMilestones_ExpandSoftPopCap_AndPersistFavoritesAndWeather()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            Assert.AreEqual(40, sim.GetCurrentSoftPopCap());
+            Assert.IsNotEmpty(sim.GetTimeOfDayLabel());
+            Assert.IsNotEmpty(sim.GetWeatherLabel());
+
+            // Simulate stage clear + sufficient housing, population, satisfaction, waterways, close friends & decorations
+            sim.PlaceBuildingImmediate("dining", 25, 31, BuildingState.Active);
+            sim.PlaceBuildingImmediate("recreation", 25, 33, BuildingState.Active);
+            var extraHouses = new List<BuildingInstance>();
+            for (int hy = 26; hy <= 27; hy++)
+            {
+                for (int hx = 35; hx <= 37; hx++)
+                {
+                    var hb = sim.PlaceBuildingImmediate("house", hx, hy, BuildingState.Active);
+                    if (hb != null) extraHouses.Add(hb);
+                }
+            }
+            sim.AddToAnyWarehouse("koromo_flour", 100);
+            for (int x = 22; x < 62; x++)
+            {
+                if (sim.Map.CanPlaceWaterway(x, 26, WaterwayLayer.Surface))
+                    sim.Map.SetWaterway(x, 26, WaterwayLayer.Surface, true);
+            }
+            for (int i = 0; i < 34; i++)
+            {
+                var added = sim.CreateShrimp("ebifly", new Vector2(30f + (i % 4), 31f + (i / 10)));
+                if (extraHouses.Count > 0)
+                    added.HomeBuildingId = extraHouses[Mathf.Min(extraHouses.Count - 1, i / 6)].InstanceId;
+            }
+            for (int i = 0; i < sim.Shrimp.Count; i++)
+            {
+                sim.Shrimp[i].Dissatisfaction = 5f;
+                sim.Shrimp[i].Happiness = 95f;
+                sim.Shrimp[i].Stamina = 100f;
+            }
+            // Build 5 close-friend pairs & 3 active decorations
+            for (int k = 0; k < 5; k++)
+            {
+                sim.Shrimp[k * 2].AddAffinity(sim.Shrimp[k * 2 + 1].Id, 35);
+                sim.Shrimp[k * 2 + 1].AddAffinity(sim.Shrimp[k * 2].Id, 35);
+            }
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("decor_lantern", 35, 30, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("decor_flowerbed", 35, 31, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("decor_statue", 35, 33, BuildingState.Active));
+            sim.Shrimp[0].IsFavorite = true;
+
+            for (int i = 0; i < 95; i++) sim.Tick(0.1f);
+            Assert.IsTrue(sim.IsStageCleared);
+            Assert.IsTrue(sim.ClaimedColonyMilestones.Contains("rank_canal_town"));
+            Assert.IsTrue(sim.ClaimedColonyMilestones.Contains("rank_harmony_village"));
+            Assert.AreEqual(60, sim.GetCurrentSoftPopCap());
+
+            string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_rank_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmp));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
+                Assert.IsTrue(loaded.GetShrimp(sim.Shrimp[0].Id).IsFavorite);
+                Assert.IsTrue(loaded.ClaimedColonyMilestones.Contains("rank_canal_town"));
+                Assert.IsTrue(loaded.ClaimedColonyMilestones.Contains("rank_harmony_village"));
+                Assert.AreEqual(60, loaded.GetCurrentSoftPopCap());
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+            }
+        }
     }
 }
