@@ -1,0 +1,145 @@
+using System;
+using System.Text;
+
+namespace EbiHakoniwa.Simulation
+{
+    public partial class SimulationEngine
+    {
+        private readonly bool _useStagePace;
+        public bool StandardGrowth => _useStagePace && CurrentStage.growthProfile == "standard_30day";
+        public double VillageSeconds { get; private set; }
+        public double SettlementSeconds { get; private set; }
+        public string VillageNews { get; private set; }
+        public string GardenStory { get; private set; }
+        private const double DaySeconds = 86400;
+        private static readonly double[] Days = { 0, 1.0 / 24, 1, 3, 10, 21, 29.5 };
+        private static readonly int[] Residents = { 10, 12, 15, 25, 50, 80, 100 };
+
+        public static double TimeForPopulation(int population)
+        {
+            for (int i = 1; i < Residents.Length; i++)
+                if (population <= Residents[i])
+                    return DaySeconds * (Days[i - 1] + (Days[i] - Days[i - 1]) *
+                        Math.Max(0, population - Residents[i - 1]) / (Residents[i] - Residents[i - 1]));
+            return Days[Days.Length - 1] * DaySeconds;
+        }
+
+        public static int GrowthTarget(double seconds)
+        {
+            double days = Math.Max(0, seconds / DaySeconds);
+            for (int i = 1; i < Days.Length; i++)
+                if (days < Days[i])
+                {
+                    double ratio = (days - Days[i - 1]) / (Days[i] - Days[i - 1]);
+                    return Residents[i - 1] + (int)(ratio * (Residents[i] - Residents[i - 1]));
+                }
+            return 100;
+        }
+
+        public int SettlementCapacity(out string reason)
+        {
+            int limit = GrowthTarget(SettlementSeconds);
+            reason = "次の定住枠を準備中";
+            if (limit > 12 && (!HasActiveBuilding("waterworks") || !HasActiveBuilding("dining")))
+            {
+                reason = "水加工施設と食堂を稼働させよう";
+                return 12;
+            }
+            if (limit > 25 && (!HasActiveBuilding("rest") || !HasActiveBuilding("recreation")))
+            {
+                reason = "休憩所と娯楽施設を稼働させよう";
+                return 25;
+            }
+            if (limit > 50 && (!HasActiveBuilding("waste_station") || !HasActiveBuilding("bathhouse")))
+            {
+                reason = "ごみ集積所とお風呂を稼働させよう";
+                return 50;
+            }
+            if (limit > 80 && (!HasActiveBuilding("clinic") || CountActiveDecorations() < 3))
+            {
+                reason = "診療所と装飾3つを整えよう";
+                return 80;
+            }
+            if (limit == 100) reason = "百えびの村。水質と満足度を維持しよう";
+            return limit;
+        }
+
+        private double SettlementRate()
+        {
+            RefreshBuildingIndex();
+            double rate = 1;
+            if (Expeditions.CompletedExpeditionsCount > 0) rate += 0.5;
+            rate += Math.Min(3, RenovatedCount) * 0.5;
+            if (RenovatedCount > 0 && (WaterFlow.PoweredBuildingIds.Count > 0 || WaterFlow.GreenhouseFarmIds.Count > 0)) rate += 0.5;
+            if (RenovatedCount > 0 && Ecosystem.IsWasteCycleActive) rate += 0.5;
+            return rate;
+        }
+
+        public string GrowthReport()
+        {
+            int limit = SettlementCapacity(out string reason);
+            if (limit < 100 && limit == GrowthTarget(SettlementSeconds))
+            {
+                double minutes = Math.Ceiling((TimeForPopulation(limit + 1) - SettlementSeconds) / (60 * SettlementRate()));
+                reason = $"次の定住枠まであと約{(int)minutes / 60}時間{(int)minutes % 60}分（等速）";
+            }
+            return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　経過 {VillageSeconds / DaySeconds:0.0}日\n" +
+                $"{reason}\n遠征帰還＋0.5　改築1件＋0.5（3件まで）\n改築後は温室・水車と堆肥循環でさらに加速\n水質 {WaterFlow.AverageWaterQuality:F0}%　満足度 {AverageSatisfaction:F0}%";
+        }
+
+        private void AdvanceVillage(float dt)
+        {
+            int previousDay = (int)(VillageSeconds / DaySeconds);
+            VillageSeconds += dt;
+            if (!StandardGrowth) return;
+            SettlementSeconds += dt * SettlementRate();
+            if (previousDay == (int)(VillageSeconds / DaySeconds) || !Policy.AllowAutoBuild ||
+                Shrimp.Count < 10 || CountActiveDecorations() >= 3 || GetTotalStock("lumber") < 12) return;
+            foreach (var sh in Shrimp)
+            {
+                var friend = sh.GetBestFriend();
+                if (friend == null || friend.Affinity < ShrimpAgent.CloseFriendThreshold) continue;
+                var partner = GetShrimp(friend.PartnerId);
+                if (partner == null) continue;
+                const string flower = "decor_flowerbed";
+                if (CountBuildingsByDefAnyState(flower) > CountActiveBuildingsByDef(flower)) return;
+                if (AutomationSystem.TryFindDistributedBuildSpot(this, flower, Buildings.Count, out int x, out int y) &&
+                    TryPlacePlannedBuilding(flower, x, y, out _, out _))
+                {
+                    GardenStory = $"{sh.Name}と{partner.Name}が花壇を計画しました（{x}, {y}）";
+                    sh.AddMemory(Day, GardenStory);
+                    partner.AddMemory(Day, GardenStory);
+                    AddEventLog(GardenStory);
+                }
+                return;
+            }
+        }
+
+        private void PublishNews(OfflineProgressSession session)
+        {
+            var summary = LastOfflineSummary;
+            var text = new StringBuilder();
+            text.AppendLine($"留守の間の{summary.SimulatedSeconds / 60:F0}分　誕生 {summary.ShrimpBorn}体　完成 {summary.BuildingsCompleted}棟　地上水路 ＋{summary.WaterwaysBuilt}");
+            text.AppendLine($"仲良しペア ＋{Math.Max(0, CountCloseFriendPairs() - session.BeforeFriends)}組　知恵ぶくろ ＋{Ecosystem.DiscoveredCodex.Count - session.BeforeDiscoveries}件");
+            int trips = Expeditions.CompletedExpeditionsCount - session.BeforeTrips;
+            if (trips > 0 && Expeditions.History.Count > 0)
+                text.AppendLine($"帰還 {trips}回　最新の便\n{Expeditions.History[Expeditions.History.Count - 1]}");
+            if (GardenStory != session.BeforeGarden) text.AppendLine(GardenStory);
+            VillageNews = text.ToString();
+        }
+
+        public string Newspaper()
+        {
+            var text = new StringBuilder();
+            text.AppendLine(string.IsNullOrEmpty(VillageNews) ? "次のお留守番から、村で起きたことをお届けします。" : VillageNews);
+            text.AppendLine(StandardGrowth ? GrowthReport() : GetPopulationCapBreakdownText());
+            text.AppendLine($"\n遠征のお土産　海塩 {GetTotalStock("sea_salt")}　薬草 {GetTotalStock("wild_herb")}");
+            foreach (string type in new[] { "house", "dining", "rest" })
+            {
+                var b = Buildings.Find(item => item.DefId == type && item.State == BuildingState.Active && item.IsEnabled && !item.Renovated);
+                if (b != null) text.AppendLine($"（{b.GridX},{b.GridY}）{GetRenovationProposal(b)}");
+            }
+            return text.ToString();
+        }
+    }
+}

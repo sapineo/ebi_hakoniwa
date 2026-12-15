@@ -102,6 +102,17 @@ namespace EbiHakoniwa.Presentation
             SelectedShrimpId = -1;
         }
 
+        private WaterwayLayer? _editingLayer;
+
+        public void ShowWaterwayLayer(WaterwayLayer? layer)
+        {
+            if (_editingLayer == layer) return;
+            _editingLayer = layer;
+            RefreshWaterwaySprites();
+        }
+
+        private WaterwayLayer VisibleLayer(int x, int y) => _editingLayer ?? _sim.Map.Waterways.TravelLayer(x, y, true);
+
         public void RefreshWaterwaySprites()
         {
             if (_sim == null || _waterwayRenderers == null) return;
@@ -114,10 +125,10 @@ namespace EbiHakoniwa.Presentation
                     int idx = y * w + x;
                     var wsr = _waterwayRenderers[idx];
                     if (wsr == null) continue;
-                    bool has = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, WaterwayLayer.Surface);
+                    bool has = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, VisibleLayer(x, y));
                     if (has)
                     {
-                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, WaterwayLayer.Surface));
+                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, VisibleLayer(x, y)));
                     }
                     wsr.gameObject.SetActive(has);
                 }
@@ -183,9 +194,9 @@ namespace EbiHakoniwa.Presentation
                     jsr.enabled = false;
                     _jamIconRenderers[idx] = jsr;
 
-                    bool hasWw = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, WaterwayLayer.Surface);
+                    bool hasWw = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, VisibleLayer(x, y));
                     if (hasWw)
-                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, WaterwayLayer.Surface));
+                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, VisibleLayer(x, y)));
                     wgo.SetActive(hasWw);
 
                     if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock || tile.Terrain == TerrainType.Water)
@@ -403,10 +414,14 @@ namespace EbiHakoniwa.Presentation
                     {
                         if (wsr.enabled != vis) wsr.enabled = vis;
                         var jsr = _jamIconRenderers[idx];
+                        var layer = VisibleLayer(x, y);
+                        bool congested = false;
                         if (vis && ShowWaterwayCongestion && _sim.Map.Waterways != null)
                         {
                             int cap = _sim.CurrentStage != null ? Mathf.Max(1, _sim.CurrentStage.waterwayCongestionCapacity) : 2;
-                            int occ = _sim.Map.Waterways.GetOccupancy(x, y, WaterwayLayer.Surface);
+                            if (_sim.Map.Waterways.GetCell(x, y, layer).HasGate) cap *= 2;
+                            int occ = _sim.Map.Waterways.GetOccupancy(x, y, layer);
+                            congested = occ > cap;
                             if (occ > cap + 1)
                             {
                                 wsr.color = new Color(1f, 0.50f, 0.45f, 1f);
@@ -419,7 +434,7 @@ namespace EbiHakoniwa.Presentation
                             }
                             else
                             {
-                                var wCell = _sim.Map.Waterways.GetCell(x, y, WaterwayLayer.Surface);
+                                var wCell = _sim.Map.Waterways.GetCell(x, y, VisibleLayer(x, y));
                                 if (wCell.HasMist)
                                     wsr.color = new Color(0.78f, 1.0f, 0.98f, 1f);
                                 else if (wCell.WaterQuality < 50f)
@@ -438,13 +453,18 @@ namespace EbiHakoniwa.Presentation
                             wsr.color = Color.white;
                             if (jsr != null) jsr.enabled = false;
                         }
+                        if (!congested && _sim.Map.Waterways.GetCell(x, y, layer).HasGate)
+                            wsr.color = new Color(1f, 0.76f, 0.29f);
+                        else if (!congested && layer == WaterwayLayer.Underground) wsr.color = new Color(0.70f, 0.48f, 0.90f);
+                        else if (!congested && layer == WaterwayLayer.Elevated) wsr.color = new Color(0.55f, 1f, 1f);
                     }
 
                     var nsr = _natureRenderers[idx];
                     if (nsr != null)
                     {
                         var tile = _sim.Map.GetTile(x, y);
-                        bool showNat = vis && !tile.HasBuilding;
+                        bool showNat = vis && !tile.HasBuilding && !(tile.Terrain == TerrainType.Water &&
+                            _sim.Map.Waterways.HasWaterway(x, y, VisibleLayer(x, y)));
                         if (nsr.enabled != showNat) nsr.enabled = showNat;
                         if (showNat)
                         {
@@ -837,12 +857,15 @@ namespace EbiHakoniwa.Presentation
                 float eatBounce = agent.ActivityState == ShrimpActivityState.Eating
                     ? Mathf.Abs(Mathf.Sin(agent.AnimTime * 8f)) * 0.04f
                     : 0f;
-                sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce, 0f);
+                float lift = (int)agent.CurrentLayer * 0.10f;
+                sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce + lift, 0f);
                 sv.Body.transform.localScale = new Vector3(ShrimpVisualScale, ShrimpVisualScale, 1f);
                 sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, agent.Facing, agent.Motion, agent.AnimTime, 7f);
                 sv.Body.sortingOrder = IsoMath.GetSortingOrder(agent.GridPos.x, agent.GridPos.y, 20);
                 if (agent.IsImmobilized)
                     sv.Body.color = new Color(0.62f, 0.62f, 0.72f, 0.9f);
+                else if (agent.CurrentLayer == WaterwayLayer.Underground && agent.Id != SelectedShrimpId)
+                    sv.Body.color = new Color(0.82f, 0.72f, 1f, 0.68f);
                 else
                     sv.Body.color = agent.Id == SelectedShrimpId ? new Color(1f, 1f, 0.72f, 1f) : Color.white;
 

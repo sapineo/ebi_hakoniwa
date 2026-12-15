@@ -9,6 +9,7 @@
       "mapHeight": 64,
       "mapSeed": 1001,
       "progressionPaceScale": 1.0,
+      "growthProfile": "standard_30day",
       "clearTargetPopulation": 20,
       "clearTargetSatisfaction": 80.0,
       "clearHoldSeconds": 8.0,

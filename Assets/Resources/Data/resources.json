@@ -71,6 +71,20 @@
       "edible": false,
       "foodValue": 0,
       "initialAmount": 4
+    },
+    {
+      "id": "sea_salt",
+      "name": "海塩",
+      "category": "expedition",
+      "colorHex": "#A4EAF7",
+      "initialAmount": 0
+    },
+    {
+      "id": "wild_herb",
+      "name": "薬草",
+      "category": "expedition",
+      "colorHex": "#8DD591",
+      "initialAmount": 0
     }
   ]
 }

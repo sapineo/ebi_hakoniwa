@@ -118,6 +118,11 @@ namespace EbiHakoniwa.Simulation
                 failureReason = "えび生産工場が稼働状態ではありません。";
                 return false;
             }
+            if (sim.StandardGrowth && sim.Shrimp.Count + Queue.Count >= sim.GetCurrentSoftPopCap())
+            {
+                sim.SettlementCapacity(out failureReason);
+                return false;
+            }
             int housingCap = sim.GetTotalHousingCapacity();
             if (sim.Shrimp.Count + Queue.Count >= housingCap)
             {

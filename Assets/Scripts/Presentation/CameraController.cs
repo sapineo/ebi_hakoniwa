@@ -32,6 +32,7 @@ namespace EbiHakoniwa.Presentation
         public Vector2Int PreviewTile { get; private set; } = new Vector2Int(32, 32);
         public bool IsBuildMode => !string.IsNullOrEmpty(ActiveBuildDefId);
         public bool IsWaterwayMode { get; private set; }
+        public WaterwayLayer SelectedLayer { get; set; }
         public bool IsWaterwayRemoveMode { get; private set; }
 
         public event Action<int> OnShrimpSelected;
@@ -113,6 +114,7 @@ namespace EbiHakoniwa.Presentation
         {
             IsWaterwayMode = false;
             IsWaterwayRemoveMode = false;
+            _renderer.ShowWaterwayLayer(null);
             _renderer.SetWaterwayPreview(0, 0, false, false, false);
         }
 
@@ -364,12 +366,14 @@ namespace EbiHakoniwa.Presentation
             _renderer.SetBuildPreview(ActiveBuildDefId, PreviewTile.x, PreviewTile.y, true, CanPlaceAtPreview());
         }
 
-        private void UpdateWaterwayPreviewVisual()
+        public bool GateMode { get; set; }
+
+        public void UpdateWaterwayPreviewVisual()
         {
             if (!IsWaterwayMode) return;
-            bool canAct = IsWaterwayRemoveMode
-                ? _sim.Map.Waterways.HasWaterway(PreviewTile.x, PreviewTile.y, WaterwayLayer.Surface)
-                : _sim.Map.CanPlaceWaterway(PreviewTile.x, PreviewTile.y, WaterwayLayer.Surface);
+            bool canAct = IsWaterwayRemoveMode || GateMode
+                ? _sim.Map.Waterways.HasWaterway(PreviewTile.x, PreviewTile.y, SelectedLayer)
+                : _sim.Map.CanPlaceWaterway(PreviewTile.x, PreviewTile.y, SelectedLayer);
             _renderer.SetWaterwayPreview(PreviewTile.x, PreviewTile.y, true, canAct, IsWaterwayRemoveMode);
         }
 

@@ -28,6 +28,7 @@ namespace EbiHakoniwa.Simulation
     {
         public readonly List<ExpeditionRecord> ActiveExpeditions = new List<ExpeditionRecord>();
         public readonly List<string> History = new List<string>();
+        public const int SpecialtyReserve = 12;
         public int NextExpeditionId = 1;
         public int CompletedExpeditionsCount;
 
@@ -86,6 +87,11 @@ namespace EbiHakoniwa.Simulation
                 default: return "未知の水域";
             }
         }
+
+        public static string Specialty(ExpeditionDirection direction) =>
+            direction == ExpeditionDirection.North || direction == ExpeditionDirection.NorthEast ||
+            direction == ExpeditionDirection.East || direction == ExpeditionDirection.NorthWest
+                ? "sea_salt" : "wild_herb";
 
         public static string GetDirectionRewardSummary(ExpeditionDirection dir)
         {
@@ -293,7 +299,9 @@ namespace EbiHakoniwa.Simulation
             if (water > 0) sim.AddToAnyWarehouse("purupuru_water", water);
             if (crystal > 0) sim.AddToAnyWarehouse("life_crystal", crystal);
 
-            var parts = new List<string>(5);
+            string specialty = Specialty(dir);
+            sim.AddToAnyWarehouse(specialty, gainFactor);
+            var parts = new List<string>(6) { $"{sim.Config.GetResourceName(specialty)}+{gainFactor}" };
             if (lumber > 0) parts.Add($"木材+{lumber}");
             if (stone > 0) parts.Add($"原石+{stone}");
             if (flour > 0) parts.Add($"ころも粉+{flour}");
@@ -328,6 +336,11 @@ namespace EbiHakoniwa.Simulation
 
             if (exp.AutoRedispatch && s != null && !s.IsImmobilized)
             {
+                if (sim.StandardGrowth && sim.GetTotalStock(specialty) >= SpecialtyReserve)
+                {
+                    sim.AddEventLog($"{s.Name} は{sim.Config.GetResourceName(specialty)}の備蓄が整ったので村へ戻りました");
+                    return;
+                }
                 TryDispatchExpedition(sim, s.Id, dir, (ExpeditionScale)exp.Scale, exp.ResourceFocus, true, out _);
             }
         }

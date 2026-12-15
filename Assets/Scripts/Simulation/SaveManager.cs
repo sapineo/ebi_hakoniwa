@@ -33,6 +33,7 @@ namespace EbiHakoniwa.Simulation
         public float buildProgress;
         public float productionProgress;
         public bool isEnabled;
+        public bool renovated;
         public int inputBufferCount;
         public int outputBufferCount;
         public int organicWasteBuffer;
@@ -48,6 +49,7 @@ namespace EbiHakoniwa.Simulation
         public int x;
         public int y;
         public int layer;
+        public bool hasGate;
         public int flowX;
         public int flowY;
         public bool hasWaterProps;
@@ -160,6 +162,10 @@ namespace EbiHakoniwa.Simulation
         public int mapHeight;
         public int mapSeed;
         public float totalSimSeconds;
+        public double settlementSeconds;
+        public double villageSeconds;
+        public string villageNews;
+        public string villageGarden;
         public int day;
         public float timeOfDay;
         public float simSpeed;

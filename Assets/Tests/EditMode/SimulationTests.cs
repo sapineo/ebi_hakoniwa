@@ -1910,6 +1910,150 @@ namespace EbiHakoniwa.Tests
         }
 
         [Test]
+        public void Village_RenovationUsesSpecialtiesOnceAndSurvivesReload()
+        {
+            var sim = new SimulationEngine(_config);
+            var home = sim.Buildings.Find(b => b.DefId == "house");
+            int beds = sim.GetTotalHousingCapacity();
+            Assert.IsFalse(sim.TryRenovate(home.InstanceId, out _));
+            sim.AddToAnyWarehouse("sea_salt", 3);
+            Assert.IsTrue(sim.TryRenovate(home.InstanceId, out var msg), msg);
+            Assert.IsFalse(sim.TryRenovate(home.InstanceId, out _));
+            var other = new SimulationEngine(_config);
+            other.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.AreEqual(beds + 3, other.GetTotalHousingCapacity());
+            Assert.AreEqual(1, other.GetTotalStock("sea_salt"));
+            Assert.IsTrue(other.GetBuilding(home.InstanceId).Renovated);
+        }
+
+        [Test]
+        public void Village_BridgeFreightAndGateSurviveReload()
+        {
+            var sim = new SimulationEngine(_config);
+            var data = sim.CaptureSaveData();
+            data.isStageCleared = true;
+            sim.RestoreFromSaveData(data);
+            sim.Map.SetTerrain(25, 26, TerrainType.Water);
+            var path = new System.Collections.Generic.List<Vector2Int>();
+            var start = new Vector2Int(24, 26);
+            var end = new Vector2Int(26, 26);
+            sim.Map.SetTerrain(24, 26, TerrainType.Grass);
+            sim.Map.SetTerrain(26, 26, TerrainType.Grass);
+            Assert.IsTrue(sim.TryPlaceWaterway(25, 26, WaterwayLayer.Elevated, out var err), err);
+            Assert.IsTrue(sim.Pathfinder.FindPath(start, end, path));
+            Assert.Contains(new Vector2Int(25, 26), path);
+            Assert.IsTrue(sim.TryPlaceWaterway(24, 26, WaterwayLayer.Underground, out err), err);
+            Assert.IsTrue(sim.ToggleGate(24, 26, WaterwayLayer.Underground, out err), err);
+            sim.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.IsTrue(sim.Map.Waterways.GetCell(24, 26, WaterwayLayer.Underground).HasGate);
+            var carrier = sim.Shrimp[0];
+            carrier.GridPos = start;
+            carrier.CarriedResourceId = "lumber";
+            carrier.CarriedAmount = 1;
+            sim.Shrimp[1].GridPos = start;
+            sim.Tick(0.1f);
+            Assert.AreEqual(WaterwayLayer.Underground, carrier.CurrentLayer);
+            Assert.AreEqual(WaterwayLayer.Surface, sim.Shrimp[1].CurrentLayer);
+        }
+
+        [Test, Timeout(600000), Explicit("Runs thirty offline days with the player growth profile")]
+        public void Village_StandardMonth()
+        {
+            var sim = new SimulationEngine(_config, 1001, useStagePace: true);
+            Assert.IsTrue(sim.StandardGrowth);
+            foreach (var species in new[] { "commander_ebi", "mama_ebi" })
+                Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim, species, out var err), err);
+            sim.ApplyOfflineProgress(3600);
+            Debug.Log($"[MONTH] hour1 pop={sim.Shrimp.Count}");
+            Assert.That(sim.Shrimp.Count, Is.InRange(8, 12));
+            for (int day = 1; day <= 30; day++)
+            {
+                sim.ApplyOfflineProgress(day == 1 ? 82800 : 86400);
+                if (day == 3 || day == 10 || day == 21)
+                    Assert.That(sim.Shrimp.Count, Is.InRange(SimulationEngine.GrowthTarget(day * 86400) - 2, SimulationEngine.GrowthTarget(day * 86400)));
+                Debug.Log($"[MONTH] day={day} pop={sim.Shrimp.Count}/{sim.GetCurrentSoftPopCap()} sat={sim.AverageSatisfaction:F1} water={sim.WaterFlow.AverageWaterQuality:F1} imm={sim.ImmobilizedCount} gardens={sim.CountActiveDecorations()} {sim.Automation.LastMamaNote} {sim.Automation.LastCommanderNote}");
+            }
+            Assert.AreEqual(100, sim.Shrimp.Count);
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+            Assert.GreaterOrEqual(sim.AverageSatisfaction, 85f);
+        }
+
+        [Test]
+        public void Village_StandardLifeServicesAndPlayerOrdersRespectCapacity()
+        {
+            var sim = new SimulationEngine(_config, useStagePace: true);
+            Assert.IsTrue(sim.StandardGrowth);
+            Assert.AreEqual(10, sim.GetCurrentSoftPopCap());
+            var state = sim.CaptureSaveData();
+            state.settlementSeconds = 30 * 86400;
+            sim.RestoreFromSaveData(state);
+            Assert.AreEqual(12, sim.GetCurrentSoftPopCap());
+            sim.SetPopulationForBenchmark(12);
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimpAutoFactory(sim, "ebifly", out var reason));
+            StringAssert.Contains("食堂", reason);
+            Assert.AreEqual(25, SimulationEngine.GrowthTarget(3 * 86400));
+            Assert.AreEqual(50, SimulationEngine.GrowthTarget(10 * 86400));
+            Assert.AreEqual(80, SimulationEngine.GrowthTarget(21 * 86400));
+            Assert.AreEqual(100, SimulationEngine.GrowthTarget(30 * 86400));
+        }
+
+        [Test]
+        public void Village_NewsGrowthAndRenovationRoundTrip()
+        {
+            var sim = new SimulationEngine(_config, useStagePace: true);
+            var rest = sim.PlaceBuildingImmediate("rest", 24, 24, BuildingState.Active);
+            Assert.IsNotNull(rest);
+            sim.AddToAnyWarehouse("wild_herb", 2);
+            Assert.IsTrue(sim.TryRenovate(rest.InstanceId, out _));
+            sim.ApplyOfflineProgress(120);
+            Assert.AreEqual(180, sim.SettlementSeconds, 0.1);
+            StringAssert.Contains("留守", sim.VillageNews);
+            var saved = UnityEngine.JsonUtility.ToJson(sim.CaptureSaveData());
+            var other = new SimulationEngine(_config, useStagePace: true);
+            other.RestoreFromSaveData(UnityEngine.JsonUtility.FromJson<SaveDataV1>(saved));
+            Assert.AreEqual(sim.VillageNews, other.VillageNews);
+            Assert.AreEqual(sim.SettlementSeconds, other.SettlementSeconds, 0.001);
+            Assert.AreEqual(0, other.GetTotalStock("wild_herb"));
+            other.SetBuildingEnabled(other.GetBuilding(rest.InstanceId), false);
+            other.ApplyOfflineProgress(120);
+            Assert.AreEqual(300, other.SettlementSeconds, 0.1);
+        }
+
+        [Test, Timeout(600000), Explicit("Uses player actions to compare expedition and renovation growth")]
+        public void Village_ManagedCoast()
+        {
+            var sim = new SimulationEngine(_config, 1001, useStagePace: true);
+            foreach (var species in new[] { "commander_ebi", "mama_ebi" })
+                Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim, species, out var err), err);
+            sim.ApplyOfflineProgress(3600);
+            Assert.IsTrue(sim.TryPlacePlannedBuilding("expedition_port", 31, 4, out var port, out var reason), reason);
+            Assert.IsTrue(sim.TryPlaceWaterway(33, 4, WaterwayLayer.Surface, out reason), reason);
+            sim.ApplyOfflineProgress(3600);
+            Assert.AreEqual(BuildingState.Active, port.State);
+            var explorer = sim.Shrimp.Find(sh => sh.SpeciesId == "explorer_ebi");
+            Assert.IsNotNull(explorer);
+            Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North,
+                ExpeditionScale.Short, "auto", true, out reason), reason);
+            sim.ApplyOfflineProgress(3600);
+            int improved = 0;
+            foreach (var b in sim.Buildings)
+            {
+                if (b.DefId != "house" && b.DefId != "dining") continue;
+                if (sim.TryRenovate(b.InstanceId, out _) && ++improved == 3) break;
+            }
+            Assert.AreEqual(3, improved);
+            Assert.GreaterOrEqual(sim.Expeditions.CompletedExpeditionsCount, 6);
+            for (int day = 1; day <= 10; day++)
+            {
+                sim.ApplyOfflineProgress(day == 1 ? 75600 : 86400);
+                Assert.IsEmpty(sim.Expeditions.ActiveExpeditions);
+                Debug.Log($"[MANAGED] day={day} pop={sim.Shrimp.Count}/{sim.GetCurrentSoftPopCap()} sat={sim.AverageSatisfaction:F1} water={sim.WaterFlow.AverageWaterQuality:F1} imm={sim.ImmobilizedCount} trips={sim.Expeditions.CompletedExpeditionsCount}");
+            }
+            Assert.AreEqual(100, sim.Shrimp.Count);
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+        }
+
+        [Test]
         public void OfflineMacro_SettlesReservedAndCarriedMaterialsOnce()
         {
             var sim = new SimulationEngine(_config, 1001);
@@ -2020,6 +2164,8 @@ namespace EbiHakoniwa.Tests
                 ExpeditionDirection.North, ExpeditionScale.Short, out err), err);
             for (int i = 0; i < 3100; i++) sim.Tick(0.1f);
             Assert.AreEqual(1, sim.Expeditions.CompletedExpeditionsCount);
+            Assert.Greater(sim.GetTotalStock("sea_salt"), 0);
+            Assert.AreEqual(0, sim.GetTotalStock("wild_herb"));
         }
 
         [Test]

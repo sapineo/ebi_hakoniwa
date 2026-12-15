@@ -251,6 +251,7 @@ namespace EbiHakoniwa.Simulation
         public int mapHeight = 64;
         public int mapSeed = 1001;
         public float progressionPaceScale = 1.0f;
+        public string growthProfile = "fast_verify";
         public int clearTargetPopulation = 20;
         public float clearTargetSatisfaction = 80.0f;
         public float clearHoldSeconds = 8.0f;

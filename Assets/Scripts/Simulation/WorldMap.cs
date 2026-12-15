@@ -115,6 +115,8 @@ namespace EbiHakoniwa.Simulation
                     ref readonly var t = ref _tiles[ty * Width + tx];
                     if (t.Terrain != TerrainType.Grass && t.Terrain != TerrainType.Dirt) return false;
                     if (t.HasBuilding && t.OccupyingBuildingId != ignoreBuildingId) return false;
+                    if (Waterways.HasWaterway(tx, ty, WaterwayLayer.Elevated) ||
+                        Waterways.HasWaterway(tx, ty, WaterwayLayer.Underground)) return false;
                 }
             }
             return true;
@@ -123,7 +125,12 @@ namespace EbiHakoniwa.Simulation
         public bool CanPlaceWaterway(int gx, int gy, WaterwayLayer layer = WaterwayLayer.Surface)
         {
             if (!InBounds(gx, gy)) return false;
-            if (Waterways.HasWaterway(gx, gy, layer)) return false;
+            if ((int)layer < -1 || (int)layer > 1 || Waterways.HasWaterway(gx, gy, layer)) return false;
+            if (layer != WaterwayLayer.Surface)
+            {
+                var tile = GetTile(gx, gy);
+                return tile.IsWalkable || (layer == WaterwayLayer.Elevated && !tile.HasBuilding && tile.Terrain == TerrainType.Water);
+            }
             if (layer == WaterwayLayer.Surface)
             {
                 ref readonly var t = ref _tiles[gy * Width + gx];
@@ -150,6 +157,9 @@ namespace EbiHakoniwa.Simulation
             }
             return true;
         }
+
+        public bool CanTraverse(int x, int y) =>
+            GetTile(x, y).IsWalkable || Waterways.HasWaterway(x, y, WaterwayLayer.Elevated);
 
         public void SetWaterway(int gx, int gy, WaterwayLayer layer, bool active)
         {

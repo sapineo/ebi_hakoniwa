@@ -279,7 +279,7 @@ namespace EbiHakoniwa.Simulation
             }
 
             int baseStageCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
-            int softColonyCap = HasEcosystemEngagement(sim) ? sim.GetCurrentSoftPopCap() : baseStageCap;
+            int softColonyCap = sim.StandardGrowth || HasEcosystemEngagement(sim) ? sim.GetCurrentSoftPopCap() : baseStageCap;
             if (sim.Shrimp.Count + sim.Factory.Queue.Count >= softColonyCap)
             {
                 LastMamaNote = "村の定住規模に到達（維持中）";
@@ -364,6 +364,9 @@ namespace EbiHakoniwa.Simulation
             if (trfCount == 0) return "traffic_ebi";
             if (mamaCount == 0) return "mama_ebi";
 
+            if (sim.StandardGrowth && sim.Shrimp.Count >= 9 && CountSpeciesAndQueued(sim, "explorer_ebi") == 0 &&
+                CanAffordWithSafety(sim, "explorer_ebi")) return "explorer_ebi";
+
             string[] workers = { "ebifly", "sakuraebi", "black_tiger", "kurumaebi", "ise_ebi" };
             int startIdx = (sim.Shrimp.Count + sim.Factory.TotalProducedCount) % workers.Length;
             for (int off = 0; off < workers.Length; off++)
@@ -421,7 +424,7 @@ namespace EbiHakoniwa.Simulation
             return true;
         }
 
-        private static bool TryFindDistributedBuildSpot(SimulationEngine sim, string defId, int buildingCount, out int outX, out int outY)
+        internal static bool TryFindDistributedBuildSpot(SimulationEngine sim, string defId, int buildingCount, out int outX, out int outY)
         {
             outX = 0;
             outY = 0;

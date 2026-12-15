@@ -6,6 +6,7 @@ namespace EbiHakoniwa.Simulation
     public struct WaterwayCell
     {
         public bool HasWaterway;
+        public bool HasGate;
         public bool IsRampUp;
         public bool IsRampDown;
         public sbyte FlowDirX;
@@ -40,6 +41,12 @@ namespace EbiHakoniwa.Simulation
             _cells = new WaterwayCell[LayerCount, total];
             _occupancy = new int[LayerCount, total];
             _surfaceOffRoadHeat = new float[total];
+        }
+
+        public WaterwayLayer TravelLayer(int x, int y, bool carrying)
+        {
+            if (carrying && HasWaterway(x, y, WaterwayLayer.Underground)) return WaterwayLayer.Underground;
+            return HasWaterway(x, y, WaterwayLayer.Elevated) ? WaterwayLayer.Elevated : WaterwayLayer.Surface;
         }
 
         public static int LayerToIndex(WaterwayLayer layer) => (int)layer + 1;
@@ -77,6 +84,7 @@ namespace EbiHakoniwa.Simulation
             }
             else if (!active)
             {
+                _cells[li, idx].HasGate = false;
                 _cells[li, idx].FlowDirX = 0;
                 _cells[li, idx].FlowDirY = 0;
                 _cells[li, idx].FlowSpeed = 0f;
@@ -85,6 +93,11 @@ namespace EbiHakoniwa.Simulation
                 _cells[li, idx].HasMist = false;
                 _cells[li, idx].IsLoopTile = false;
             }
+        }
+
+        public void SetGate(int x, int y, WaterwayLayer layer, bool enabled)
+        {
+            if (HasWaterway(x, y, layer)) _cells[LayerToIndex(layer), y * Width + x].HasGate = enabled;
         }
 
         public void SetFlowDirection(int x, int y, sbyte dx, sbyte dy, WaterwayLayer layer = WaterwayLayer.Surface)

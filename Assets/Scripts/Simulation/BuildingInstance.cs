@@ -17,6 +17,7 @@ namespace EbiHakoniwa.Simulation
         public float BuildTimeSec;
         public float ProductionProgress;
         public bool IsEnabled = true;
+        public bool Renovated;
         public float CompletedAtSimTime = -999f;
 
         public readonly Dictionary<string, int> DeliveredMaterials = new Dictionary<string, int>();

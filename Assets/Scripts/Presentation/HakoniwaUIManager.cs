@@ -78,6 +78,7 @@ namespace EbiHakoniwa.Presentation
         private GameObject _loadingOverlay;
         private RectTransform _loadingFillRt;
         private Text _loadingText;
+        private bool _gateMode;
         private int _waterwayFlowDirIdx; // 0=Off, 1=East, 2=South, 3=West, 4=North
         private bool _lastIsPortrait;
 
@@ -107,6 +108,8 @@ namespace EbiHakoniwa.Presentation
         private Transform _automationContent;
         private GameObject _clearModal;
         private Text _clearBodyText;
+        private GameObject _newspaper;
+        private Text _newsText;
         private bool _clearShownOnce;
         private GameObject _resourceModal;
         private Text _resourceDetailText;
@@ -138,6 +141,7 @@ namespace EbiHakoniwa.Presentation
             _renderer = renderer;
             _devTools = devTools;
             _taskbar = taskbar;
+            _clearShownOnce = sim.IsStageCleared;
 
             BuildCanvas();
             _cameraCtrl.OnShrimpSelected += _ => RefreshInspector();
@@ -153,32 +157,38 @@ namespace EbiHakoniwa.Presentation
 
         private void HandleWaterwayTileClick(Vector2Int tile)
         {
+            if (_gateMode)
+            {
+                _sim.ToggleGate(tile.x, tile.y, _cameraCtrl.SelectedLayer, out var info);
+                ShowToast(info);
+                return;
+            }
             if (_cameraCtrl.IsWaterwayRemoveMode)
             {
-                bool removed = _sim.TryRemoveWaterway(tile.x, tile.y, WaterwayLayer.Surface);
-                ShowToast(removed ? $"({tile.x},{tile.y}) の水路を撤去しました" : "このマスに水路はありません");
+                bool removed = _sim.TryRemoveWaterway(tile.x, tile.y, _cameraCtrl.SelectedLayer);
+                ShowToast(removed ? $"({tile.x},{tile.y}) の水路を撤去しました" : "この層に水路がないか、高架を通行中です");
             }
-            else if (_waterwayFlowDirIdx > 0 && _sim.Map.Waterways.HasWaterway(tile.x, tile.y, WaterwayLayer.Surface))
+            else if (_waterwayFlowDirIdx > 0 && _sim.Map.Waterways.HasWaterway(tile.x, tile.y, _cameraCtrl.SelectedLayer))
             {
                 sbyte dx = _waterwayFlowDirIdx == 1 ? (sbyte)1 : (_waterwayFlowDirIdx == 3 ? (sbyte)-1 : (sbyte)0);
                 sbyte dy = _waterwayFlowDirIdx == 2 ? (sbyte)1 : (_waterwayFlowDirIdx == 4 ? (sbyte)-1 : (sbyte)0);
-                if (_sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out string ferr))
+                if (_sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out string ferr, _cameraCtrl.SelectedLayer))
                     ShowToast($"({tile.x},{tile.y}) の水流を設定しました");
                 else
                     ShowToast(ferr);
             }
             else
             {
-                if (_sim.TryPlaceWaterway(tile.x, tile.y, WaterwayLayer.Surface, out string err))
+                if (_sim.TryPlaceWaterway(tile.x, tile.y, _cameraCtrl.SelectedLayer, out string err))
                 {
                     if (_waterwayFlowDirIdx > 0)
                     {
                         sbyte dx = _waterwayFlowDirIdx == 1 ? (sbyte)1 : (_waterwayFlowDirIdx == 3 ? (sbyte)-1 : (sbyte)0);
                         sbyte dy = _waterwayFlowDirIdx == 2 ? (sbyte)1 : (_waterwayFlowDirIdx == 4 ? (sbyte)-1 : (sbyte)0);
-                        _sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out _);
+                        _sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out _, _cameraCtrl.SelectedLayer);
                     }
                     _renderer.RefreshWaterwaySprites();
-                    ShowToast($"({tile.x},{tile.y}) に水路を敷設しました（木材-{_sim.CurrentStage.waterwayCostLumber}）");
+                    ShowToast($"({tile.x},{tile.y}) に水路を敷設しました（木材-{_sim.WaterwayCost(_cameraCtrl.SelectedLayer)}）");
                     RefreshTopBar();
                 }
                 else
@@ -257,7 +267,7 @@ namespace EbiHakoniwa.Presentation
                     RefreshAutomationContent();
                 if (_expeditionModal != null && _expeditionModal.activeSelf)
                     RefreshExpeditionModal(false);
-                if (!_clearShownOnce && _sim != null && _sim.IsStageCleared && _clearModal != null)
+                if (!_clearShownOnce && !_newspaper.activeSelf && _sim != null && _sim.IsStageCleared && _clearModal != null)
                 {
                     _clearShownOnce = true;
                     ShowStageClearModal();
@@ -276,7 +286,7 @@ namespace EbiHakoniwa.Presentation
                 return;
             }
             if (_factoryModal.activeSelf || _resourceModal.activeSelf || _shrimpListModal.activeSelf ||
-                _helpModal.activeSelf || _buildDrawer.activeSelf || _upgradeModal.activeSelf ||
+                _newspaper.activeSelf || _helpModal.activeSelf || _buildDrawer.activeSelf || _upgradeModal.activeSelf ||
                 _automationModal.activeSelf || _clearModal.activeSelf ||
                 (_expeditionModal != null && _expeditionModal.activeSelf))
             {
@@ -342,6 +352,12 @@ namespace EbiHakoniwa.Presentation
             BuildResourceModal();
             BuildShrimpListModal();
             BuildHelpModal();
+            _newspaper = CreateCenteredModal("VillageNews", "えび村かわら版", 622f, 468f, out var newsBody);
+            var newsScroll = CreateScrollArea(newsBody, Vector2.zero, Vector2.zero);
+            _newsText = CreateText(newsScroll, "News", "", 16, Color.white, 574, 550);
+            _newsText.alignment = TextAnchor.UpperLeft;
+            _newsText.lineSpacing = 1.2f;
+            _newspaper.SetActive(false);
             BuildGuidanceBanner();
             BuildToastBanner();
             BuildTaskbarMiniHud();
@@ -572,10 +588,11 @@ namespace EbiHakoniwa.Presentation
             CreateButton(bar.transform, "水路敷設", new Color(0.18f, 0.56f, 0.78f), 96, () =>
             {
                 CloseAllModals();
+                _gateMode = false;
                 _cameraCtrl.EnterWaterwayMode(false);
                 _waterwayBar.SetActive(true);
                 RefreshWaterwayBarLabel();
-                ShowToast("水路を敷設したい地面をタップしてください（木材1個）");
+                ShowToast("層切替で高架・地下貨物を選択できます");
             });
             CreateButton(bar.transform, "生産工場", new Color(0.82f, 0.32f, 0.38f), 96, () =>
             {
@@ -597,11 +614,20 @@ namespace EbiHakoniwa.Presentation
                 RefreshShrimpList();
                 ToggleModal(_shrimpListModal);
             });
+            CreateButton(bar.transform, "かわら版", new Color(0.51f, 0.35f, 0.19f), 84, ShowNewspaper);
             CreateButton(bar.transform, "ガイド", new Color(0.32f, 0.38f, 0.46f), 78, () =>
             {
                 RefreshHelpModal();
                 ToggleModal(_helpModal);
             });
+        }
+
+        public void ShowNewspaper()
+        {
+            if (_newspaper == null || (_taskbar != null && _taskbar.IsTaskbarMode)) return;
+            CloseAllModals();
+            _newsText.text = _sim.Newspaper();
+            _newspaper.SetActive(true);
         }
 
         private void BuildWaterwayBar()
@@ -612,7 +638,7 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
             rt.anchoredPosition = new Vector2(0f, 76f);
-            rt.sizeDelta = new Vector2(648f, 54f);
+            rt.sizeDelta = new Vector2(700f, 54f);
 
             var hlg = _waterwayBar.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(10, 10, 6, 6);
@@ -621,19 +647,36 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlHeight = true;
 
             _waterwayModeLabel = CreateText(_waterwayBar.transform, "Label", "地上水路: 敷設モード", 14, Color.white, 175);
+            CreateButton(_waterwayBar.transform, "層切替", new Color(0.23f, 0.5f, 0.58f), 65, () =>
+            {
+                if (!_sim.IsStageCleared) { ShowToast("ステージクリアで高架と地下貨物が解放されます"); return; }
+                _cameraCtrl.SelectedLayer = _cameraCtrl.SelectedLayer == WaterwayLayer.Surface ? WaterwayLayer.Elevated :
+                    _cameraCtrl.SelectedLayer == WaterwayLayer.Elevated ? WaterwayLayer.Underground : WaterwayLayer.Surface;
+                ShowToast(_cameraCtrl.SelectedLayer == WaterwayLayer.Elevated ? "高架（空色）水面を越え、移動速度1.35倍" :
+                    _cameraCtrl.SelectedLayer == WaterwayLayer.Underground ? "地下（紫）荷物を持つえび専用、移動速度1.8倍" : "地上水路　遠征港と海岸をつなげます");
+                RefreshWaterwayBarLabel();
+            });
+            CreateButton(_waterwayBar.transform, "水門", new Color(0.55f, 0.41f, 0.24f), 52, () =>
+            {
+                _gateMode = !_gateMode;
+                RefreshWaterwayBarLabel();
+            });
             CreateButton(_waterwayBar.transform, "敷設", new Color(0.20f, 0.58f, 0.80f), 68, () =>
             {
+                _gateMode = false;
                 _cameraCtrl.EnterWaterwayMode(false);
                 RefreshWaterwayBarLabel();
             });
             CreateButton(_waterwayBar.transform, "撤去", new Color(0.68f, 0.34f, 0.28f), 68, () =>
             {
+                _gateMode = false;
                 _cameraCtrl.EnterWaterwayMode(true);
                 RefreshWaterwayBarLabel();
             });
-            CreateButton(_waterwayBar.transform, "水流向き", new Color(0.28f, 0.54f, 0.58f), 82, () =>
+            CreateButton(_waterwayBar.transform, "水流", new Color(0.28f, 0.54f, 0.58f), 52, () =>
             {
                 _waterwayFlowDirIdx = (_waterwayFlowDirIdx + 1) % 5;
+                _gateMode = false;
                 _cameraCtrl.EnterWaterwayMode(false);
                 string[] labels = { "なし", "東→", "南↓", "西←", "北↑" };
                 ShowToast($"水路の水流方向: {labels[_waterwayFlowDirIdx]}");
@@ -655,10 +698,15 @@ namespace EbiHakoniwa.Presentation
         private void RefreshWaterwayBarLabel()
         {
             if (_waterwayModeLabel == null) return;
+            _cameraCtrl.GateMode = _gateMode;
+            _cameraCtrl.UpdateWaterwayPreviewVisual();
+            _renderer.ShowWaterwayLayer(_cameraCtrl.SelectedLayer);
             string[] flowTags = { "", "[流:東]", "[流:南]", "[流:西]", "[流:北]" };
-            _waterwayModeLabel.text = _cameraCtrl.IsWaterwayRemoveMode
-                ? "地上水路: 撤去モード"
-                : $"水路敷設{flowTags[_waterwayFlowDirIdx]} (木x{_sim.CurrentStage.waterwayCostLumber})";
+            string layer = _cameraCtrl.SelectedLayer == WaterwayLayer.Surface ? "地上" :
+                _cameraCtrl.SelectedLayer == WaterwayLayer.Elevated ? "高架" : "地下貨物";
+            _waterwayModeLabel.text = _gateMode ? $"{layer} 水門± (石2)" :
+                _cameraCtrl.IsWaterwayRemoveMode ? $"{layer} 撤去" :
+                $"{layer}{flowTags[_waterwayFlowDirIdx]} 木{_sim.WaterwayCost(_cameraCtrl.SelectedLayer)}";
         }
 
         private void BuildUpgradeModal()
@@ -857,7 +905,7 @@ namespace EbiHakoniwa.Presentation
                 $"・到達人口: {_sim.Shrimp.Count}体（目標 {_sim.CurrentStage.clearTargetPopulation}体）\n" +
                 $"・平均満足度: {_sim.AverageSatisfaction:F1}%（目標 {_sim.CurrentStage.clearTargetSatisfaction:F0}%）\n" +
                 $"・経過日数: {_sim.Day}日目（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
-                $"・敷設済み水路: {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}マス";
+                $"高架・地下貨物水路と水門を解放！ 水路敷設から層を切り替えられます。";
             _clearModal.SetActive(true);
         }
 
@@ -1128,7 +1176,7 @@ namespace EbiHakoniwa.Presentation
                 }, 30f);
             }
             string thawStr = (_expSelectedDir == ExpeditionDirection.North && _sim.WaterFlow.IsNorthRouteThawed) ? " ★温水融雪ボーナス適用！" : "";
-            CreateText(_expeditionContent, "DirReward", $"選択航路の特産: {ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
+            CreateText(_expeditionContent, "DirReward", $"選択航路の特産: {_sim.Config.GetResourceName(ExpeditionSystem.Specialty(_expSelectedDir))}・{ExpeditionSystem.GetDirectionRewardSummary(_expSelectedDir)}{thawStr}", 12, new Color(0.80f, 0.94f, 1f), 620, 20);
 
             // 3. Scale + Focus + AutoRedispatch + Dispatch button
             CreateText(_expeditionContent, "HdrOpt", "【3. 遠征規模・希望資源・自動再出発】", 13, new Color(1f, 0.92f, 0.62f), 620, 22);
@@ -1147,6 +1195,8 @@ namespace EbiHakoniwa.Presentation
             CreateButton(scaleRow.transform, _expAutoRedispatch ? "自動再出発:ON" : "自動再出発:OFF", _expAutoRedispatch ? new Color(0.68f, 0.46f, 0.18f) : new Color(0.28f, 0.28f, 0.32f), 155, () =>
             {
                 _expAutoRedispatch = !_expAutoRedispatch;
+                if (_expAutoRedispatch && _sim.StandardGrowth)
+                    ShowToast($"特産品が{ExpeditionSystem.SpecialtyReserve}個以上になると自動再出発を終了します");
                 RefreshExpeditionModal(true);
             }, 30f);
 
@@ -1215,7 +1265,7 @@ namespace EbiHakoniwa.Presentation
             else
             {
                 for (int i = _sim.Expeditions.History.Count - 1; i >= Mathf.Max(0, _sim.Expeditions.History.Count - 6); i--)
-                    CreateText(_expeditionContent, $"Hist_{i}", $"・{_sim.Expeditions.History[i]}", 12, new Color(0.88f, 0.95f, 0.90f), 620, 20);
+                    CreateText(_expeditionContent, $"Hist_{i}", $"・{_sim.Expeditions.History[i]}", 12, new Color(0.88f, 0.95f, 0.90f), 620, 36);
             }
         }
 
@@ -1338,7 +1388,7 @@ namespace EbiHakoniwa.Presentation
         private void BuildResourceModal()
         {
             _resourceModal = CreateCenteredModal("ResourceModal", "資材在庫・生産チェーン診断", 580f, 410f, out Transform body);
-            _resourceDetailText = CreateText(body, "Detail", "", 14, Color.white, 540, 340);
+            _resourceDetailText = CreateText(CreateScrollArea(body, Vector2.zero, Vector2.zero), "Detail", "", 14, Color.white, 540, 450);
             _resourceDetailText.alignment = TextAnchor.UpperLeft;
             _resourceModal.SetActive(false);
         }
@@ -1362,6 +1412,7 @@ namespace EbiHakoniwa.Presentation
             sb.AppendLine("水源 → 原水 → 水加工施設 → ぷるぷる水（生活・えび生産）");
             sb.AppendLine("採石場/岩 → 原石 → 結晶精製所 → 生命結晶（えび生産）");
             _resourceDetailText.text = sb.ToString();
+            _resourceDetailText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(340, _resourceDetailText.preferredHeight + 32));
         }
 
         private void BuildShrimpListModal()
@@ -1438,7 +1489,7 @@ namespace EbiHakoniwa.Presentation
         private void BuildHelpModal()
         {
             _helpModal = CreateCenteredModal("HelpModal", "えび箱庭 — 村の出来事ログ・遊び方ガイド", 600f, 450f, out Transform body);
-            _helpBodyText = CreateText(body, "HelpBody", "", 13, Color.white, 560, 380);
+            _helpBodyText = CreateText(CreateScrollArea(body, Vector2.zero, Vector2.zero), "HelpBody", "", 13, Color.white, 560, 380);
             _helpBodyText.alignment = TextAnchor.UpperLeft;
             RefreshHelpModal();
             _helpModal.SetActive(false);
@@ -1471,6 +1522,10 @@ namespace EbiHakoniwa.Presentation
             }
             sb.AppendLine();
 
+            sb.AppendLine("【遠征と改築】");
+            sb.AppendLine("港から海岸まで地上水路をつなぎ、探検えびか運搬えびを派遣。海塩2個で家・食堂、薬草2個で休憩所を改築できます。対象施設を選び、提案を確認してください。");
+            sb.AppendLine("【ステージクリア後の水路】");
+            sb.AppendLine("層切替で高架（空色・水面を横断）と地下貨物（紫・荷物専用）を敷設。各マスで自動乗換。水門（金色・原石2）で容量が倍増し、順流を加速します。");
             sb.AppendLine("【人口上限・解放条件】");
             sb.AppendLine(_sim.GetPopulationCapBreakdownText());
             sb.AppendLine();
@@ -1503,6 +1558,7 @@ namespace EbiHakoniwa.Presentation
             sb.AppendLine("3. ころも粉・食事/休憩/娯楽施設が整うほどえびの満足度が上がります。");
             sb.AppendLine("操作: ドラッグ/WASDで移動、ホイール/ピンチで拡縮、「常駐」でタスクバーに配置。");
             _helpBodyText.text = sb.ToString();
+            _helpBodyText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(380, _helpBodyText.preferredHeight + 32));
         }
 
         private void BuildInspectorPanel()
@@ -1793,7 +1849,20 @@ namespace EbiHakoniwa.Presentation
                     {
                         extra = $"接続航路: {_sim.WaterFlow.ConnectedEdges.Count}方面 / 遠征中: {_sim.Expeditions.ActiveExpeditions.Count}組 / 完了: {_sim.Expeditions.CompletedExpeditionsCount}回";
                     }
-                    _inspectorBody.text = $"{def.description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
+                    string proposal = _sim.GetRenovationProposal(b);
+                    if (proposal.Length > 0)
+                    {
+                        extra += "\n" + proposal;
+                        if (!b.Renovated && b.IsEnabled)
+                            CreateButton(_inspectorActions, "改築", new Color(0.18f, 0.53f, 0.43f), 74, () =>
+                            {
+                                _sim.TryRenovate(b.InstanceId, out string result);
+                                ShowToast(result);
+                                RefreshInspector();
+                            });
+                    }
+                    string description = b.Renovated && b.DefId == "house" ? $"潮風の長屋（定員{def.housingCapacity + 3}体）" : def.description;
+                    _inspectorBody.text = $"{description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
 
                     int bid = b.InstanceId;
                     if (b.DefId == "factory")
@@ -1861,6 +1930,7 @@ namespace EbiHakoniwa.Presentation
 
         private void CloseAllModals()
         {
+            if (_newspaper != null) _newspaper.SetActive(false);
             _buildDrawer.SetActive(false);
             _factoryModal.SetActive(false);
             _resourceModal.SetActive(false);

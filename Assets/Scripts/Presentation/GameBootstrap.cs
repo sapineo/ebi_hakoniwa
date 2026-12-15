@@ -63,7 +63,7 @@ namespace EbiHakoniwa.Presentation
             ParseCaptureArgs();
 
             var config = GameConfigDatabase.LoadFromResources();
-            Sim = new SimulationEngine(config, 1001);
+            Sim = new SimulationEngine(config, 1001, useStagePace: !_isCaptureMode);
 
             if (!_isCaptureMode &&
                 (File.Exists(SaveManager.DefaultSavePath) ||
@@ -95,7 +95,7 @@ namespace EbiHakoniwa.Presentation
                             {
                                 Sim.ApplyOfflineProgress(elapsed);
                                 var sum = Sim.LastOfflineSummary;
-                                if (sum != null && sum.SimulatedSeconds >= 30f)
+                                if (sum != null && sum.SimulatedSeconds >= 60f)
                                     _startupNotice = $"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})";
                             }
                             else
@@ -709,8 +709,8 @@ namespace EbiHakoniwa.Presentation
                 _ui.SetLoadingOverlay(false, 1f, "");
             _renderer?.SyncVisuals();
             var sum = Sim.LastOfflineSummary;
-            if (_ui != null && sum != null && sum.SimulatedSeconds >= 30f)
-                _ui.ShowToast($"不在中 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分経過 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})");
+            if (_ui != null && sum != null && sum.SimulatedSeconds >= 60f)
+                _ui.ShowNewspaper();
         }
 
         private void Update()
@@ -763,8 +763,8 @@ namespace EbiHakoniwa.Presentation
                 Sim.ApplyOfflineProgress(gap);
                 _renderer?.SyncVisuals();
                 var sum = Sim.LastOfflineSummary;
-                if (_ui != null && sum != null && sum.SimulatedSeconds >= 30f)
-                    _ui.ShowToast($"復帰補正 {Mathf.RoundToInt(sum.SimulatedSeconds / 60f)}分 (誕生+{sum.ShrimpBorn}, 建物+{sum.BuildingsCompleted})");
+                if (_ui != null && sum != null && sum.SimulatedSeconds >= 60f)
+                    _ui.ShowToast("えび村かわら版を更新しました");
             }
         }
 

@@ -17,7 +17,7 @@ namespace EbiHakoniwa.Simulation
     /// <summary>
     /// Core colony simulation engine decoupled from Unity MonoBehaviours and rendering.
     /// </summary>
-    public class SimulationEngine
+    public partial class SimulationEngine
     {
         public readonly GameConfigDatabase Config;
         public StageDef CurrentStage { get; private set; }
@@ -82,14 +82,14 @@ namespace EbiHakoniwa.Simulation
             {
                 Id = "rank_canal_town",
                 Title = "賑わいの水郷",
-                Description = "人口35体・満足度85%以上・地上水路40マス達成（人口上限+10）",
+                Description = "人口35体・満足度85%以上・地上水路40マス達成",
                 SoftPopCapBonus = 10
             },
             new ColonyMilestoneDef
             {
                 Id = "rank_harmony_village",
                 Title = "仲良しコロニー",
-                Description = "仲良し5組・装飾3つ以上・満足度90%以上達成（人口上限+10）",
+                Description = "仲良し5組・装飾3つ以上・満足度90%以上達成",
                 SoftPopCapBonus = 10
             },
             new ColonyMilestoneDef
@@ -120,6 +120,8 @@ namespace EbiHakoniwa.Simulation
             public int BeforeShrimp;
             public int BeforeActiveBldgs;
             public int BeforeWw;
+            public int BeforeTrips, BeforeFriends, BeforeDiscoveries;
+            public string BeforeGarden;
             public bool WasCleared;
             public bool InMacroBlock;
             public int MacroPhase; // 0=idle/PhaseA, 1=Sampling30s, 2=MacroChunks, 3=Settling
@@ -145,9 +147,10 @@ namespace EbiHakoniwa.Simulation
             "わかば", "あかね", "すみれ", "くるみ", "つばき", "なぎさ"
         };
 
-        public SimulationEngine(GameConfigDatabase config, int mapSeed = 1001)
+        public SimulationEngine(GameConfigDatabase config, int mapSeed = 1001, bool useStagePace = false)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
+            _useStagePace = useStagePace;
             InitializeNewWorld(mapSeed);
         }
 
@@ -182,6 +185,8 @@ namespace EbiHakoniwa.Simulation
             _nextBuildingId = 1;
             _nextShrimpId = 1;
             TotalSimSeconds = 0f;
+            VillageSeconds = SettlementSeconds = 0;
+            VillageNews = GardenStory = "";
             Day = 1;
             TimeOfDay = 0.25f;
             AverageSatisfaction = 85f;
@@ -436,6 +441,7 @@ namespace EbiHakoniwa.Simulation
 
         public int GetCurrentSoftPopCap()
         {
+            if (StandardGrowth) return SettlementCapacity(out _);
             int cap = CurrentStage != null ? Math.Max(CurrentStage.clearTargetPopulation + 16, 40) : 40;
             for (int i = 0; i < PostClearMilestones.Length; i++)
             {
@@ -449,6 +455,7 @@ namespace EbiHakoniwa.Simulation
 
         public string GetPopulationCapBreakdownText()
         {
+            if (StandardGrowth) return GrowthReport();
             int curCap = GetCurrentSoftPopCap();
             int baseCap = CurrentStage != null ? Math.Max(CurrentStage.clearTargetPopulation + 16, 40) : 40;
             bool rCanal = ClaimedColonyMilestones.Contains("rank_canal_town");
@@ -485,14 +492,14 @@ namespace EbiHakoniwa.Simulation
             return sb.ToString();
         }
 
-        public bool TrySetWaterwayFlow(int gx, int gy, sbyte dx, sbyte dy, out string error)
+        public bool TrySetWaterwayFlow(int gx, int gy, sbyte dx, sbyte dy, out string error, WaterwayLayer layer = WaterwayLayer.Surface)
         {
-            if (!Map.InBounds(gx, gy) || !Map.Waterways.HasWaterway(gx, gy, WaterwayLayer.Surface))
+            if (!Map.InBounds(gx, gy) || !Map.Waterways.HasWaterway(gx, gy, layer))
             {
-                error = "地上水路が敷設されたマスを指定してください。";
+                error = "選んだ層に水路があるマスを指定してください。";
                 return false;
             }
-            Map.Waterways.SetFlowDirection(gx, gy, dx, dy, WaterwayLayer.Surface);
+            Map.Waterways.SetFlowDirection(gx, gy, dx, dy, layer);
             WaterFlow.ForceEvaluate(this);
             WaterwayVersion++;
             error = string.Empty;
@@ -522,11 +529,18 @@ namespace EbiHakoniwa.Simulation
             _activeCounts.Clear();
             _activeWarehouses.Clear();
             _decorCount = 0;
+            RenovatedCount = 0;
             foreach (var b in Buildings)
             {
                 if (b.State != BuildingState.Active) continue;
                 if (b.DefId == "warehouse") _activeWarehouses.Add(b);
                 if (!b.IsEnabled) continue;
+                if (b.Renovated)
+                {
+                    RenovatedCount++;
+                    _activeCounts.TryGetValue(b.DefId + "_plus", out int upgraded);
+                    _activeCounts[b.DefId + "_plus"] = upgraded + 1;
+                }
                 _activeCounts.TryGetValue(b.DefId, out int count);
                 _activeCounts[b.DefId] = count + 1;
                 if (Config.Buildings.TryGetValue(b.DefId, out var def) && def.category == "decor")
@@ -543,6 +557,13 @@ namespace EbiHakoniwa.Simulation
 
         public string GetNextColonyGoalSummary()
         {
+            if (StandardGrowth && IsStageCleared)
+            {
+                if (Shrimp.Count < 50) return "次は水郷の街（50体）";
+                if (Shrimp.Count < 80) return "次は生活圏の充実（80体）";
+                if (Shrimp.Count < 100 || AverageSatisfaction < 85 || ImmobilizedCount > 0) return "次は百えびの理想郷";
+                return "百えびの理想郷";
+            }
             if (!IsStageCleared && CurrentStage != null)
                 return $"目標:{CurrentStage.clearTargetPopulation}体&{CurrentStage.clearTargetSatisfaction:F0}%";
 
@@ -564,11 +585,31 @@ namespace EbiHakoniwa.Simulation
             return new StageDef { id = "stage1_koromo_canal", name = "Stage 1: ころも水郷の村", mapSeed = fallbackSeed };
         }
 
+        public bool ToggleGate(int x, int y, WaterwayLayer layer, out string message)
+        {
+            message = "ステージクリア後に水路のあるマスを選んでください";
+            if (!IsStageCleared || !Map.Waterways.HasWaterway(x, y, layer)) return false;
+            bool add = !Map.Waterways.GetCell(x, y, layer).HasGate;
+            if (add && GetTotalStock("raw_stone") < 2)
+            {
+                message = "水門には原石が2個必要です";
+                return false;
+            }
+            if (add) ConsumeFromColonyStock("raw_stone", 2);
+            Map.Waterways.SetGate(x, y, layer, add);
+            WaterwayVersion++;
+            message = add ? "水門を設置。通行容量が倍になり、順流が加速します" : "水門を撤去しました";
+            return true;
+        }
+
+        public int WaterwayCost(WaterwayLayer layer) =>
+            Math.Max(0, CurrentStage.waterwayCostLumber) + (layer == WaterwayLayer.Surface ? 0 : 2);
+
         public bool TryPlaceWaterway(int gx, int gy, WaterwayLayer layer, out string error)
         {
-            if (layer != WaterwayLayer.Surface)
+            if (layer != WaterwayLayer.Surface && !IsStageCleared)
             {
-                error = "Stage 1では地上水路のみ敷設可能です（地下・高架は次段階解放予定）。";
+                error = "高架と地下貨物水路はステージクリアで解放されます";
                 return false;
             }
             if (!Map.CanPlaceWaterway(gx, gy, layer))
@@ -577,7 +618,7 @@ namespace EbiHakoniwa.Simulation
                 return false;
             }
 
-            int cost = Math.Max(0, CurrentStage.waterwayCostLumber);
+            int cost = WaterwayCost(layer);
             if (cost > 0)
             {
                 int held = GetTotalStock("lumber");
@@ -599,6 +640,15 @@ namespace EbiHakoniwa.Simulation
         {
             if (!Map.InBounds(gx, gy) || !Map.Waterways.HasWaterway(gx, gy, layer))
                 return false;
+            if (layer == WaterwayLayer.Elevated && !Map.GetTile(gx, gy).IsWalkable)
+            {
+                foreach (var sh in Shrimp)
+                {
+                    if (Vector2Int.RoundToInt(sh.GridPos) == new Vector2Int(gx, gy)) return false;
+                    for (int i = sh.PathIndex; i < sh.Path.Count; i++)
+                        if (sh.Path[i].x == gx && sh.Path[i].y == gy) return false;
+                }
+            }
             Map.SetWaterway(gx, gy, layer, false);
             WaterwayVersion++;
             return true;
@@ -649,6 +699,8 @@ namespace EbiHakoniwa.Simulation
                     return $"自動発展に必要: 「建築」から {string.Join("・", missing)} を建てるか、工場で「指揮官えび」を生産してください。";
             }
 
+            if (StandardGrowth && Shrimp.Count >= 9 && Expeditions.CompletedExpeditionsCount == 0 && !HasActiveOrPlanned("expedition_port"))
+                return "海岸の近くに遠征港を建て、地上水路を海へつなぐと改築用の特産品を入手できます。";
             if (Shrimp.Count >= housingCap && !hasCmd)
                 return "住居が満杯です。「建築」→「えびの家」を建てると新しいえびを生産できます。";
             if (GetTotalStock("koromo_flour") == 0 && (!HasActiveBuilding("farm") || !HasActiveBuilding("mill")))
@@ -688,6 +740,10 @@ namespace EbiHakoniwa.Simulation
                 Simulated = 0.0,
                 OrigPathBudget = Pathfinder.MaxFreshSearchesPerTick,
                 BeforeShrimp = Shrimp.Count,
+                BeforeTrips = Expeditions.CompletedExpeditionsCount,
+                BeforeFriends = CountCloseFriendPairs(),
+                BeforeDiscoveries = Ecosystem.DiscoveredCodex.Count,
+                BeforeGarden = GardenStory,
                 BeforeActiveBldgs = CountActiveBuildings(),
                 BeforeWw = Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface),
                 WasCleared = IsStageCleared,
@@ -846,6 +902,7 @@ namespace EbiHakoniwa.Simulation
                 StageClearedDuringOffline = !s.WasCleared && IsStageCleared
             };
 
+            if (s.Simulated >= 60f) PublishNews(s);
             if (s.Simulated >= 60f && (bornDelta > 0 || bldgDelta > 0 || wwDelta > 0))
                 AddEventLog($"不在復帰 ({Mathf.RoundToInt((float)s.Simulated / 60f)}分): 誕生+{bornDelta}, 建物+{bldgDelta}, 水路+{wwDelta}");
         }
@@ -860,6 +917,7 @@ namespace EbiHakoniwa.Simulation
 
         private void AdvanceSimClock(float dt)
         {
+            AdvanceVillage(dt);
             TotalSimSeconds += dt;
             TimeOfDay += dt / 180f;
             while (TimeOfDay >= 1.0f)
@@ -1115,7 +1173,7 @@ namespace EbiHakoniwa.Simulation
             {
                 var b = Buildings[i];
                 if (b.State == BuildingState.Active && Config.Buildings.TryGetValue(b.DefId, out var def))
-                    cap += def.housingCapacity;
+                    cap += def.housingCapacity + (b.Renovated && b.DefId == "house" ? 3 : 0);
             }
             return cap;
         }
@@ -1200,6 +1258,8 @@ namespace EbiHakoniwa.Simulation
                     return !HasActiveBuilding("refinery")
                         ? "結晶精製所が未稼働のため生命結晶を作れません"
                         : "原石の採掘または結晶精製が追いついていません";
+                case "sea_salt": return "北・東・北東・北西へ遠征";
+                case "wild_herb": return "南・西・南東・南西へ遠征";
                 default: return $"{rName}の採集または運搬を待っています";
             }
         }
@@ -1223,6 +1283,7 @@ namespace EbiHakoniwa.Simulation
         {
             if (dt <= 0f) return;
 
+            AdvanceVillage(dt);
             TotalSimSeconds += dt;
             TimeOfDay += dt / 180f; // 3 real minutes = 1 in-game day at 1x
             while (TimeOfDay >= 1.0f)
@@ -1244,6 +1305,7 @@ namespace EbiHakoniwa.Simulation
                 if (sh.ActivityState == ShrimpActivityState.OnExpedition) continue;
                 int tx = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.x), 0, Map.Width - 1);
                 int ty = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.y), 0, Map.Height - 1);
+                sh.CurrentLayer = Map.Waterways.TravelLayer(tx, ty, sh.IsCarrying);
                 Map.Waterways.RecordAgentPresence(tx, ty, sh.CurrentLayer, dt);
             }
 
@@ -1320,7 +1382,7 @@ namespace EbiHakoniwa.Simulation
                 Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface) >= 40)
             {
                 ClaimedColonyMilestones.Add("rank_canal_town");
-                AddEventLog("★目標達成「賑わいの水郷」！自動人口上限が +10 拡張されました");
+                AddEventLog("★目標達成「賑わいの水郷」！");
             }
 
             if (!ClaimedColonyMilestones.Contains("rank_harmony_village") &&
@@ -1329,7 +1391,7 @@ namespace EbiHakoniwa.Simulation
                 AverageSatisfaction >= 90f)
             {
                 ClaimedColonyMilestones.Add("rank_harmony_village");
-                AddEventLog("★目標達成「仲良しコロニー」！自動人口上限がさらに +10 拡張されました");
+                AddEventLog("★目標達成「仲良しコロニー」！");
             }
 
             if (!ClaimedColonyMilestones.Contains("rank_shrimp_utopia") &&
@@ -1362,8 +1424,8 @@ namespace EbiHakoniwa.Simulation
             }
 
             int pop = Math.Max(1, Shrimp.Count);
-            int diningCnt = CountActiveBuildingsByDef("dining");
-            int restCnt = CountActiveBuildingsByDef("rest");
+            int diningCnt = CountActiveBuildingsByDef("dining") + CountActiveBuildingsByDef("dining_plus");
+            int restCnt = CountActiveBuildingsByDef("rest") + CountActiveBuildingsByDef("rest_plus");
             int recCnt = CountActiveBuildingsByDef("recreation");
 
             float diningBonus = (diningCnt > 0 && GetTotalStock("koromo_flour") > 0)
@@ -1744,11 +1806,12 @@ namespace EbiHakoniwa.Simulation
             {
                 int cap = CurrentStage != null ? Math.Max(1, CurrentStage.waterwayCongestionCapacity) : 2;
                 float congRes = mods.CongestionResistance + (s.Personality == ShrimpPersonality.WaterwayLover ? 0.25f : 0f);
+                var wCell = Map.Waterways.GetCell(tx, ty, s.CurrentLayer);
+                if (wCell.HasGate) cap *= 2;
                 float congestion = Map.Waterways.GetCongestionSpeedMultiplier(tx, ty, s.CurrentLayer, cap, congRes);
                 float baseWaterway = CurrentStage != null ? CurrentStage.waterwayBaseSpeedFactor : 1.65f;
                 float loverBonus = s.Personality == ShrimpPersonality.WaterwayLover ? 1.18f : 1.0f;
 
-                var wCell = Map.Waterways.GetCell(tx, ty, s.CurrentLayer);
                 float flowMult = wCell.FlowSpeed > 0.2f ? wCell.FlowSpeed : 1.0f;
                 if ((wCell.FlowDirX != 0 || wCell.FlowDirY != 0) && s.PathIndex < s.Path.Count)
                 {
@@ -1756,10 +1819,12 @@ namespace EbiHakoniwa.Simulation
                     if (stepDir.sqrMagnitude > 0.001f)
                     {
                         float dot = stepDir.x * wCell.FlowDirX + stepDir.y * wCell.FlowDirY;
-                        if (dot > 0f) flowMult *= 1.20f;
+                        if (dot > 0f) flowMult *= wCell.HasGate ? 1.6f : 1.20f;
                     }
                 }
-                terrainMult = baseWaterway * congestion * loverBonus * flowMult;
+                float express = s.CurrentLayer == WaterwayLayer.Underground ? 1.8f :
+                    s.CurrentLayer == WaterwayLayer.Elevated ? 1.35f : 1f;
+                terrainMult = baseWaterway * congestion * loverBonus * flowMult * express;
             }
             else
             {
@@ -1979,7 +2044,7 @@ namespace EbiHakoniwa.Simulation
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
             Vector2Int partnerTile = new Vector2Int(Mathf.RoundToInt(partner.GridPos.x), Mathf.RoundToInt(partner.GridPos.y));
             Vector2Int? goal = Pathfinder.FindNearestWalkableAdjacent(partnerTile, start);
-            if (goal.HasValue && Pathfinder.FindPath(start, goal.Value, s.Path))
+            if (goal.HasValue && Pathfinder.FindPath(start, goal.Value, s.Path, carrying: s.IsCarrying))
             {
                 s.PathIndex = 0;
                 s.ActivityState = ShrimpActivityState.MovingToSocial;
@@ -2126,7 +2191,7 @@ namespace EbiHakoniwa.Simulation
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
             Vector2Int? goal = Pathfinder.FindNearestWalkableAroundFootprint(b.GridX, b.GridY, b.Width, b.Height, start);
             if (!goal.HasValue) return false;
-            if (!Pathfinder.FindPath(start, goal.Value, s.Path)) return false;
+            if (!Pathfinder.FindPath(start, goal.Value, s.Path, carrying: s.IsCarrying)) return false;
 
             s.TargetBuildingId = b.InstanceId;
             s.PathIndex = 0;
@@ -2249,7 +2314,7 @@ namespace EbiHakoniwa.Simulation
             {
                 var b = Buildings[i];
                 if (b.DefId != "house" || b.State != BuildingState.Active) continue;
-                int cap = Config.Buildings.TryGetValue(b.DefId, out var def) ? Math.Max(1, def.housingCapacity) : 4;
+                int cap = Config.Buildings.TryGetValue(b.DefId, out var def) ? Math.Max(1, def.housingCapacity + (b.Renovated ? 3 : 0)) : 4;
                 int occ = 0;
                 for (int k = 0; k < Shrimp.Count; k++)
                     if (Shrimp[k].HomeBuildingId == b.InstanceId) occ++;
@@ -3116,6 +3181,10 @@ namespace EbiHakoniwa.Simulation
                 mapHeight = Map.Height,
                 mapSeed = Map.Seed,
                 totalSimSeconds = TotalSimSeconds,
+                villageSeconds = VillageSeconds,
+                settlementSeconds = SettlementSeconds,
+                villageNews = VillageNews,
+                villageGarden = GardenStory,
                 day = Day,
                 timeOfDay = TimeOfDay,
                 simSpeed = SimSpeed,
@@ -3169,6 +3238,7 @@ namespace EbiHakoniwa.Simulation
                                 x = x,
                                 y = y,
                                 layer = (int)layer,
+                                hasGate = wc.HasGate,
                                 flowX = wc.FlowDirX,
                                 flowY = wc.FlowDirY,
                                 hasWaterProps = true,
@@ -3224,6 +3294,7 @@ namespace EbiHakoniwa.Simulation
                     buildProgress = b.BuildProgress,
                     productionProgress = b.ProductionProgress,
                     isEnabled = b.IsEnabled,
+                    renovated = b.Renovated,
                     inputBufferCount = b.InputBufferCount,
                     outputBufferCount = b.OutputBufferCount,
                     organicWasteBuffer = b.OrganicWasteBuffer,
@@ -3394,6 +3465,7 @@ namespace EbiHakoniwa.Simulation
                 {
                     var wl = (WaterwayLayer)w.layer;
                     Map.SetWaterway(w.x, w.y, wl, true);
+                    if (w.hasGate) Map.Waterways.SetGate(w.x, w.y, wl, true);
                     if (w.flowX != 0 || w.flowY != 0)
                         Map.Waterways.SetFlowDirection(w.x, w.y, (sbyte)w.flowX, (sbyte)w.flowY, wl);
                     if (w.hasWaterProps)
@@ -3431,6 +3503,7 @@ namespace EbiHakoniwa.Simulation
                     BuildTimeSec = def != null ? def.buildTimeSec : 5f,
                     ProductionProgress = sb.productionProgress,
                     IsEnabled = sb.isEnabled,
+                    Renovated = sb.renovated,
                     InputBufferCount = sb.inputBufferCount,
                     OutputBufferCount = sb.outputBufferCount,
                     OrganicWasteBuffer = sb.organicWasteBuffer,
@@ -3575,6 +3648,12 @@ namespace EbiHakoniwa.Simulation
             }
 
             TotalSimSeconds = data.totalSimSeconds;
+            VillageSeconds = data.villageSeconds > 0 ? data.villageSeconds : Math.Max(0, data.totalSimSeconds);
+            SettlementSeconds = data.settlementSeconds > 0 ? data.settlementSeconds : VillageSeconds;
+            if (StandardGrowth && data.villageSeconds <= 0 && data.settlementSeconds <= 0)
+                SettlementSeconds = Math.Max(SettlementSeconds, TimeForPopulation(Shrimp.Count + Factory.Queue.Count));
+            VillageNews = data.villageNews ?? "";
+            GardenStory = data.villageGarden ?? "";
             Day = Math.Max(1, data.day);
             TimeOfDay = data.timeOfDay;
             SimSpeed = data.hasSimSpeed

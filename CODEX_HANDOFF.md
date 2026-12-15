@@ -7,13 +7,13 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 ---
 
 ## 1. プロジェクト方針・現在の到達点
-- **販売目標**: Steam 向け販売（デスクワークしながらWindowsタスクバー常駐で眺めて遊べる＋開いてガッツリ管理もできる箱庭ゲーム）。長期バランスとしては「1ヶ月ほど放置で到達し、手動介入・強化・水路最適化で大きく短縮可能」な成長曲線を `stages.json` の `progressionPaceScale` で調整可能にしている。
+- **販売目標**: Steam 向け販売（デスクワークしながらWindowsタスクバー常駐で眺めて遊べる＋開いてガッツリ管理もできる箱庭ゲーム）。長期バランスとしては「1ヶ月ほど放置で到達し、手動介入・強化・水路最適化で大きく短縮可能」な成長曲線を `stages.json` の `growthProfile` で選択する。
 - **グラフィック方針**: ドット絵の本番生成（PixelLab MCP）は**一旦保留**。まずゲームシステム（Stage 1「ころも水郷の村」）を仮素材＋既存 PixelLab 素材で完全動作させ、後から `Tools/asset_pipeline/` 経由で論理アセットID単位で差し替える。
 - **長期生態系ロードマップ**: [ECOSYSTEM_ROADMAP.md](ECOSYSTEM_ROADMAP.md) に全12優先度の「1ヶ月で100体のえびが快適に暮らす独自生態系」設計を定義済み。マイルストーン1＋SSS/SS/S監査対応（通常マップ海岸遠征＆連続BFS、水質連動浄水建設による人口42体停滞解消、Save v3水質・水温保持、物理ごみ→堆肥→農地運搬、遠征司令モーダル＆人口上限内訳UI、無改変からの100体自然成長到達）を実装・テスト済み。
 - **完了しているコアシステム**:
-  - ステージ定義と固定文化テーマ（Stage 1 クリア判定＋クリア後ランク・知恵ぶくろ発見連動で自動人口上限 `40→100` 拡張、`GetPopulationCapBreakdownText()` 内訳表示）
+  - ステージ定義と固定文化テーマ（通常プレイは定住枠と生活施設で人口を制御。既存の短時間テストはランク・知恵ぶくろ方式を維持、`GetPopulationCapBreakdownText()` 内訳表示）
   - 住民の不死＋体力0 / 不満MAX による `Immobilized`（`clinic` で回復速度2倍）
-  - 水路システム（3層データ構造 `Underground / Surface / Elevated`＋Stage 1地上水路UI＋沿岸アプローチ＆外周水路接続＋渋滞・水流向き (`FlowDirX`/`FlowDirY`)・水温/水質拡散・湯けむり霧・2-core中空環状水路）
+  - 水路システム（3層データ構造 `Underground / Surface / Elevated`＋クリア後の高架・地下貨物・水門＋沿岸アプローチ＆外周水路接続＋渋滞・水流向き (`FlowDirX`/`FlowDirY`)・水温/水質拡散・湯けむり霧・2-core中空環状水路）
   - 生態系＆施設連鎖（`WaterFlowSystem` / `EcosystemDiscoverySystem`: 温冷交代浴「ととのう」、水車動力+40%、温室水耕+35%、食堂生ごみ→えび物理回収→`compost_works` 加工→`farm` たい肥運搬+35%、回転ころも寿司、水上えびの島）
   - 海岸遠征（`ExpeditionSystem` + `ExpeditionModal`: 遠征港→海岸連続BFS、探検えび/運搬えび、8方角地域特産・希望資源指定・自動再出発・履歴20件・北端温水による雪解け航路開通）
   - 専門職えび（`commander_ebi` 指揮官えび / `traffic_ebi` 交通えび / `mama_ebi` ままえび）の早期生産レシピと自動行動、および各機能のプレイヤーON/OFF禁止トグル（`AutomationPolicy`）
@@ -29,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全57件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常61件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -59,7 +59,13 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（57件）
+### EditMode 自動テスト（通常61件＋長期2件）
+
+通常プレイでは `GameBootstrap` から `useStagePace: true` を渡す。`stages.json` の `standard_30day` は `VillageProgress.cs` の成長曲線を使う。短時間の回帰テストと撮影は従来ペースで、設定名は `fast_verify`。通常実行で長期2件は明示実行専用として除外される。
+
+長期検証は下のコマンドの `-runTests` の後に `-testFilter Village_StandardMonth` または `-testFilter Village_ManagedCoast` を加えて別々に実行する。各テストの上限は600秒。1回の不在補正は引き続き24時間まで。
+
+Save v3 に任意項目 `renovated`、`hasGate`、`villageSeconds`、`settlementSeconds`、`villageNews`、`villageGarden` を追加した。旧データの時間は既存人口と予約数を考慮して復元する。海塩と薬草は既存倉庫に保存し、`VillageLife.cs` で改築を処理する。
 
 成長テストの出力先は `Logs/growth_3_to_10_log.txt`。追跡中のプレビューは更新しない。
 
@@ -102,7 +108,7 @@ python Tools\asset_pipeline\generate_stage1_placeholders.py
 
 ## 5. Codex との並行開発ルール・次期拡張ポイント
 1. **作業分担しやすい境界**:
-   - **Simulation 側**: Stage 2 以降の地下/高架水路（スロープタイル・`WaterwayLayer.Underground/Elevated` の建設許可解除・多層コスト）、Stage別カルチャー定義追加、長期1ヶ月バランスの `progressionPaceScale` 調整。
+   - **Simulation 側**: 専用スロープ、別マップでの成長曲線、復帰間隔の違いによる影響を検証する。
    - **Presentation / Steam 側**: Steamworks SDK（実績・Steamクラウドセーブ検討）、タスクバー常駐時の省GPUモード、3層水路の半透明スライス表示、本ドット絵差し替え。
 2. **絶対に壊さない不変条件**:
    - `Simulation/` に Unity 描画/UI 依存を入れない。

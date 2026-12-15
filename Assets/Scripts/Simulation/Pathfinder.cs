@@ -82,7 +82,7 @@ namespace EbiHakoniwa.Simulation
             Array.Clear(_regions, 0, _regions.Length);
             for (int i = 0; i < _regions.Length; i++)
             {
-                if (_regions[i] != 0 || !_map.GetTile(i % w, i / w).IsWalkable) continue;
+                if (_regions[i] != 0 || !_map.CanTraverse(i % w, i / w)) continue;
                 int region = i + 1;
                 _regions[i] = region;
                 _floodQueue[0] = i;
@@ -95,7 +95,7 @@ namespace EbiHakoniwa.Simulation
                         int x = cell % w + dir.x, y = cell / w + dir.y;
                         if (!_map.InBounds(x, y)) continue;
                         int next = y * w + x;
-                        if (_regions[next] != 0 || !_map.GetTile(x, y).IsWalkable) continue;
+                        if (_regions[next] != 0 || !_map.CanTraverse(x, y)) continue;
                         _regions[next] = region;
                         _floodQueue[tail++] = next;
                     }
@@ -127,7 +127,7 @@ namespace EbiHakoniwa.Simulation
             {
                 int nx = targetTile.x + CardinalDirs[i].x;
                 int ny = targetTile.y + CardinalDirs[i].y;
-                if (_map.InBounds(nx, ny) && _map.GetTile(nx, ny).IsWalkable)
+                if (_map.InBounds(nx, ny) && _map.CanTraverse(nx, ny))
                 {
                     int d = Math.Abs(nx - fromTile.x) + Math.Abs(ny - fromTile.y);
                     if (d < bestDist && CanReach(fromTile, nx, ny))
@@ -156,7 +156,7 @@ namespace EbiHakoniwa.Simulation
                     bool adjY = (y >= gy && y < gy + bh) && (x == gx - 1 || x == gx + bw);
                     if (!adjX && !adjY) continue;
 
-                    if (_map.InBounds(x, y) && _map.GetTile(x, y).IsWalkable)
+                    if (_map.InBounds(x, y) && _map.CanTraverse(x, y))
                     {
                         int d = Math.Abs(x - fromTile.x) + Math.Abs(y - fromTile.y);
                         if (d < bestDist && CanReach(fromTile, x, y))
@@ -170,13 +170,13 @@ namespace EbiHakoniwa.Simulation
             return best;
         }
 
-        public bool FindPath(Vector2Int start, Vector2Int goal, List<Vector2Int> outPath, bool ignoreBudget = false)
+        public bool FindPath(Vector2Int start, Vector2Int goal, List<Vector2Int> outPath, bool ignoreBudget = false, bool carrying = false)
         {
             outPath.Clear();
             if (!_map.InBounds(start.x, start.y) || !_map.InBounds(goal.x, goal.y))
                 return false;
 
-            if (!_map.GetTile(goal.x, goal.y).IsWalkable)
+            if (!_map.CanTraverse(goal.x, goal.y))
                 return false;
 
             if (start == goal)
@@ -188,7 +188,7 @@ namespace EbiHakoniwa.Simulation
             int w = _map.Width;
             int startIdx = start.y * w + start.x;
             int goalIdx = goal.y * w + goal.x;
-            var key = new CacheKey { StartIdx = startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion };
+            var key = new CacheKey { StartIdx = carrying ? ~startIdx : startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion };
 
             if (_cache.TryGetValue(key, out var cached))
             {
@@ -249,13 +249,14 @@ namespace EbiHakoniwa.Simulation
 
                     int nIdx = ny * w + nx;
                     if (_closedStamp[nIdx] == _searchStamp) continue;
-                    if (nIdx != startIdx && !_map.GetTile(nx, ny).IsWalkable) continue;
+                    if (nIdx != startIdx && !_map.CanTraverse(nx, ny)) continue;
 
                     int stepCost;
-                    if (_map.Waterways != null && _map.Waterways.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                    var layer = _map.Waterways.TravelLayer(nx, ny, carrying);
+                    if (_map.Waterways.HasWaterway(nx, ny, layer))
                     {
-                        int occ = _map.Waterways.GetOccupancy(nx, ny, WaterwayLayer.Surface);
-                        int cap = 2;
+                        int occ = _map.Waterways.GetOccupancy(nx, ny, layer);
+                        int cap = _map.Waterways.GetCell(nx, ny, layer).HasGate ? 4 : 2;
                         stepCost = occ <= cap ? 5 : 5 + (occ - cap) * 9;
                     }
                     else
@@ -282,8 +283,7 @@ namespace EbiHakoniwa.Simulation
         }
 
         /// <summary>
-        /// Future 3-layer pathfinding entrypoint (Underground=-1, Surface=0, Elevated=1).
-        /// Stage 1 executes primarily on Surface (z=0) while preserving ramp transitions for future stages.
+        /// Access points are implicit on each traversable tile.
         /// </summary>
         public bool FindPath3D(Vector3Int start, Vector3Int goal, List<Vector3Int> outPath)
         {
@@ -293,7 +293,7 @@ namespace EbiHakoniwa.Simulation
                 return false;
 
             for (int i = 0; i < tmp.Count; i++)
-                outPath.Add(new Vector3Int(tmp[i].x, tmp[i].y, i == tmp.Count - 1 ? goal.z : start.z));
+                outPath.Add(new Vector3Int(tmp[i].x, tmp[i].y, i == tmp.Count - 1 ? goal.z : i == 0 ? start.z : (int)_map.Waterways.TravelLayer(tmp[i].x, tmp[i].y, start.z < 0 || goal.z < 0)));
             return true;
         }
 
