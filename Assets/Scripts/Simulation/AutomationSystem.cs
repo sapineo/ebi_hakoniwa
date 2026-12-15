@@ -293,12 +293,7 @@ namespace EbiHakoniwa.Simulation
             }
 
             BuildingInstance factory = sim.Factory.FindBestActiveFactory(sim);
-            int activeFactories = 0;
-            for (int i = 0; i < sim.Buildings.Count; i++)
-            {
-                if (sim.Buildings[i].DefId == "factory" && sim.Buildings[i].State == BuildingState.Active && sim.Buildings[i].IsEnabled)
-                    activeFactories++;
-            }
+            int activeFactories = sim.CountActiveBuildingsByDef("factory");
             if (factory == null)
             {
                 LastMamaNote = "稼働中の工場なし";

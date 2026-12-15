@@ -333,6 +333,7 @@ namespace EbiHakoniwa.Presentation
             BuildBuildDrawer();
             BuildBuildConfirmBar();
             BuildWaterwayBar();
+            BuildInspectorPanel();
             BuildFactoryModal();
             BuildExpeditionModal();
             BuildUpgradeModal();
@@ -341,7 +342,6 @@ namespace EbiHakoniwa.Presentation
             BuildResourceModal();
             BuildShrimpListModal();
             BuildHelpModal();
-            BuildInspectorPanel();
             BuildGuidanceBanner();
             BuildToastBanner();
             BuildTaskbarMiniHud();
@@ -1317,9 +1317,7 @@ namespace EbiHakoniwa.Presentation
         private void RefreshFactoryQueue()
         {
             if (_factoryQueueText == null || _sim == null) return;
-            int activeFactories = 0;
-            for (int i = 0; i < _sim.Buildings.Count; i++)
-                if (_sim.Buildings[i].DefId == "factory" && _sim.Buildings[i].State == BuildingState.Active) activeFactories++;
+            int activeFactories = _sim.CountActiveBuildingsByDef("factory");
 
             if (_sim.Factory.Queue.Count == 0)
             {
@@ -1524,6 +1522,7 @@ namespace EbiHakoniwa.Presentation
             trt.anchorMax = new Vector2(1f, 1f);
             trt.pivot = new Vector2(0.5f, 1f);
             trt.anchoredPosition = new Vector2(0f, -8f);
+            trt.sizeDelta = new Vector2(-24f, 26f);
 
             _inspectorBody = CreateText(_inspectorPanel.transform, "Body", "", 13, Color.white, 316, 214);
             var brt = _inspectorBody.GetComponent<RectTransform>();
@@ -1531,6 +1530,7 @@ namespace EbiHakoniwa.Presentation
             brt.anchorMax = new Vector2(1f, 1f);
             brt.pivot = new Vector2(0.5f, 1f);
             brt.anchoredPosition = new Vector2(0f, -36f);
+            brt.sizeDelta = new Vector2(-24f, 214f);
             _inspectorBody.alignment = TextAnchor.UpperLeft;
 
             var actGo = new GameObject("Actions");

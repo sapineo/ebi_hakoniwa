@@ -1381,7 +1381,7 @@ namespace EbiHakoniwa.Simulation
             return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + decorBonus + totonouBonus + upgBonus + traitBonus, 25f, 100f);
         }
 
-        private int CountActiveBuildingsByDef(string defId)
+        public int CountActiveBuildingsByDef(string defId)
         {
             RefreshBuildingIndex();
             return _activeCounts.TryGetValue(defId, out int count) ? count : 0;

@@ -67,7 +67,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 - `OfflineMacro_SettlesReservedAndCarriedMaterialsOnce` で最初の30分（0.1秒刻み）と30秒のサンプル直後に、受取前の予約と運搬中の荷物を用意する。最初のマクロ処理で建物が完成し、消費量が建設費と一致することを確認する。
 - `Construction_ReservesStoneWhileLastLumberIsInTransit` で最後の木材と石材の同時予約を確認する。
-- `Factory_PausePreservesQueueAndRejectsNewOrders` で工場停止時の注文保持、受付停止、再開後の生産を確認する。
+- `Factory_PausePreservesQueueAndRejectsNewOrders` で工場停止時の注文保持、受付停止、再開後の生産と稼働数の変化（1→0→1）を確認する。工場画面と自動生産は `CountActiveBuildingsByDef` で同じ稼働数を参照する。
 
 - `CoastalPort_OpensInEitherConstructionOrder` で港と水路の両方の建設順、切断直後の出航拒否、再接続直後の出航と帰還を検証する。施設の稼働切替には `SetBuildingEnabled` を使い、水路の接続情報を更新する。
 - `Pathfinder_SkipsSealedEntranceUntilMapChanges` と `Mama_SelectsAffordableRecipeAfterReservingMeals` で入口の到達性と食料確保後の生産選択を検証する。

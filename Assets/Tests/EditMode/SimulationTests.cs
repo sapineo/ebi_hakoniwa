@@ -1971,14 +1971,17 @@ namespace EbiHakoniwa.Tests
             sim.Factory.Tick(sim, 1f);
             var order = sim.Factory.Queue[0];
             float elapsed = order.ProgressSec;
+            Assert.AreEqual(1, sim.CountActiveBuildingsByDef("factory"));
             sim.SetBuildingEnabled(null, false);
             sim.SetBuildingEnabled(factory, false);
+            Assert.AreEqual(0, sim.CountActiveBuildingsByDef("factory"));
             Assert.IsNull(sim.Factory.FindBestActiveFactory(sim));
             Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "ebifly", out _));
             sim.Factory.Tick(sim, order.DurationSec);
             Assert.AreEqual(elapsed, order.ProgressSec);
             Assert.AreEqual(1, sim.Factory.Queue.Count);
             sim.SetBuildingEnabled(factory, true);
+            Assert.AreEqual(1, sim.CountActiveBuildingsByDef("factory"));
             sim.Factory.Tick(sim, order.DurationSec - elapsed);
             Assert.AreEqual(1, sim.Factory.TotalProducedCount);
         }
