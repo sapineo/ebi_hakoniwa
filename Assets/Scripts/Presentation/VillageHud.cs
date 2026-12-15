@@ -19,6 +19,60 @@ namespace EbiHakoniwa.Presentation
             r.anchoredPosition=new Vector2(x,-y);
         }
 
+        private RectTransform _compass;
+        private readonly RectTransform[] _directions = new RectTransform[4];
+        private readonly RectTransform[] _spokes = new RectTransform[4];
+        private static readonly Vector2[] Bearings = {Vector2.down,Vector2.right,Vector2.up,Vector2.left};
+        private float _lastBearing;
+
+        void BuildCompass()
+        {
+            var panel=CreatePanel(_normalHudGroup.transform,"Compass",Color.white);
+            panel.GetComponent<Image>().raycastTarget=false;
+            _compass=(RectTransform)panel.transform;
+            _compass.anchorMin=_compass.anchorMax=_compass.pivot=Vector2.one;
+            _compass.sizeDelta=new Vector2(118,82);
+            string points=English?"NESW":"北東南西";
+            for (int i=0;i<4;i++)
+            {
+                var line=new GameObject("Spoke",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                line.transform.SetParent(_compass,false);
+                line.raycastTarget=false;
+                line.color=i==0?new Color(1,.68f,.31f):new Color(.49f,.77f,.82f);
+                _spokes[i]=line.rectTransform;
+                _spokes[i].pivot=new Vector2(0,.5f);
+                var label=CreateText(_compass,"Bearing",points[i].ToString(),16,i==0?new Color(1,.80f,.38f):Color.white,24,26);
+                label.alignment=TextAnchor.MiddleCenter;
+                label.raycastTarget=false;
+                label.fontStyle=FontStyle.Bold;
+                _directions[i]=label.rectTransform;
+            }
+            var hub=new GameObject("Center",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+            hub.transform.SetParent(_compass,false);
+            hub.raycastTarget=false;
+            hub.rectTransform.sizeDelta=new Vector2(7,7);
+            hub.rectTransform.localRotation=Quaternion.Euler(0,0,45);
+            hub.color=new Color(1,.87f,.53f);
+            _lastBearing=float.NaN;
+            RefreshCompass();
+        }
+
+        void RefreshCompass()
+        {
+            if (_compass==null || !_normalHudGroup.activeSelf) return;
+            var view=_renderer.Projection;
+            float angle=view.Turns*90+view.OffsetDegrees;
+            if (_lastBearing==angle) return;
+            _lastBearing=angle;
+            for(int i=0;i<4;i++)
+            {
+                var v=view.Bearing(Bearings[i])*63f;
+                _directions[i].anchoredPosition=v;
+                _spokes[i].sizeDelta=new Vector2(v.magnitude-12,i==0?4:2);
+                _spokes[i].localRotation=Quaternion.Euler(0,0,Mathf.Atan2(v.y,v.x)*Mathf.Rad2Deg);
+            }
+        }
+
         void BuildWorkHud()
         {
             _viewBar=new GameObject("ViewControls",typeof(RectTransform)).GetComponent<RectTransform>();
@@ -43,9 +97,9 @@ namespace EbiHakoniwa.Presentation
             var rt=(RectTransform)report.transform;
             rt.anchorMin=rt.anchorMax=rt.pivot=Vector2.zero;
             rt.anchoredPosition=new Vector2(12,80);
-            rt.sizeDelta=new Vector2(410,94);
+            rt.sizeDelta=new Vector2(410,64);
             report.GetComponent<Image>().raycastTarget=false;
-            _workStatus=CreateText(rt,"Work","",17,Color.white,388,84);
+            _workStatus=CreateText(rt,"Work","",17,Color.white,388,52);
             Fit(_workStatus);
             _workStatus.raycastTarget=false;
             _sim.Delivered+=RecordShipment;
@@ -95,11 +149,10 @@ namespace EbiHakoniwa.Presentation
                 line=carrying>0?"Delivering supplies":"Select a shrimp to follow it";
             if (English)
             {
-                _workStatus.text=$"{(_sim.IsNight?"Night":"Day")} shift   Hauling {carrying}   Asleep {sleeping}\nLogs {_sim.GetTotalStock("raw_wood")}   Spring water {_sim.GetTotalStock("raw_water")}   Stone {_sim.GetTotalStock("raw_stone")}\n<color=#9fffe0>{line}</color>";
+                _workStatus.text=$"{(_sim.IsNight?"Night":"Day")} shift   Hauling {carrying}   Asleep {sleeping}\n<color=#9fffe0>{line}</color>";
                 return;
             }
             _workStatus.text=$"<color=#ffdf8b>{shift}の時間</color>　運搬中 {carrying}体　自宅で睡眠 {sleeping}体\n"+
-                $"原木 {_sim.GetTotalStock("raw_wood")}　原水 {_sim.GetTotalStock("raw_water")}　原石 {_sim.GetTotalStock("raw_stone")}\n"+
                 $"<color=#9fffe0>{line}</color>";
         }
     }

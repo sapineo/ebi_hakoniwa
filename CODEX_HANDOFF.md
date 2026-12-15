@@ -6,6 +6,11 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 在庫表示と方位付き回転（2026-12-16）
+
+ガイドの版表示は Compass 01。VillageGuide は案内文の描画高に合わせて枠を調整する。資材の上下段は HakoniwaUIManager に集約し、VillageHud は作業状況と方位を表示する。
+CameraController が回転角を更新し、VillageProjection が画面座標と逆変換、方位を共有する。IsoMapRenderer は地形・水路をまとめて回し、建物・住民は直立させる。遠征の北はグリッドの -Y。
+
 ## 入門と既存村の資材回復（2026-12-16）
 
 - 通常起動で新規ワールド生成直後に `BeginIntroduction()` を呼び、保存データがある場合は直後の復元で保存済み進度に置換する。Save v3 の `missionStep` は 0=従来村、1=在庫確認、2=農地完成待ち、3=初回生産待ち、4=達成。列挙順を変更しない。短期・長期経済ベンチマークは従来どおり自由操作。入門を通す試験は `Introduction_GatesThenRestoresBuildingAndProduction`。

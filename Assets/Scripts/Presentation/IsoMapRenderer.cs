@@ -31,6 +31,7 @@ namespace EbiHakoniwa.Presentation
         private SpriteCatalog _catalog;
         private Camera _cam;
 
+        private Transform _groundRotor;
         private Transform _terrainRoot;
         private Transform _waterwayRoot;
         private Transform _buildingRoot;
@@ -84,6 +85,15 @@ namespace EbiHakoniwa.Presentation
             _overlayRoot = new GameObject("OverlayRoot").transform;
             _overlayRoot.SetParent(transform, false);
 
+            // Undo the 2:1 projection before turning flat tiles. Keep standing sprites upright.
+            var plane = new GameObject("IsometricPlane").transform;
+            plane.SetParent(transform,false);
+            plane.position = Projection.WorldCenter;
+            plane.localScale = new Vector3(1,.5f,1);
+            _groundRotor = new GameObject("GroundRotation").transform;
+            _groundRotor.SetParent(plane,false);
+            _terrainRoot.SetParent(_groundRotor,true);
+            _waterwayRoot.SetParent(_groundRotor,true);
             BuildTileRenderers();
             CreatePreviewAndSelectionHelpers();
         }
@@ -118,8 +128,15 @@ namespace EbiHakoniwa.Presentation
 
         public VillageProjection Projection { get; private set; }
         public bool SeeThrough { get; set; }
+        public void SetTurnOffset(float degrees)
+        {
+            Projection.SetTurnOffset(degrees);
+            _groundRotor.localRotation = Quaternion.Euler(0,0,-degrees);
+        }
+
         public void Rotate(int delta)
         {
+            _groundRotor.localRotation = Quaternion.identity;
             Projection.Rotate(delta);
             int width = _sim.Map.Width;
             for (int i=0;i<_tileRenderers.Length;i++)
@@ -230,7 +247,7 @@ namespace EbiHakoniwa.Presentation
                     if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock || tile.Terrain == TerrainType.Water)
                     {
                         var ngo = new GameObject($"N_{x}_{y}");
-                        ngo.transform.SetParent(_terrainRoot, false);
+                        ngo.transform.SetParent(_buildingRoot, false);
                         ngo.transform.position = new Vector3(wp.x, wp.y, 0f);
                         var nsr = ngo.AddComponent<SpriteRenderer>();
                         int maxCap = tile.Terrain == TerrainType.Water ? 20 : 12;
@@ -531,6 +548,8 @@ namespace EbiHakoniwa.Presentation
                         if (nsr.enabled != showNat) nsr.enabled = showNat;
                         if (showNat)
                         {
+                            if (Projection.OffsetDegrees != 0)
+                                nsr.sortingOrder = Projection.GetSortingOrder(x,y,tile.Terrain == TerrainType.Water ? -4900 : 5);
                             bool beingGathered = _sim.IsNodeBeingGathered(x, y);
                             int maxCap = tile.Terrain == TerrainType.Water ? 20 : 12;
                             nsr.sprite = GetNatureSprite(tile.Terrain, tile.ResourceRemaining, maxCap, beingGathered);
@@ -539,7 +558,7 @@ namespace EbiHakoniwa.Presentation
                                 float shake = Mathf.Sin(tNow * 22f + x + y) * 0.03f;
                                 nsr.transform.position = new Vector3(p.x + shake, p.y, 0f);
                             }
-                            else if (Mathf.Abs(nsr.transform.position.x - p.x) > 0.001f)
+                            else if (nsr.transform.position != p)
                             {
                                 nsr.transform.position = p;
                             }

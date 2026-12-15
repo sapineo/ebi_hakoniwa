@@ -69,6 +69,14 @@ namespace EbiHakoniwa.Presentation
             ToggleModal(_factoryModal);
         }
 
+        private bool _longHint;
+        internal void PreviewLongHint(bool show=true)
+        {
+            if (!_preview) return;
+            _longHint=show;
+            RefreshTopBar();
+        }
+
         private void RefreshGuide()
         {
             var mission=_sim.Mission;
@@ -100,7 +108,8 @@ namespace EbiHakoniwa.Presentation
                 }
             }
 
-            if (_cameraCtrl.IsBuildMode || _cameraCtrl.IsWaterwayMode)
+            if (_longHint) message=_sim.GetColonyGuidanceHint();
+            else if (_cameraCtrl.IsBuildMode || _cameraCtrl.IsWaterwayMode)
                 message=_cameraCtrl.IsBuildMode ? (English?"Choose an empty tile, then press Confirm.":"空いている草地を選び、下の「確定」を押しましょう") : "";
             else if (mission==VillageMission.InspectStock)
             {
@@ -139,6 +148,9 @@ namespace EbiHakoniwa.Presentation
             _missionAction.GetComponentInChildren<Text>(true).text=action;
             _guidanceText.rectTransform.offsetMax=new Vector2(action.Length>0?-122:-12,-5);
             _guidanceText.text=message;
+            float baseHeight=Screen.height>Screen.width ? 82 : 62;
+            _guidanceBannerRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                Mathf.Clamp(Mathf.Ceil(_guidanceText.preferredHeight)+14,baseHeight,120));
         }
     }
 }

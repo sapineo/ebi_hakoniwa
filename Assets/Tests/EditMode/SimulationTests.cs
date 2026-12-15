@@ -12,6 +12,31 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [TestCase(1)]
+        [TestCase(-1)]
+        public void Projection_ContinuousTurnMatchesCompassAndTilePicking(int sign)
+        {
+            var view=new Presentation.VillageProjection(64,64);
+            Vector2 focus=new Vector2(8.75f,43.5f);
+            for(int i=0;i<4;i++)
+            {
+                Vector2 north=view.Bearing(Vector2.down);
+                for(int j=1;j<=12;j++)
+                {
+                    view.SetTurnOffset(sign*j*7.5f);
+                    Assert.Less(Vector2.Distance(focus,view.WorldToGrid(view.GridToWorld(focus))),.0001f);
+                    var next=view.Bearing(Vector2.down);
+                    Assert.AreEqual(-sign,Mathf.Sign(north.x*next.y-north.y*next.x));
+                    north=next;
+                }
+                var end=view.GridToWorld(focus);
+                view.Rotate(sign);
+                Assert.Less(Vector2.Distance(end,view.GridToWorld(focus)),.0001f);
+                Assert.Less(Vector2.Distance(north,view.Bearing(Vector2.down)),.0001f);
+            }
+            Assert.AreEqual(new Vector2(.5f,.25f),view.Bearing(Vector2.down));
+        }
+
         [Test]
         public void Introduction_GatesThenRestoresBuildingAndProduction()
         {

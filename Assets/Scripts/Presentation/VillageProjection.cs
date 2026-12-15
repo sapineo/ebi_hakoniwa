@@ -8,7 +8,32 @@ namespace EbiHakoniwa.Presentation
         readonly Vector2 center;
         public int Turns { get; private set; }
         public VillageProjection(int width, int height) => center = new Vector2(width-1,height-1) * .5f;
-        public void Rotate(int delta) => Turns = (Turns + delta) & 3;
+        public Vector2 WorldCenter => IsoMath.GridToWorld(center);
+        public float OffsetDegrees { get; private set; }
+        private float sine, cosine = 1f;
+
+        public void SetTurnOffset(float degrees)
+        {
+            OffsetDegrees = degrees;
+            sine = Mathf.Sin(degrees * Mathf.Deg2Rad);
+            cosine = Mathf.Cos(degrees * Mathf.Deg2Rad);
+        }
+
+        public void Rotate(int delta)
+        {
+            Turns = (Turns + delta) & 3;
+            SetTurnOffset(0);
+        }
+
+        Vector2 Interpolate(Vector2 point, float sin)
+        {
+            if (OffsetDegrees == 0) return point;
+            var d = point - center;
+            return center + new Vector2(d.x*cosine - d.y*sin, d.x*sin + d.y*cosine);
+        }
+
+        Vector2 View(Vector2 p) => Interpolate(Turn(p,Turns),sine);
+        public Vector2 Bearing(Vector2 direction) => GridToWorld(center + direction) - WorldCenter;
 
         Vector2 Turn(Vector2 p, int turns)
         {
@@ -21,13 +46,13 @@ namespace EbiHakoniwa.Presentation
             };
         }
 
-        public Vector2 GridToWorld(Vector2 p) => IsoMath.GridToWorld(Turn(p,Turns));
+        public Vector2 GridToWorld(Vector2 p) => IsoMath.GridToWorld(View(p));
         public Vector2 GridToWorld(float x,float y) => GridToWorld(new Vector2(x,y));
-        public Vector2 WorldToGrid(Vector2 p) => Turn(IsoMath.WorldToGrid(p), -Turns);
+        public Vector2 WorldToGrid(Vector2 p) => Turn(Interpolate(IsoMath.WorldToGrid(p),-sine), -Turns);
         public Vector2Int WorldToGridTile(Vector2 p) => Vector2Int.RoundToInt(WorldToGrid(p));
         public int GetSortingOrder(float x,float y,int offset)
         {
-            var v = Turn(new Vector2(x,y),Turns);
+            var v = View(new Vector2(x,y));
             return IsoMath.GetSortingOrder(v.x,v.y,offset);
         }
         public int Mask(int mask) => ((mask << Turns) | (mask >> (4-Turns))) & 15;

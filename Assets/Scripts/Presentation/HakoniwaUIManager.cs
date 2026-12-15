@@ -63,8 +63,8 @@ namespace EbiHakoniwa.Presentation
         private Text _taskbarMiniText;
         private DockVillage _dock;
         private Text _autoLabel;
-        private readonly Text[] _stock = new Text[4];
-        private static readonly string[] StockIds = { "lumber", "koromo_flour", "purupuru_water", "life_crystal" };
+        private readonly Text[] _stock = new Text[8];
+        private static readonly string[] StockIds = { "raw_wood", "lumber", "koromo_wheat", "koromo_flour", "raw_water", "purupuru_water", "raw_stone", "life_crystal" };
         private readonly List<Button> _speedButtons = new List<Button>();
         private Text _taskbarHighlightText;
         private RectTransform _topBarRt;
@@ -268,6 +268,7 @@ namespace EbiHakoniwa.Presentation
         private void Update()
         {
             ApplySafeAreaIfChanged();
+            RefreshCompass();
             if (_taskbarMiniHud.activeSelf && _dock.Refresh())
             {
                 _cameraCtrl.ClearFollowShrimp();
@@ -384,6 +385,7 @@ namespace EbiHakoniwa.Presentation
 
             BuildTopBar();
             BuildWorkHud();
+            BuildCompass();
             BuildBottomBar();
             BuildBuildDrawer();
             BuildBuildConfirmBar();
@@ -459,7 +461,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (_topBarRt != null)
-                _topBarRt.sizeDelta = new Vector2(0f, isPortrait ? 96f : 58f);
+                _topBarRt.sizeDelta = new Vector2(0f, isPortrait ? 112f : 60f);
 
             if (_topResourcesText != null && _topRow1 != null && _topRow2 != null)
             {
@@ -470,19 +472,20 @@ namespace EbiHakoniwa.Presentation
 
             }
 
-            if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-10,isPortrait ? -185 : -105);
-            if (_languageButton != null) _languageButton.anchoredPosition = new Vector2(isPortrait ? -10 : -234, isPortrait ? -142 : -64);
+            if (_compass != null) _compass.anchoredPosition = new Vector2(-10,isPortrait ? -203 : -66);
+            if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-136,isPortrait ? -208 : -108);
+            if (_languageButton != null) _languageButton.anchoredPosition = new Vector2(isPortrait ? -10 : -360, isPortrait ? -159 : -66);
             if (_statusPillRt != null)
-                _statusPillRt.anchoredPosition = new Vector2(-10f, isPortrait ? -102f : -64f);
+                _statusPillRt.anchoredPosition = new Vector2(isPortrait ? -10 : -136, isPortrait ? -119f : -66f);
 
             if (_guidanceBannerRt != null)
             {
-                _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -102f : -64f);
-                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 78f) : new Vector2(580f, 62f);
+                _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -119f : -66f);
+                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 82f) : new Vector2(500f, 62f);
             }
 
             if (_toastText != null)
-                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -230f : -154f);
+                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -290f : -163f);
 
             if (_bottomBarRt != null)
             {
@@ -554,39 +557,53 @@ namespace EbiHakoniwa.Presentation
             hlg.childAlignment = TextAnchor.MiddleLeft;
             _topRow1 = row1Go.transform;
 
-            _topSummaryText = CreateText(_topRow1, "Summary", "えび: 3/3 | 満足:85% | 1日目", 14, Color.white, 260);
+            _topSummaryText = CreateText(_topRow1, "Summary", "えび: 3/3 | 満足:85% | 1日目", 14, Color.white, 222);
             _topSummaryText.GetComponent<LayoutElement>().minWidth = 222f;
             _topSummaryText.font = VillageSkin.Display;
             Fit(_topSummaryText);
 
             _topResourcesText = CreateText(_topRow1, "Resources", "木:0 粉:0 水:0 晶:0", 14, new Color(0.96f, 0.92f, 0.72f), 260);
             var resLe = _topResourcesText.GetComponent<LayoutElement>();
-            resLe.minWidth = 360f;
+            resLe.minWidth = 452f;
             resLe.flexibleWidth = 1f;
             _topResourcesText.text = "";
             var stockRow = _topResourcesText.gameObject.AddComponent<HorizontalLayoutGroup>();
             stockRow.childControlWidth = stockRow.childControlHeight = true;
             stockRow.spacing = 4;
-            var labels = English ? new[] {"Wood","Flour","Water","Gem"} : new[] { "木材", "粉", "水", "結晶" };
-            for (int i = 0; i < StockIds.Length; i++)
+            string[] labels = English ? new[]{"Log","Wood","Grain","Flour","Raw","Water","Stone","Gem"} :
+                new[]{"原木","木材","麦","粉","原水","水","原石","結晶"};
+            for (int pair=0;pair<4;pair++)
             {
                 var cell = CreatePanel(_topResourcesText.transform, "StockRow", Color.white);
-                cell.AddComponent<LayoutElement>().preferredWidth = 77;
+                cell.AddComponent<LayoutElement>().preferredWidth = 98;
                 var stockButton = cell.AddComponent<VillageButton>();
                 stockButton.targetGraphic = cell.GetComponent<Image>();
                 stockButton.onClick.AddListener(() => ToggleModal(_resourceModal));
-                var icon = Icon(cell.transform, _catalog.GetStaticSprite("res_" + StockIds[i]), 25);
-                icon.anchoredPosition = new Vector2(17,0);
-                var amount = CreateText(cell.transform, labels[i], "", 13, new Color(1f,.94f,.74f), 50,36);
-                amount.rectTransform.anchorMin = amount.rectTransform.anchorMax = new Vector2(0,.5f);
-                amount.rectTransform.pivot = new Vector2(0,.5f);
-                amount.rectTransform.anchoredPosition = new Vector2(31,0);
-                amount.font = VillageSkin.Display;
-                amount.rectTransform.sizeDelta = new Vector2(49,46);
-                Fit(amount);
-                _stock[i] = amount;
+                for (int row=0;row<2;row++)
+                {
+                    int index=pair*2+row;
+                    float y=row==0 ? 11 : -11;
+                    var icon=Icon(cell.transform,_catalog.GetStaticSprite("res_"+StockIds[index]),17);
+                    icon.anchoredPosition=new Vector2(13,y);
+                    Color tint=row==0 ? new Color(.76f,.94f,1f) : new Color(1f,.90f,.60f);
+                    var label=CreateText(cell.transform,StockIds[index],labels[index],16,tint,34,22);
+                    label.font=VillageSkin.Display;
+                    label.rectTransform.anchorMin=label.rectTransform.anchorMax=label.rectTransform.pivot=new Vector2(0,.5f);
+                    label.rectTransform.anchoredPosition=new Vector2(23,y);
+                    Fit(label);
+                    var amount=CreateText(cell.transform,"Quantity","",16,tint,35,22);
+                    amount.font=VillageSkin.Display;
+                    amount.alignment=TextAnchor.MiddleRight;
+                    var r=amount.rectTransform;
+                    r.anchorMin=new Vector2(0,.5f);
+                    r.anchorMax=new Vector2(1,.5f);
+                    r.offsetMin=new Vector2(57,y-11);
+                    r.offsetMax=new Vector2(-5,y+11);
+                    Fit(amount);
+                    _stock[index]=amount;
+                }
             }
-            _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 100);
+            _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 84);
             _conditions.alignment = TextAnchor.MiddleCenter;
             Fit(_conditions);
 
@@ -1652,7 +1669,7 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildHelpModal()
         {
-            _helpModal = CreateCenteredModal("HelpModal", English?"Guide":"えび箱庭 — 村の出来事ログ・遊び方ガイド", 600f, 450f, out Transform body);
+            _helpModal = CreateCenteredModal("HelpModal", English?"Guide  /  Compass 01":"えび箱庭　遊び方ガイド　／　Compass 01", 600f, 450f, out Transform body);
             _helpBodyText = CreateText(CreateScrollArea(body, Vector2.zero, Vector2.zero), "HelpBody", "", 13, Color.white, 560, 380);
             _helpBodyText.alignment = TextAnchor.UpperLeft;
             RefreshHelpModal();
@@ -1892,7 +1909,7 @@ namespace EbiHakoniwa.Presentation
             _topSummaryText.text =  $"えび{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}  枠{_sim.GetCurrentSoftPopCap()}  満足{_sim.AverageSatisfaction:F0}%\n{_sim.Day}日目　{sky}";
             if (English) _topSummaryText.text=$"Shrimp {_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}   Happy {_sim.AverageSatisfaction:F0}%\nDay {_sim.Day}   {(_sim.IsNight?"Night":"Daytime")}   Cap {_sim.GetCurrentSoftPopCap()}";
             for (int i=0; i<_stock.Length; i++)
-                _stock[i].text = _stock[i].name + "\n" + _sim.GetTotalStock(StockIds[i]);
+                _stock[i].text = _sim.GetTotalStock(StockIds[i]).ToString();
             _conditions.text = $"水質 {_sim.WaterFlow.AverageWaterQuality:F0}%\n知恵 {_sim.Ecosystem.DiscoveredCodex.Count}/12";
             if (English) _conditions.text=$"Water {_sim.WaterFlow.AverageWaterQuality:F0}%\nLore {_sim.Ecosystem.DiscoveredCodex.Count}/12";
             for (int i=0; i<_speedButtons.Count; i++)

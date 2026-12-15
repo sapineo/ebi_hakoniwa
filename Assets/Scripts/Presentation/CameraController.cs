@@ -9,6 +9,7 @@ namespace EbiHakoniwa.Presentation
     /// Cross-platform camera and pointer/touch controller for PC mouse/keyboard and mobile touch.
     /// Prevents camera pan from conflicting with UI or accidental building placement.
     /// </summary>
+    [DefaultExecutionOrder(-50)]
     public class CameraController : MonoBehaviour
     {
         public float MinOrthoSize = 1.6f;
@@ -58,11 +59,38 @@ namespace EbiHakoniwa.Presentation
             ClampCameraToMap();
         }
 
+        public const float TurnSeconds = .48f;
+        private float _turnTime;
+        private int _queuedTurns;
+        public int TurnDirection { get; private set; }
+
         public void Rotate(int delta)
         {
+            _queuedTurns = Mathf.Clamp(_queuedTurns + delta, -3, 3);
+        }
+
+        internal void AdvanceRotation(float dt)
+        {
+            if (TurnDirection == 0)
+            {
+                if (_queuedTurns == 0) return;
+                TurnDirection = _queuedTurns > 0 ? 1 : -1;
+                _queuedTurns -= TurnDirection;
+                _turnTime = 0;
+            }
             var center = _renderer.Projection.WorldToGrid(_cam.transform.position);
-            _renderer.Rotate(delta);
-            CenterOnGrid(center.x,center.y);
+            _turnTime += dt;
+            if (_turnTime >= TurnSeconds)
+            {
+                _renderer.Rotate(TurnDirection);
+                TurnDirection = 0;
+            }
+            else
+                _renderer.SetTurnOffset(TurnDirection * Mathf.SmoothStep(0,90,_turnTime / TurnSeconds));
+
+            var wp = _renderer.Projection.GridToWorld(center);
+            _cam.transform.position = new Vector3(wp.x,wp.y,-10);
+            if (TurnDirection == 0) ClampCameraToMap();
             if (IsBuildMode) UpdateBuildPreviewVisual();
             if (IsWaterwayMode) UpdateWaterwayPreviewVisual();
         }
@@ -153,6 +181,12 @@ namespace EbiHakoniwa.Presentation
             if (Input.GetKeyDown(KeyCode.Q)) Rotate(-1);
             if (Input.GetKeyDown(KeyCode.E)) Rotate(1);
             if (Input.GetKeyDown(KeyCode.F)) ClearFollowShrimp();
+            if (TurnDirection != 0 || _queuedTurns != 0)
+            {
+                _isDragging = false;
+                AdvanceRotation(Mathf.Min(Time.unscaledDeltaTime,.05f));
+                return;
+            }
             HandleKeyboardPanAndZoom();
 
             if (Input.touchCount >= 2)

@@ -648,6 +648,25 @@ namespace EbiHakoniwa.Presentation
             {
                 if (OffscreenCapture)
                 {
+                    var mill=Sim.Buildings.Find(b=>b.DefId=="lumbermill");
+                    if (mill!=null) Sim.TryDemolishBuilding(mill.InstanceId,out _,out _);
+                    var stock=Sim.Buildings.Find(b=>b.DefId=="warehouse");
+                    stock.LocalStorage.Clear();
+                    stock.AddStored("raw_wood",130);
+                    stock.AddStored("raw_water",154);
+                    stock.AddStored("raw_stone",158);
+                    stock.AddStored("lumber",4);
+                    stock.AddStored("purupuru_water",3);
+                    _renderer.RefreshAfterWorldReset();
+                    _renderer.SyncVisuals();
+                    _ui.PreviewLongHint();
+                    yield return null;
+                    yield return null;
+                    yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"stock.png"));
+                    _ui.PreviewLongHint(false);
+                    Sim.InitializeNewWorld(1001);
+                    _renderer.RefreshAfterWorldReset();
+                    _renderer.SyncVisuals();
                     Sim.BeginIntroduction();
                     yield return new WaitForSecondsRealtime(.6f);
                     yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "overview.png"));
@@ -669,7 +688,15 @@ namespace EbiHakoniwa.Presentation
                             _cameraCtrl.EnterBuildMode("house");
                             if (_cameraCtrl.FollowShrimpId >= 0) throw new System.InvalidOperationException("Placement retained follow target");
                             _cameraCtrl.ExitBuildMode();
+                            _cameraCtrl.enabled=false;
                             _cameraCtrl.Rotate(1);
+                            _cameraCtrl.AdvanceRotation(CameraController.TurnSeconds*.5f);
+                            _renderer.SyncVisuals();
+                            yield return null;
+                            yield return null;
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"turn45.png"));
+                            _cameraCtrl.AdvanceRotation(CameraController.TurnSeconds*.5f);
+                            _cameraCtrl.enabled=true;
                             _renderer.SeeThrough=true;
                             for (int i=0;i<150;i++) Sim.Tick(.1f);
                             _renderer.SyncVisuals();
@@ -678,6 +705,7 @@ namespace EbiHakoniwa.Presentation
                         yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, mode+".png"));
                     }
                     _cameraCtrl.Rotate(-1);
+                    _cameraCtrl.AdvanceRotation(CameraController.TurnSeconds);
                     _renderer.SeeThrough=false;
                 }
                 Sim.TriggerCozyVillageEvent();
