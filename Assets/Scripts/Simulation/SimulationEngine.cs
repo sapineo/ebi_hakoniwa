@@ -151,6 +151,8 @@ namespace EbiHakoniwa.Simulation
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _useStagePace = useStagePace;
+            if (useStagePace && ResolveStage(null, mapSeed).growthProfile == "standard_30day")
+                Config = WorkEconomy(config);
             InitializeNewWorld(mapSeed);
         }
 
@@ -206,6 +208,9 @@ namespace EbiHakoniwa.Simulation
             var factory = PlaceBuildingImmediate("factory", 28, 28, BuildingState.Active);
             var warehouse = PlaceBuildingImmediate("warehouse", 33, 28, BuildingState.Active);
             var house = PlaceBuildingImmediate("house", 33, 33, BuildingState.Active);
+
+            if (StandardGrowth)
+                PlaceBuildingImmediate("lumbermill", 28, 34, BuildingState.Active);
 
             // Seed initial warehouse stockpile so initial colony cycle + 1st factory test work cleanly
             if (warehouse != null)
@@ -273,7 +278,7 @@ namespace EbiHakoniwa.Simulation
             }
             if (!Map.CanPlaceBuilding(gx, gy, def.width, def.height))
             {
-                error = "ここには建築できません（地形または既存建物と重なっています）。";
+                error = "地形・建物の重なりと、搬入口の空きを確認してください。";
                 return false;
             }
 
@@ -297,7 +302,7 @@ namespace EbiHakoniwa.Simulation
             }
             if (!Map.CanPlaceBuildingIgnoring(newGx, newGy, b.Width, b.Height, b.InstanceId))
             {
-                error = "ここには移設できません（地形または他の建物と重なっています）。";
+                error = "移設先の地形・建物の重なりと、搬入口の空きを確認してください。";
                 return false;
             }
             if (b.GridX == newGx && b.GridY == newGy)
@@ -939,7 +944,7 @@ namespace EbiHakoniwa.Simulation
             foreach (var r in Config.ResourceOrder)
             {
                 float rate = sampleRates.TryGetValue(r.id, out float measured) ? measured : 0f;
-                float buildingBaseRate = EstimateMacroResourceRate(r.id);
+                float buildingBaseRate = EstimateMacroResourceRate(r.id) * (StandardGrowth ? 1.35f : 1f);
                 float effectiveRate = Math.Max(rate, buildingBaseRate) * pace;
                 int add = Mathf.FloorToInt(effectiveRate * chunkSec);
                 if (add > 0)
@@ -1195,6 +1200,7 @@ namespace EbiHakoniwa.Simulation
         public int GetResourceProductionCap(string resourceId)
         {
             int pop = Math.Max(3, Shrimp.Count);
+            if (StandardGrowth) pop = Math.Max(20, pop * 2);
             switch (resourceId)
             {
                 case "lumber": return Math.Max(50, pop * 4);
@@ -1684,12 +1690,21 @@ namespace EbiHakoniwa.Simulation
                         s.ActivityState = ShrimpActivityState.Sleeping;
                         s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 3.25f : 2.6f;
                         s.Motion = ShrimpMotion.Sleep;
-                        s.StatusText = "睡眠・休憩中";
+                        s.StatusText = SleepingAtHome(s) ? ShiftLabel(s)+"・自宅で睡眠中" : "睡眠・休憩中";
                     });
                     break;
 
                 case ShrimpActivityState.Sleeping:
                     s.Motion = ShrimpMotion.Sleep;
+                    if (SleepingAtHome(s) && OffDuty(s) && s.Hunger < 80f &&
+                        GetBuilding(s.HomeBuildingId)?.IsEnabled == true)
+                    {
+                        s.StatusText = ShiftLabel(s)+"・自宅で睡眠中";
+                        s.Fatigue = Mathf.Max(0f,s.Fatigue-dt*4);
+                        s.Stamina = Mathf.Min(100f,s.Stamina+dt*4);
+                        s.ActionTimer = .1f;
+                        break;
+                    }
                     s.ActionTimer -= dt;
                     if (s.ActionTimer <= 0f)
                     {
@@ -1849,7 +1864,7 @@ namespace EbiHakoniwa.Simulation
         {
             int baseCap = Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.carryCapacity : 2;
             var mods = Upgrades.GetModifiers(s.SpeciesId);
-            return Math.Max(1, baseCap + mods.CarryCapacityBonus);
+            return Math.Max(1, baseCap * (StandardGrowth ? 2 : 1) + mods.CarryCapacityBonus);
         }
 
         private void ResetToIdle(ShrimpAgent s, string reason)
@@ -1916,14 +1931,17 @@ namespace EbiHakoniwa.Simulation
             Reservations.ReleaseAllForShrimp(s.Id);
             s.ClearTargetAndPath();
 
-            // 0. If still holding carried item from an interrupted trip, deliver it to a warehouse
+            EscapeSealedTile(s);
+            if (s.Hunger >= 65f && TryDispatchEat(s)) return;
+
+            // Preserve interrupted cargo, including during meal breaks.
             if (s.IsCarrying)
             {
-                if (TryDispatchDeliverToWarehouse(s)) return;
+                if (!TryDispatchDeliverToWarehouse(s)) ResetToIdle(s, "倉庫へ運ぶ道を確認中");
+                return;
             }
 
-            // 1. Survival: Hunger
-            if (s.Hunger >= 65f && TryDispatchEat(s)) return;
+            if (ReturnForShift(s)) return;
 
             // 2. Survival: Fatigue / alternating sauna chain / Hygiene
             if (s.VisitedHotBathRecently && s.TotonouBuffTimer <= 0f && _hasActiveColdBath && TryDispatchBath(s, "cold_bath")) return;
@@ -1938,6 +1956,15 @@ namespace EbiHakoniwa.Simulation
             if (s.AssignedJob == JobType.Build || s.AssignedJob == JobType.Auto)
             {
                 if (TryDispatchConstruction(s)) return;
+            }
+
+            if (StandardGrowth && s.AssignedJob == JobType.Auto && GetTotalStock("lumber") < 26 &&
+                GetTotalStock("raw_wood") < 4 && HasActiveBuilding("lumbermill"))
+            {
+                bool incoming = Shrimp.Exists(a => a.CarriedResourceId == "raw_wood" ||
+                    (a.PendingResourceId == "raw_wood" && (a.ActivityState == ShrimpActivityState.MovingToGatherNode ||
+                     a.ActivityState == ShrimpActivityState.GatheringNode)));
+                if (!incoming && TryDispatchNaturalGather(s, true)) return;
             }
 
             if (s.AssignedJob == JobType.Process || s.AssignedJob == JobType.Auto)
@@ -2530,9 +2557,7 @@ namespace EbiHakoniwa.Simulation
             var wh = FindNearestActiveBuilding(s.GridPos, "warehouse");
             if (wh == null)
             {
-                s.CarriedResourceId = string.Empty;
-                s.CarriedAmount = 0;
-                ResetToIdle(s, "倉庫なし");
+                ResetToIdle(s, "倉庫待ち");
                 return false;
             }
             return TryStartPathToBuilding(s, wh, ShrimpActivityState.MovingToDeliver, $"倉庫へ{Config.GetResourceName(s.CarriedResourceId)}を運搬中");
@@ -2576,6 +2601,7 @@ namespace EbiHakoniwa.Simulation
                 dest.AddStored(s.CarriedResourceId, s.CarriedAmount);
             }
 
+            Delivered?.Invoke(new Shipment(s.Id, s.CarriedResourceId, s.CarriedAmount, dest.DefId));
             s.CarriedResourceId = string.Empty;
             s.CarriedAmount = 0;
             ResetToIdle(s, "資材を搬入完了");
@@ -3030,11 +3056,11 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
-        private bool TryDispatchNaturalGather(ShrimpAgent s)
+        private bool TryDispatchNaturalGather(ShrimpAgent s, bool woodOnly = false)
         {
             if (!Pathfinder.HasBudget) return false;
 
-            TerrainType[] order = ChooseGatherPriority();
+            TerrainType[] order = woodOnly ? new[] { TerrainType.Forest } : ChooseGatherPriority();
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
 
             for (int p = 0; p < order.Length; p++)

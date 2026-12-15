@@ -69,6 +69,7 @@ namespace EbiHakoniwa.Presentation
         public void Initialize(SimulationEngine sim, SpriteCatalog catalog, Camera cam)
         {
             _sim = sim;
+            Projection = new VillageProjection(sim.Map.Width,sim.Map.Height);
             _catalog = catalog;
             _cam = cam;
 
@@ -115,6 +116,31 @@ namespace EbiHakoniwa.Presentation
 
         private WaterwayLayer VisibleLayer(int x, int y) => _editingLayer ?? _sim.Map.Waterways.TravelLayer(x, y, true);
 
+        public VillageProjection Projection { get; private set; }
+        public bool SeeThrough { get; set; }
+        public void Rotate(int delta)
+        {
+            Projection.Rotate(delta);
+            int width = _sim.Map.Width;
+            for (int i=0;i<_tileRenderers.Length;i++)
+            {
+                int x=i%width, y=i/width;
+                Vector2 wp=Projection.GridToWorld(x,y);
+                int order=Projection.GetSortingOrder(x,y,0);
+                _tileRenderers[i].transform.position=wp;
+                _tileRenderers[i].sortingOrder=order-5000;
+                _waterwayRenderers[i].transform.position=wp;
+                _waterwayRenderers[i].sortingOrder=order-4850;
+                _jamIconRenderers[i].sortingOrder=order-4840;
+                var nature=_natureRenderers[i];
+                if (nature==null) continue;
+                nature.transform.position=wp;
+                nature.sortingOrder=order+(_sim.Map.GetTile(x,y).Terrain==TerrainType.Water ? -4900 : 5);
+            }
+            RefreshRoadNetwork();
+            RefreshWaterwaySprites();
+        }
+
         public void RefreshWaterwaySprites()
         {
             if (_sim == null || _waterwayRenderers == null) return;
@@ -130,7 +156,7 @@ namespace EbiHakoniwa.Presentation
                     bool has = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, VisibleLayer(x, y));
                     if (has)
                     {
-                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, VisibleLayer(x, y)));
+                        wsr.sprite = _catalog.GetStaticSprite($"tile_waterway_mask_{Projection.Mask(IsoAutoTiler.ComputeWaterwayMask(_sim.Map,x,y,VisibleLayer(x,y))):00}");
                     }
                     wsr.gameObject.SetActive(has);
                 }
@@ -168,14 +194,14 @@ namespace EbiHakoniwa.Presentation
                 {
                     int idx = y * w + x;
                     var tile = _sim.Map.GetTile(x, y);
-                    Vector2 wp = IsoMath.GridToWorld(x, y);
+                    Vector2 wp = Projection.GridToWorld(x, y);
 
                     var go = new GameObject($"T_{x}_{y}");
                     go.transform.SetParent(_terrainRoot, false);
                     go.transform.position = new Vector3(wp.x, wp.y, 0f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = GetTerrainSprite(x, y);
-                    sr.sortingOrder = IsoMath.GetSortingOrder(x, y, -5000);
+                    sr.sortingOrder = Projection.GetSortingOrder(x, y, -5000);
                     _tileRenderers[idx] = sr;
 
                     // Surface Waterway overlay renderer (activated cleanly when cell has waterway)
@@ -183,7 +209,7 @@ namespace EbiHakoniwa.Presentation
                     wgo.transform.SetParent(_waterwayRoot, false);
                     wgo.transform.position = new Vector3(wp.x, wp.y, 0f);
                     var wsr = wgo.AddComponent<SpriteRenderer>();
-                    wsr.sortingOrder = IsoMath.GetSortingOrder(x, y, -4850);
+                    wsr.sortingOrder = Projection.GetSortingOrder(x, y, -4850);
                     _waterwayRenderers[idx] = wsr;
 
                     var jgo = new GameObject("JamIcon");
@@ -192,13 +218,13 @@ namespace EbiHakoniwa.Presentation
                     jgo.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
                     var jsr = jgo.AddComponent<SpriteRenderer>();
                     jsr.sprite = _catalog.GetStaticSprite("fx_jam");
-                    jsr.sortingOrder = IsoMath.GetSortingOrder(x, y, -4840);
+                    jsr.sortingOrder = Projection.GetSortingOrder(x, y, -4840);
                     jsr.enabled = false;
                     _jamIconRenderers[idx] = jsr;
 
                     bool hasWw = _sim.Map.Waterways != null && _sim.Map.Waterways.HasWaterway(x, y, VisibleLayer(x, y));
                     if (hasWw)
-                        wsr.sprite = _catalog.GetStaticSprite(IsoAutoTiler.ResolveWaterwaySpriteId(_sim.Map, x, y, VisibleLayer(x, y)));
+                        wsr.sprite = _catalog.GetStaticSprite($"tile_waterway_mask_{Projection.Mask(IsoAutoTiler.ComputeWaterwayMask(_sim.Map,x,y,VisibleLayer(x,y))):00}");
                     wgo.SetActive(hasWw);
 
                     if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock || tile.Terrain == TerrainType.Water)
@@ -210,8 +236,8 @@ namespace EbiHakoniwa.Presentation
                         int maxCap = tile.Terrain == TerrainType.Water ? 20 : 12;
                         nsr.sprite = GetNatureSprite(tile.Terrain, tile.ResourceRemaining, maxCap, false);
                         nsr.sortingOrder = tile.Terrain == TerrainType.Water
-                            ? IsoMath.GetSortingOrder(x, y, -4900)
-                            : IsoMath.GetSortingOrder(x, y, 5);
+                            ? Projection.GetSortingOrder(x, y, -4900)
+                            : Projection.GetSortingOrder(x, y, 5);
                         _natureRenderers[idx] = nsr;
                     }
                 }
@@ -253,7 +279,7 @@ namespace EbiHakoniwa.Presentation
             _buildPreviewRenderer.gameObject.SetActive(true);
             _buildPreviewRenderer.sprite = _catalog.GetStaticSprite(def.assetId);
             Vector2 centerGrid = new Vector2(gx + (def.width - 1) * 0.5f, gy + (def.height - 1) * 0.5f);
-            Vector2 wp = IsoMath.GridToWorld(centerGrid);
+            Vector2 wp = Projection.GridToWorld(centerGrid);
             _buildPreviewRenderer.transform.position = new Vector3(wp.x, wp.y, 0f);
             _buildPreviewRenderer.transform.localScale = new Vector3(BuildingVisualScale, BuildingVisualScale, 1f);
             _buildPreviewRenderer.color = canPlace
@@ -270,7 +296,7 @@ namespace EbiHakoniwa.Presentation
                 return;
             }
             _waterwayPreviewRenderer.gameObject.SetActive(true);
-            Vector2 wp = IsoMath.GridToWorld(gx, gy);
+            Vector2 wp = Projection.GridToWorld(gx, gy);
             _waterwayPreviewRenderer.transform.position = new Vector3(wp.x, wp.y, 0f);
             if (removeMode)
                 _waterwayPreviewRenderer.color = canAct ? new Color(1f, 0.55f, 0.25f, 0.85f) : new Color(0.7f, 0.7f, 0.7f, 0.45f);
@@ -607,7 +633,7 @@ namespace EbiHakoniwa.Presentation
                 if (!_buildingViews.TryGetValue(b.InstanceId, out var view))
                     view = CreateBuildingView(b);
 
-                Vector2 wp = IsoMath.GridToWorld(b.FootprintCenterGrid);
+                Vector2 wp = Projection.GridToWorld(b.FootprintCenterGrid);
                 view.Main.transform.position = new Vector3(wp.x, wp.y, 0f);
 
                 bool vis = wp.x >= minX - 2.4f && wp.x <= maxX + 2.4f && wp.y >= minY - 2.4f && wp.y <= maxY + 2.4f;
@@ -617,9 +643,8 @@ namespace EbiHakoniwa.Presentation
 
                 _sim.Config.Buildings.TryGetValue(b.DefId, out var def);
                 string assetId = def != null ? def.assetId : "bldg_house";
-                float sortX = b.GridX + b.Width * 0.5f;
-                float sortY = b.GridY + b.Height * 0.5f;
-                int baseOrder = IsoMath.GetSortingOrder(sortX, sortY, 10);
+                var center = b.FootprintCenterGrid;
+                int baseOrder = Projection.GetSortingOrder(center.x, center.y, 110);
                 view.Main.sortingOrder = baseOrder;
 
                 if (b.State == BuildingState.Planned || b.State == BuildingState.UnderConstruction)
@@ -629,6 +654,11 @@ namespace EbiHakoniwa.Presentation
                 else
                 {
                     SyncActiveBuildingVisuals(view, b, assetId, baseOrder, tNow);
+                }
+                if (SeeThrough)
+                {
+                    view.Main.color *= new Color(1,1,1,.22f);
+                    view.Overlay.enabled = view.Particle.enabled = view.Glow.enabled = false;
                 }
             }
         }
@@ -836,12 +866,13 @@ namespace EbiHakoniwa.Presentation
 
         private bool IsAnyShrimpBehindBuilding(BuildingInstance b)
         {
-            float bDepth = b.GridX + b.Width * 0.5f + b.GridY + b.Height * 0.5f;
+            var center = b.FootprintCenterGrid;
+            int bDepth = Projection.GetSortingOrder(center.x,center.y,110);
             for (int i = 0; i < _sim.Shrimp.Count; i++)
             {
                 var s = _sim.Shrimp[i];
-                float sDepth = s.GridPos.x + s.GridPos.y;
-                if (sDepth < bDepth &&
+                if (_sim.SleepingAtHome(s)) continue;
+                if (Projection.GetSortingOrder(s.GridPos.x,s.GridPos.y,20) < bDepth &&
                     s.GridPos.x >= b.GridX - 1.5f && s.GridPos.x <= b.GridX + b.Width + 0.5f &&
                     s.GridPos.y >= b.GridY - 1.5f && s.GridPos.y <= b.GridY + b.Height + 0.5f)
                 {
@@ -893,7 +924,8 @@ namespace EbiHakoniwa.Presentation
                     if (sv.Body.gameObject.activeSelf) sv.Body.gameObject.SetActive(false);
                     continue;
                 }
-                Vector2 wp = IsoMath.GridToWorld(agent.GridPos);
+                var home = _sim.SleepingAtHome(agent) ? _sim.GetBuilding(agent.HomeBuildingId) : null;
+                Vector2 wp = Projection.GridToWorld(home != null ? home.FootprintCenterGrid : agent.GridPos);
                 bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
                 if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);
                 if (!vis) continue;
@@ -906,8 +938,8 @@ namespace EbiHakoniwa.Presentation
                 float lift = (int)agent.CurrentLayer * 0.10f;
                 sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce + lift, 0f);
                 sv.Body.transform.localScale = new Vector3(ShrimpVisualScale, ShrimpVisualScale, 1f);
-                sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, agent.Facing, agent.Motion, agent.AnimTime, 7f);
-                sv.Body.sortingOrder = IsoMath.GetSortingOrder(agent.GridPos.x, agent.GridPos.y, 20);
+                sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, Projection.Facing(agent.Facing), agent.Motion, agent.AnimTime, 7f);
+                sv.Body.sortingOrder = Projection.GetSortingOrder(agent.GridPos.x, agent.GridPos.y, SeeThrough ? 16000 : 20);
                 if (agent.IsImmobilized)
                     sv.Body.color = new Color(0.62f, 0.62f, 0.72f, 0.9f);
                 else if (agent.CurrentLayer == WaterwayLayer.Underground && agent.Id != SelectedShrimpId)
@@ -915,8 +947,14 @@ namespace EbiHakoniwa.Presentation
                 else
                     sv.Body.color = agent.Id == SelectedShrimpId ? new Color(1f, 1f, 0.72f, 1f) : Color.white;
 
+                sv.Body.enabled = home == null;
                 SyncCarriedOverlay(sv, agent);
                 SyncShrimpEmote(sv, agent);
+                if (home != null)
+                {
+                    sv.Emote.transform.localPosition = new Vector3(.24f,.96f,0);
+                    sv.Emote.sortingOrder = 18000;
+                }
             }
             VisibleShrimpCount = visCount;
             OffscreenShrimpCount = Mathf.Max(0, _sim.Shrimp.Count - visCount);
@@ -940,7 +978,7 @@ namespace EbiHakoniwa.Presentation
             float bob = Mathf.Sin(agent.AnimTime * 10f) * 0.025f;
             Vector3 offset;
             int orderDelta;
-            switch (agent.Facing)
+            switch (Projection.Facing(agent.Facing))
             {
                 case IsoDirection.SW:
                 case IsoDirection.S:
@@ -955,15 +993,15 @@ namespace EbiHakoniwa.Presentation
                 case IsoDirection.NW:
                 case IsoDirection.W:
                     offset = new Vector3(-0.18f, 0.25f + bob, 0f);
-                    orderDelta = -1;
+                    orderDelta = 1;
                     break;
                 default:
                     offset = new Vector3(0.18f, 0.25f + bob, 0f);
-                    orderDelta = -1;
+                    orderDelta = 1;
                     break;
             }
-            bsr.transform.localPosition = offset;
-            bsr.transform.localScale = new Vector3(0.85f, 0.85f, 1f);
+            bsr.transform.localPosition = offset + Vector3.up * .34f;
+            bsr.transform.localScale = new Vector3(1.32f, 1.32f, 1f);
             bsr.sortingOrder = sv.Body.sortingOrder + orderDelta;
         }
 
@@ -1050,7 +1088,7 @@ namespace EbiHakoniwa.Presentation
                 var s = _sim.GetShrimp(SelectedShrimpId);
                 if (s != null)
                 {
-                    Vector2 wp = IsoMath.GridToWorld(s.GridPos);
+                    Vector2 wp = Projection.GridToWorld(s.GridPos);
                     _selectionRing.gameObject.SetActive(true);
                     _selectionRing.transform.position = new Vector3(wp.x, wp.y, 0f);
                     _selectionRing.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
@@ -1062,7 +1100,7 @@ namespace EbiHakoniwa.Presentation
                 var b = _sim.GetBuilding(SelectedBuildingId);
                 if (b != null)
                 {
-                    Vector2 wp = IsoMath.GridToWorld(b.FootprintCenterGrid);
+                    Vector2 wp = Projection.GridToWorld(b.FootprintCenterGrid);
                     _selectionRing.gameObject.SetActive(true);
                     _selectionRing.transform.position = new Vector3(wp.x, wp.y, 0f);
                     _selectionRing.transform.localScale = new Vector3(b.Width, b.Height, 1f);
@@ -1107,11 +1145,11 @@ namespace EbiHakoniwa.Presentation
                 }
                 lr.enabled = true;
                 lr.positionCount = remain + 1;
-                Vector2 wp0 = IsoMath.GridToWorld(s.GridPos);
+                Vector2 wp0 = Projection.GridToWorld(s.GridPos);
                 lr.SetPosition(0, new Vector3(wp0.x, wp0.y, 0f));
                 for (int p = 0; p < remain; p++)
                 {
-                    Vector2 wp = IsoMath.GridToWorld(s.Path[s.PathIndex + p]);
+                    Vector2 wp = Projection.GridToWorld(s.Path[s.PathIndex + p]);
                     lr.SetPosition(p + 1, new Vector3(wp.x, wp.y, 0f));
                 }
             }
@@ -1119,7 +1157,7 @@ namespace EbiHakoniwa.Presentation
 
         private Sprite GetTerrainSprite(int x, int y)
         {
-            string lid = IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
+            string lid = _sim.Map.GetTile(x,y).Terrain == TerrainType.Road ? $"tile_road_mask_{Projection.Mask(IsoAutoTiler.ComputeRoadMask(_sim.Map,x,y)):00}" : IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
             return _catalog.GetStaticSprite(lid);
         }
 

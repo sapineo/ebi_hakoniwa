@@ -16,9 +16,9 @@ namespace EbiHakoniwa.Presentation
 
             string[] candidates =
             {
+                "Meiryo",
                 "Yu Gothic UI",
                 "Yu Gothic",
-                "Meiryo",
                 "MS Gothic",
                 "Noto Sans CJK JP",
                 "Noto Sans JP",
@@ -47,7 +47,7 @@ namespace EbiHakoniwa.Presentation
     /// <summary>
     /// Programmatic Japanese HUD & Management UI supporting SafeArea, landscape/portrait, and touch controls.
     /// </summary>
-    public class HakoniwaUIManager : MonoBehaviour
+    public partial class HakoniwaUIManager : MonoBehaviour
     {
         private SimulationEngine _sim;
         private SpriteCatalog _catalog;
@@ -107,7 +107,6 @@ namespace EbiHakoniwa.Presentation
         private bool _expAutoRedispatch;
         private int _lastExpStateStamp = -1;
         private GameObject _upgradeModal;
-        private Transform _upgradeSpeciesRow;
         private Transform _upgradeContent;
         private string _selectedUpgradeSpecies = "ebifly";
         private GameObject _automationModal;
@@ -236,6 +235,13 @@ namespace EbiHakoniwa.Presentation
 
             switch (mode)
             {
+                case "construction":
+                    ToggleModal(_buildDrawer);
+                    break;
+                case "factory":
+                    RefreshFactoryContent();
+                    ToggleModal(_factoryModal);
+                    break;
                 case "upgrades":
                     RefreshUpgradeContent();
                     ToggleModal(_upgradeModal);
@@ -339,6 +345,7 @@ namespace EbiHakoniwa.Presentation
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
+            canvas.pixelPerfect = true;
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -367,6 +374,7 @@ namespace EbiHakoniwa.Presentation
             _normalHudGroup = normGo;
 
             BuildTopBar();
+            BuildWorkHud();
             BuildBottomBar();
             BuildBuildDrawer();
             BuildBuildConfirmBar();
@@ -436,7 +444,7 @@ namespace EbiHakoniwa.Presentation
             if (_canvasScaler != null)
             {
                 _canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                _canvasScaler.referenceResolution = isPortrait ? new Vector2(720f, 1280f) : new Vector2(1152f, 648f);
+                _canvasScaler.referenceResolution = isPortrait ? new Vector2(720f, 1280f) : new Vector2(1056f, 594f);
                 _canvasScaler.matchWidthOrHeight = isPortrait || Screen.width * 9 <= Screen.height * 16 ? 0f : 1f;
             }
 
@@ -452,17 +460,18 @@ namespace EbiHakoniwa.Presentation
 
             }
 
+            if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-10,isPortrait ? -185 : -105);
             if (_statusPillRt != null)
                 _statusPillRt.anchoredPosition = new Vector2(-10f, isPortrait ? -102f : -64f);
 
             if (_guidanceBannerRt != null)
             {
                 _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -102f : -64f);
-                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 46f) : new Vector2(580f, 46f);
+                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 78f) : new Vector2(580f, 56f);
             }
 
             if (_toastText != null)
-                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -154f : -116f);
+                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -230f : -154f);
 
             if (_bottomBarRt != null)
             {
@@ -563,7 +572,7 @@ namespace EbiHakoniwa.Presentation
                 amount.font = VillageSkin.Display;
                 _stock[i] = amount;
             }
-            _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 129);
+            _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 100);
             _conditions.alignment = TextAnchor.MiddleCenter;
 
             foreach (int rate in new[] { 0, 1, 2, 4 })
@@ -803,92 +812,6 @@ namespace EbiHakoniwa.Presentation
                 $"{layer}{flowTags[_waterwayFlowDirIdx]} 木{_sim.WaterwayCost(_cameraCtrl.SelectedLayer)}";
         }
 
-        private void BuildUpgradeModal()
-        {
-            _upgradeModal = CreateCenteredModal("UpgradeModal", "種族別・共有強化ツリー（解放すると同種族全員を強化）", 700f, 470f, out Transform body);
-            var spRowGo = new GameObject("SpeciesTabs");
-            spRowGo.transform.SetParent(body, false);
-            var srt = spRowGo.AddComponent<RectTransform>();
-            srt.anchorMin = new Vector2(0f, 1f);
-            srt.anchorMax = new Vector2(1f, 1f);
-            srt.pivot = new Vector2(0.5f, 1f);
-            srt.sizeDelta = new Vector2(0f, 38f);
-            var hlg = spRowGo.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 4;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            _upgradeSpeciesRow = spRowGo.transform;
-
-            _upgradeContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -44f));
-            _upgradeModal.SetActive(false);
-        }
-
-        private void RefreshUpgradeContent()
-        {
-            if (_upgradeSpeciesRow == null || _upgradeContent == null) return;
-            for (int i = _upgradeSpeciesRow.childCount - 1; i >= 0; i--)
-                Destroy(_upgradeSpeciesRow.GetChild(i).gameObject);
-            for (int i = _upgradeContent.childCount - 1; i >= 0; i--)
-                Destroy(_upgradeContent.GetChild(i).gameObject);
-
-            foreach (var sp in _sim.Config.SpeciesOrder)
-            {
-                bool activeTab = sp.id == _selectedUpgradeSpecies;
-                var spCopy = sp;
-                var btn = CreateButton(_upgradeSpeciesRow, sp.name,
-                    activeTab ? new Color(0.54f, 0.36f, 0.72f) : new Color(0.22f, 0.27f, 0.35f),
-                    78, () =>
-                    {
-                        _selectedUpgradeSpecies = spCopy.id;
-                        RefreshUpgradeContent();
-                    }, 34f);
-                btn.GetComponentInChildren<Text>().fontSize = 11;
-            }
-
-            foreach (var node in _sim.Config.UpgradeOrder)
-            {
-                if (node.speciesId != _selectedUpgradeSpecies) continue;
-                bool unlocked = _sim.Upgrades.IsUnlocked(node.id);
-                bool canUnlock = _sim.Upgrades.CanUnlock(_sim, node.id, out string blockReason);
-
-                var row = CreatePanel(_upgradeContent, $"Upg_{node.id}",
-                    unlocked ? new Color(0.18f, 0.34f, 0.26f, 0.95f) : new Color(0.18f, 0.23f, 0.30f, 0.95f));
-                row.AddComponent<LayoutElement>().preferredHeight = 76f;
-                var hlg = row.AddComponent<HorizontalLayoutGroup>();
-                hlg.padding = new RectOffset(10, 10, 6, 6);
-                hlg.spacing = 8;
-                hlg.childControlWidth = true;
-                hlg.childControlHeight = true;
-
-                string costStr = FormatCost(node.costs);
-                string statusSub = unlocked ? "[解放済み — 種族全員に適用中]" : (canUnlock ? "[強化可能]" : $"[{blockReason}]");
-                var txt = CreateText(row.transform, "Info",
-                    $"Tier {node.tier}: {node.name}   費用: {costStr}\n{node.description}\n{statusSub}",
-                    13, Color.white, 480);
-                txt.GetComponent<LayoutElement>().flexibleWidth = 1f;
-
-                var nodeCopy = node;
-                if (!unlocked)
-                {
-                    CreateButton(row.transform, "強化する",
-                        canUnlock ? new Color(0.54f, 0.38f, 0.78f) : new Color(0.35f, 0.34f, 0.38f),
-                        105, () =>
-                        {
-                            if (_sim.Upgrades.TryUnlock(_sim, nodeCopy.id, out string reason))
-                            {
-                                ShowToast($"「{nodeCopy.name}」を解放！同種族全員が強化されました");
-                                RefreshUpgradeContent();
-                                RefreshTopBar();
-                            }
-                            else
-                            {
-                                ShowToast(reason);
-                            }
-                        });
-                }
-            }
-        }
-
         private void BuildAutomationModal()
         {
             _automationModal = CreateCenteredModal("AutomationModal", "自律役割（指揮官・交通・まま）と手動介入切替", 660f, 470f, out Transform body);
@@ -1056,6 +979,9 @@ namespace EbiHakoniwa.Presentation
 
             _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "3体 満85% 木24 3/20 1x", 12, Color.white, 190, 28f);
             _taskbarMiniText.font = VillageSkin.Display;
+            _taskbarMiniText.resizeTextForBestFit = true;
+            _taskbarMiniText.resizeTextMinSize = 12;
+            _taskbarMiniText.resizeTextMaxSize = 16;
             _taskbarMiniText.alignment = TextAnchor.MiddleCenter;
             _taskbarMiniText.horizontalOverflow = HorizontalWrapMode.Overflow;
             _taskbarMiniText.verticalOverflow = VerticalWrapMode.Truncate;
@@ -1133,13 +1059,14 @@ namespace EbiHakoniwa.Presentation
                     _buildConfirmBar.SetActive(true);
                     RefreshBuildConfirmLabel();
                     ShowToast($"{bDef.name}の配置位置をタップして確定してください");
-                }, 68f);
+                }, 96f);
                 Icon(btn.transform, _catalog.GetStaticSprite(def.assetId), 54).anchoredPosition = new Vector2(36,0);
                 var t = btn.GetComponentInChildren<Text>();
                 t.rectTransform.offsetMin = new Vector2(72,4);
                 t.rectTransform.offsetMax = new Vector2(-12,-4);
                 t.alignment = TextAnchor.MiddleLeft;
-                t.fontSize = 13;
+                t.font = UIFontHelper.GetJapaneseFont();
+                t.fontSize = 16;
             }
             _buildDrawer.SetActive(false);
         }
@@ -1212,7 +1139,7 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildFactoryModal()
         {
-            _factoryModal = CreateCenteredModal("FactoryModal", "えび生産工場 — 新たなえびを生産", 640f, 470f, out Transform body);
+            _factoryModal = CreateCenteredModal("FactoryModal", "えび生産工場 — 新たなえびを生産", 696f, 532f, out Transform body);
             _factoryQueueText = CreateText(body, "Queue", "生産予約: なし", 14, new Color(0.85f, 0.95f, 1f), 600, 26);
             var qrt = _factoryQueueText.GetComponent<RectTransform>();
             qrt.anchorMin = new Vector2(0f, 1f);
@@ -1226,7 +1153,7 @@ namespace EbiHakoniwa.Presentation
             cbrt.anchorMax = new Vector2(1f, 1f);
             cbrt.pivot = new Vector2(0f, 1f);
             cbrt.anchoredPosition = new Vector2(0f, -28f);
-            cbrt.sizeDelta = new Vector2(0f, 92f);
+            cbrt.sizeDelta = new Vector2(0f, 124f);
 
             _factoryCapBreakdownText = CreateText(capBg.transform, "PopCapBreakdown", "", 12, new Color(0.88f, 0.96f, 0.85f), 592, 86);
             _factoryCapBreakdownText.alignment = TextAnchor.UpperLeft;
@@ -1236,7 +1163,7 @@ namespace EbiHakoniwa.Presentation
             fcbRt.offsetMin = new Vector2(8f, 4f);
             fcbRt.offsetMax = new Vector2(-8f, -4f);
 
-            _factoryContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -126f));
+            _factoryContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -158f));
             _factoryModal.SetActive(false);
         }
 
@@ -1452,6 +1379,8 @@ namespace EbiHakoniwa.Presentation
             _sim.Shrimp.Count + _sim.Factory.Queue.Count >= _sim.GetCurrentSoftPopCap() &&
             _sim.Shrimp.Count + _sim.Factory.Queue.Count < 100;
 
+        private readonly List<Action> _refreshRecipes = new List<Action>();
+
         private void RefreshFactoryContent()
         {
             if (_factoryContent == null) return;
@@ -1459,7 +1388,7 @@ namespace EbiHakoniwa.Presentation
             for (int i = _factoryContent.childCount - 1; i >= 0; i--)
                 Destroy(_factoryContent.GetChild(i).gameObject);
 
-            BuildingInstance factory = _sim.Factory.FindBestActiveFactory(_sim);
+            _refreshRecipes.Clear();
 
             // Beginner guidance banner when housing capacity is full so players aren't stuck on specialist order
             int cap = _sim.GetTotalHousingCapacity();
@@ -1487,18 +1416,8 @@ namespace EbiHakoniwa.Presentation
             {
                 _sim.Config.Species.TryGetValue(recipe.speciesId, out var sp);
                 string spName = sp != null ? sp.name : recipe.speciesId;
-                string ingStr = "";
-                bool canAfford = true;
-                for (int i = 0; i < recipe.ingredients.Count; i++)
-                {
-                    var ing = recipe.ingredients[i];
-                    int held = _sim.GetTotalStock(ing.resourceId);
-                    if (held < ing.amount) canAfford = false;
-                    ingStr += $"{_sim.Config.GetResourceName(ing.resourceId)}:{held}/{ing.amount}  ";
-                }
-
                 var row = CreatePanel(_factoryContent, $"Rec_{recipe.speciesId}", new Color(0.18f, 0.23f, 0.30f, 0.95f));
-                row.AddComponent<LayoutElement>().preferredHeight = 68f;
+                row.AddComponent<LayoutElement>().preferredHeight = 170f;
                 var hlg = row.AddComponent<HorizontalLayoutGroup>();
                 hlg.padding = new RectOffset(8, 8, 6, 6);
                 hlg.spacing = 8;
@@ -1507,16 +1426,16 @@ namespace EbiHakoniwa.Presentation
 
                 hlg.childAlignment = TextAnchor.MiddleLeft;
                 hlg.childForceExpandHeight = false;
+                row.GetComponent<RectTransform>().sizeDelta = new Vector2(0,170);
                 var portrait = Icon(row.transform, _catalog.GetShrimpFrame(recipe.speciesId,IsoDirection.SE,ShrimpMotion.Idle,0), 56);
                 portrait.gameObject.AddComponent<LayoutElement>().preferredHeight = 56;
-                var info = CreateText(row.transform, "Info", $"{spName}　{recipe.productionTimeSec:F0}秒\n{ingStr}", 14, Color.white, invite ? 304 : 368);
-                info.font = VillageSkin.Display;
+                string shift = sp.id == "ebifly" ? "日勤／夜勤" : SimulationEngine.NightWorker(sp.id,1) ? "夜勤" : "日勤";
+                string details = $"<color=#ffe192><b>{spName}</b>　{shift}　{recipe.productionTimeSec:F0}秒</color>\n{sp.description}\n" +
+                    $"<color=#94efd6>基本　移動 {sp.moveSpeed:0.#}　作業 {sp.workSpeed:0.##}倍　運搬 {sp.carryCapacity*(_sim.StandardGrowth?2:1)}個</color>\n";
+                var info = CreateText(row.transform, "Info", "",16, Color.white, invite ? 365 : 430,156);
                 string targetSpecies = recipe.speciesId;
-                bool hasFactory = factory != null;
-                if (invite) canAfford &= _sim.GetTotalStock("sea_salt") >= SimulationEngine.InvitationCost &&
-                    _sim.GetTotalStock("wild_herb") >= SimulationEngine.InvitationCost;
                 string action = invite ? $"特別招致 ＋1枠\n海塩・薬草 各{SimulationEngine.InvitationCost}個" : "生産指示";
-                CreateButton(row.transform, action, canAfford && hasFactory ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), invite ? 176 : 110, () =>
+                var order = CreateButton(row.transform, action, new Color(0.24f, 0.60f, 0.38f), invite ? 176 : 110, () =>
                 {
                     string reason;
                     if (invite ? _sim.TryInvite(targetSpecies, out reason) :
@@ -1531,6 +1450,23 @@ namespace EbiHakoniwa.Presentation
                         ShowToast(reason);
                         RefreshFactoryContent();
                     }
+                },54);
+                _refreshRecipes.Add(() =>
+                {
+                    string stock = "";
+                    bool ready = _sim.Factory.FindBestActiveFactory(_sim) != null && (!invite ||
+                        (_sim.GetTotalStock("sea_salt") >= SimulationEngine.InvitationCost &&
+                         _sim.GetTotalStock("wild_herb") >= SimulationEngine.InvitationCost));
+                    foreach (var ing in recipe.ingredients)
+                    {
+                        int held = _sim.GetTotalStock(ing.resourceId);
+                        string amount = $"{_sim.Config.GetResourceName(ing.resourceId)} {held}/{ing.amount}";
+                        ready &= held >= ing.amount;
+                        stock += (held < ing.amount ? $"<color=#ffad98>{amount}</color>" : amount) + "  ";
+                    }
+                    info.text = details + stock;
+                    order.image.sprite = VillageSkin.Frame(ready ? VillageSkin.Finish.Mint : VillageSkin.Finish.Inset);
+                    order.GetComponentInChildren<Text>().color = ready ? new Color(.12f,.16f,.2f) : Color.white;
                 });
             }
             RefreshFactoryQueue();
@@ -1539,6 +1475,7 @@ namespace EbiHakoniwa.Presentation
         private void RefreshFactoryQueue()
         {
             if (_factoryQueueText == null || _sim == null) return;
+            foreach (var refresh in _refreshRecipes) refresh();
             int activeFactories = _sim.CountActiveBuildingsByDef("factory");
 
             if (_sim.Factory.Queue.Count == 0)
@@ -1569,7 +1506,7 @@ namespace EbiHakoniwa.Presentation
         {
             if (_resourceDetailText == null) return;
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("【倉庫在庫・生産流通サマリー】");
+            sb.AppendLine($"【倉庫在庫】　地上水路 {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}マス");
             foreach (var r in _sim.Config.ResourceOrder)
             {
                 int stock = _sim.GetTotalStock(r.id);
@@ -1583,6 +1520,10 @@ namespace EbiHakoniwa.Presentation
             sb.AppendLine("農地 → ころも麦 → 粉ひき小屋 → ころも粉（食料・えび生産）");
             sb.AppendLine("水源 → 原水 → 水加工施設 → ぷるぷる水（生活・えび生産）");
             sb.AppendLine("採石場/岩 → 原石 → 結晶精製所 → 生命結晶（えび生産）");
+            sb.AppendLine("\n【運搬中】");
+            foreach (var worker in _sim.Shrimp)
+                if (worker.IsCarrying)
+                    sb.AppendLine($"{worker.Name}　{_sim.Config.GetResourceName(worker.CarriedResourceId)} ×{worker.CarriedAmount}　{worker.StatusText}");
             _resourceDetailText.text = sb.ToString();
             _resourceDetailText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(340, _resourceDetailText.preferredHeight + 32));
         }
@@ -1622,7 +1563,7 @@ namespace EbiHakoniwa.Presentation
                 string spName = _sim.Config.Species.TryGetValue(agent.SpeciesId, out var sp) ? sp.name : agent.SpeciesId;
                 string favMark = agent.IsFavorite ? "★" : "";
                 Icon(row.transform, _catalog.GetShrimpFrame(agent.SpeciesId,IsoDirection.SE,ShrimpMotion.Idle,0), 40);
-                CreateText(row.transform, "Info", $"{favMark}{agent.Name}（{spName}）　{agent.StatusText}\n空腹 {agent.Hunger:F0}%　疲労 {agent.Fatigue:F0}%", 13, Color.white, 278);
+                CreateText(row.transform, "Info", $"{favMark}{agent.Name}（{spName}）\n{_sim.ShiftLabel(agent)}　{agent.StatusText}\n空腹 {agent.Hunger:F0}%　疲労 {agent.Fatigue:F0}%", 13, Color.white, 278);
                 int sid = agent.Id;
                 CreateButton(row.transform, "追跡", new Color(0.28f, 0.46f, 0.64f), 64, () =>
                 {
@@ -1726,6 +1667,10 @@ namespace EbiHakoniwa.Presentation
 
             sb.AppendLine();
             sb.AppendLine("【遊び方・操作】");
+            sb.AppendLine("左右回転（Q・E）で向きを変更。「建物透視」で裏側を確認できます。");
+            sb.AppendLine("追跡解除は F。建築・移設・水路の配置時も追跡を解除します。");
+            sb.AppendLine("日勤は朝から夕方、夜勤は夜に活動。仕事を終えてから家で眠ります。");
+            sb.AppendLine("画面上の資材を押すと、在庫と運搬中の荷物を確認できます。");
             sb.AppendLine("1. 工場で「指揮官えび」「ままえび」を生産すると自動で建築・増産を行います。");
             sb.AppendLine("2. 水路の上は高速移動！水路敷設や交通えびで渋滞を解消できます。");
             sb.AppendLine("3. ころも粉・食事/休憩/娯楽施設が整うほどえびの満足度が上がります。");
@@ -1881,14 +1826,15 @@ namespace EbiHakoniwa.Presentation
         private void RefreshTopBar()
         {
             if (_sim == null || _topSummaryText == null) return;
+            RefreshWorkHud();
             string speedLabel = _sim.SimSpeed <= 0f ? "停止" : $"{_sim.SimSpeed:F0}x";
             if (_statusPillRt != null)
                 _statusPillRt.GetComponentInChildren<Text>().text = _sim.GetNextColonyGoalSummary();
             string sky = $"{_sim.GetSeasonLabel()}・{_sim.GetTimeOfDayLabel()}/{_sim.GetWeatherLabel()}";
-            _topSummaryText.text = $"えび {_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}　定住枠 {_sim.GetCurrentSoftPopCap()}　満足 {_sim.AverageSatisfaction:F0}%\n{_sim.Day}日目　{sky}";
+            _topSummaryText.text =  $"えび{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}  枠{_sim.GetCurrentSoftPopCap()}  満足{_sim.AverageSatisfaction:F0}%\n{_sim.Day}日目　{sky}";
             for (int i=0; i<_stock.Length; i++)
                 _stock[i].text = _stock[i].name + "\n" + _sim.GetTotalStock(StockIds[i]);
-            _conditions.text = $"水路 {_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}　水質 {_sim.WaterFlow.AverageWaterQuality:F0}%\n知恵 {_sim.Ecosystem.DiscoveredCodex.Count}/12";
+            _conditions.text = $"水質 {_sim.WaterFlow.AverageWaterQuality:F0}%\n知恵 {_sim.Ecosystem.DiscoveredCodex.Count}/12";
             for (int i=0; i<_speedButtons.Count; i++)
             {
                 bool active = _sim.SimSpeed == (i == 3 ? 4 : i);
@@ -1964,7 +1910,7 @@ namespace EbiHakoniwa.Presentation
                     _inspectorPanel.SetActive(true);
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
                     string favBadge = s.IsFavorite ? "★" : "";
-                    _inspectorTitle.text = $"{favBadge}{s.Name} ({spName}・{s.GetPersonalityLabel()})";
+                    _inspectorTitle.text = $"{favBadge}{s.Name} ({spName}・{_sim.ShiftLabel(s)})";
                     string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
                     string friendText = "まだ募集中";
                     var bestFriend = s.GetBestFriend();
@@ -1995,7 +1941,7 @@ namespace EbiHakoniwa.Presentation
                     _inspectorBody.text =
                         $"性格特性: {s.GetPersonalityEffectSummary()}\n" +
                         $"仲良し: {friendText}\n" +
-                        $"状態: {s.StatusText}\n" +
+                        $"{s.GetPersonalityLabel()}　状態: {s.StatusText}\n" +
                         $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
                         $"所持品: {carry}\n" +
                         $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%{milestoneLine}{memLine}";
@@ -2012,7 +1958,7 @@ namespace EbiHakoniwa.Presentation
                         RefreshInspector();
                     });
                     bool following = _cameraCtrl.FollowShrimpId == s.Id;
-                    CreateButton(_inspectorActions, following ? "追跡中" : "追跡", following ? new Color(0.24f, 0.56f, 0.72f) : new Color(0.28f, 0.42f, 0.60f), 72, () =>
+                    CreateButton(_inspectorActions, following ? "解除" : "追跡", following ? new Color(0.24f, 0.56f, 0.72f) : new Color(0.28f, 0.42f, 0.60f), 72, () =>
                     {
                         if (_cameraCtrl.FollowShrimpId == s.Id) _cameraCtrl.ClearFollowShrimp();
                         else _cameraCtrl.SetFollowShrimp(s.Id);
@@ -2062,6 +2008,7 @@ namespace EbiHakoniwa.Presentation
                     string proposal = _sim.GetRenovationProposal(b);
                     if (proposal.Length > 0) extra += "\n" + proposal;
                     string description = b.Renovated && b.DefId == "house" ? $"潮風の長屋（定員{def.housingCapacity + 3}体）" : def.description;
+                    if (b.DefId=="house") description += $"　就寝中 {_sim.Shrimp.FindAll(a=>a.HomeBuildingId==b.InstanceId && _sim.SleepingAtHome(a)).Count}体";
                     _inspectorBody.text = $"{description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
 
                     bool renovate = proposal.Length > 0 && !b.Renovated && b.IsEnabled;
@@ -2274,7 +2221,7 @@ namespace EbiHakoniwa.Presentation
 
             var txt = go.AddComponent<Text>();
             txt.font = UIFontHelper.GetJapaneseFont();
-            txt.fontSize = fontSize;
+            txt.fontSize = Mathf.Max(16,fontSize);
             txt.color = color;
             txt.text = content;
             txt.alignment = TextAnchor.MiddleLeft;
@@ -2308,7 +2255,10 @@ namespace EbiHakoniwa.Presentation
             trt.offsetMax = new Vector2(-6f, -2f);
             var txt = tGo.AddComponent<Text>();
             txt.font = UIFontHelper.GetJapaneseFont();
-            txt.fontSize = 14;
+            txt.fontSize = 16;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 13;
+            txt.resizeTextMaxSize = 16;
             txt.color = Color.white;
             txt.alignment = TextAnchor.MiddleCenter;
             txt.text = label;

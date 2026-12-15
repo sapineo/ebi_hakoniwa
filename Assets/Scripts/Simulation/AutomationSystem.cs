@@ -37,7 +37,7 @@ namespace EbiHakoniwa.Simulation
             for (int i = 0; i < sim.Shrimp.Count; i++)
             {
                 var agent = sim.Shrimp[i];
-                if (agent.IsImmobilized) continue;
+                if (agent.IsImmobilized || sim.OffDuty(agent)) continue;
                 if (!sim.Config.Species.TryGetValue(agent.SpeciesId, out var spDef)) continue;
 
                 var role = spDef.ParsedRole;
@@ -176,6 +176,18 @@ namespace EbiHakoniwa.Simulation
             bool isUrgentBottleneck = pickDefId == "lumbermill" ||
                                       (pickDefId == "house" && housingCap <= sim.Shrimp.Count) ||
                                       (pickDefId == "water_purifier" && waterQual < 65f);
+            if (sim.StandardGrowth && !isUrgentBottleneck && lumbermills > 0 &&
+                sim.Config.Buildings.TryGetValue(pickDefId, out var planned))
+            {
+                int reserve = 10;
+                foreach (var item in planned.buildCost)
+                    if (item.resourceId == "lumber") reserve += item.amount;
+                if (lumberStock < reserve)
+                {
+                    LastCommanderNote = $"手動建築用の木材を確保中（{lumberStock}/{reserve}）";
+                    return;
+                }
+            }
             if (underConst >= (isUrgentBottleneck ? 3 : 2))
             {
                 LastCommanderNote = "建築現場の完了を待機中";

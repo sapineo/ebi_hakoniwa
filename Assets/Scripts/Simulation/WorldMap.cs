@@ -119,7 +119,13 @@ namespace EbiHakoniwa.Simulation
                         Waterways.HasWaterway(tx, ty, WaterwayLayer.Underground)) return false;
                 }
             }
-            return true;
+            bool Door(int x,int y) => InBounds(x,y) && (CanTraverse(x,y) ||
+                (ignoreBuildingId >= 0 && GetTile(x,y).OccupyingBuildingId == ignoreBuildingId));
+            for (int x=gx; x<gx+bw; x++)
+                if (Door(x,gy-1) || Door(x,gy+bh)) return true;
+            for (int y=gy; y<gy+bh; y++)
+                if (Door(gx-1,y) || Door(gx+bw,y)) return true;
+            return false;
         }
 
         public bool CanPlaceWaterway(int gx, int gy, WaterwayLayer layer = WaterwayLayer.Surface)

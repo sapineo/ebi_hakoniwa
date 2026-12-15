@@ -649,6 +649,25 @@ namespace EbiHakoniwa.Presentation
                 {
                     yield return new WaitForSecondsRealtime(.6f);
                     yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "overview.png"));
+                    foreach (string mode in new[] {"upgrades","factory","construction","tracking","normal"})
+                    {
+                        _ui.OpenCaptureView(mode);
+                        if (mode=="tracking") _cameraCtrl.SetFollowShrimp(Sim.Shrimp[0].Id);
+                        if (mode=="normal")
+                        {
+                            _cameraCtrl.EnterBuildMode("house");
+                            if (_cameraCtrl.FollowShrimpId >= 0) throw new System.InvalidOperationException("Placement retained follow target");
+                            _cameraCtrl.ExitBuildMode();
+                            _cameraCtrl.Rotate(1);
+                            _renderer.SeeThrough=true;
+                            for (int i=0;i<150;i++) Sim.Tick(.1f);
+                            _renderer.SyncVisuals();
+                        }
+                        yield return new WaitForSecondsRealtime(.45f);
+                        yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, mode+".png"));
+                    }
+                    _cameraCtrl.Rotate(-1);
+                    _renderer.SeeThrough=false;
                 }
                 Sim.TriggerCozyVillageEvent();
                 _ui.OpenCaptureView("taskbar");

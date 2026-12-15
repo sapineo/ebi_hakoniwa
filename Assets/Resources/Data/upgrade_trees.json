@@ -319,6 +319,272 @@
       "satisfactionBonus": 10.0,
       "autoCooldownReductionPct": 0.0,
       "congestionResistancePct": 40.0
+    },
+    {
+      "id": "ebifly_rest",
+      "speciesId": "ebifly",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "ebifly_t1_swim",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "commander_ebi_rest",
+      "speciesId": "commander_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "commander_t1_plan",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "traffic_ebi_rest",
+      "speciesId": "traffic_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "traffic_t1_canal",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "mama_ebi_rest",
+      "speciesId": "mama_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "mama_t1_care",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "sakuraebi_bag",
+      "speciesId": "sakuraebi",
+      "tier": 2,
+      "name": "小さな背負い袋",
+      "description": "村内の運搬量 +1",
+      "prerequisiteId": "sakura_t1_petal",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "carryCapacityBonus": 1
+    },
+    {
+      "id": "black_tiger_rest",
+      "speciesId": "black_tiger",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "btiger_t1_haul",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "kurumaebi_rest",
+      "speciesId": "kurumaebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "kuruma_t1_harvest",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "ise_ebi_rest",
+      "speciesId": "ise_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "ise_t1_royal",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "explorer_ebi_stride",
+      "speciesId": "explorer_ebi",
+      "tier": 1,
+      "name": "波乗り",
+      "description": "村内の移動速度 +15%",
+      "prerequisiteId": "",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 8
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 6
+        }
+      ],
+      "moveSpeedBonusPct": 15
+    },
+    {
+      "id": "explorer_ebi_pack",
+      "speciesId": "explorer_ebi",
+      "tier": 2,
+      "name": "船荷の整頓",
+      "description": "村内の運搬量 +2",
+      "prerequisiteId": "explorer_ebi_stride",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "carryCapacityBonus": 2
+    },
+    {
+      "id": "explorer_ebi_rest",
+      "speciesId": "explorer_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "explorer_ebi_stride",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
+    },
+    {
+      "id": "carrier_ebi_stride",
+      "speciesId": "carrier_ebi",
+      "tier": 1,
+      "name": "波乗り",
+      "description": "村内の移動速度 +15%",
+      "prerequisiteId": "",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 8
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 6
+        }
+      ],
+      "moveSpeedBonusPct": 15
+    },
+    {
+      "id": "carrier_ebi_pack",
+      "speciesId": "carrier_ebi",
+      "tier": 2,
+      "name": "船荷の整頓",
+      "description": "村内の運搬量 +2",
+      "prerequisiteId": "carrier_ebi_stride",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "carryCapacityBonus": 2
+    },
+    {
+      "id": "carrier_ebi_rest",
+      "speciesId": "carrier_ebi",
+      "tier": 2,
+      "name": "深呼吸",
+      "description": "スタミナ消費 -15%",
+      "prerequisiteId": "carrier_ebi_stride",
+      "costs": [
+        {
+          "resourceId": "lumber",
+          "amount": 16
+        },
+        {
+          "resourceId": "koromo_flour",
+          "amount": 12
+        }
+      ],
+      "staminaDrainReductionPct": 15
     }
   ]
 }

@@ -12,6 +12,92 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [Test]
+        public void Work_SealedTileCannotBeBuiltOnAndTrappedCarrierRecovers()
+        {
+            var sim=new SimulationEngine(_config,1001);
+            foreach(var delta in new[]{Vector2Int.left,Vector2Int.right,Vector2Int.up,Vector2Int.down})
+                Assert.NotNull(sim.PlaceBuildingImmediate("house",31+delta.x,31+delta.y,BuildingState.Active));
+            Assert.IsFalse(sim.Map.CanPlaceBuilding(31,31,1,1));
+            var a=sim.Shrimp[0];
+            a.GridPos=new Vector2(31,31);
+            a.Hunger=85;
+            a.CarriedResourceId="lumber";
+            a.CarriedAmount=2;
+            bool delivered=false;
+            sim.Delivered+=p=>delivered |= p.AgentId==a.Id && p.Resource=="lumber" && p.Count==2;
+            for(int i=0;i<300 && !delivered;i++) sim.Tick(.1f);
+            Assert.Less(a.Hunger,65);
+            Assert.IsTrue(delivered);
+        }
+
+        [Test]
+        public void VillageView_QuarterTurnsKeepTilePickingAndConnectionsAligned()
+        {
+            var view = new Presentation.VillageProjection(64,64);
+            var point = new Vector2(29.25f,34.75f);
+            var start = view.GridToWorld(point);
+            for (int i=0;i<4;i++)
+            {
+                Assert.AreEqual(point,view.WorldToGrid(view.GridToWorld(point)));
+                Assert.AreEqual(new Vector2Int(29,35),view.WorldToGridTile(view.GridToWorld(point)));
+                Assert.AreEqual(1<<i,view.Mask(1));
+                view.Rotate(1);
+            }
+            Assert.AreEqual(start,view.GridToWorld(point));
+            view.Rotate(-1);
+            Assert.AreEqual(IsoDirection.NW,view.Facing(IsoDirection.NE));
+        }
+
+        [Test]
+        public void VillageWork_BothShiftsDeliverAndSleepAtHome()
+        {
+            var sim=new SimulationEngine(_config,1001,useStagePace:true);
+            var workers=new HashSet<string>();
+            var sleepers=new HashSet<string>();
+            sim.Delivered+=p=>{
+                var agent=sim.GetShrimp(p.AgentId);
+                Assert.AreEqual(agent.CarriedAmount,p.Count);
+                Assert.Greater(p.Count,0);
+                if(!sim.OffDuty(agent)) workers.Add(sim.ShiftLabel(agent));
+            };
+            int start=sim.GetTotalStock("lumber");
+            for(int i=0;i<3600;i++)
+            {
+                sim.Tick(.1f);
+                foreach(var a in sim.Shrimp)
+                {
+                    if(!sim.SleepingAtHome(a) || !sim.OffDuty(a)) continue;
+                    Assert.IsFalse(a.IsCarrying);
+                    sleepers.Add(sim.ShiftLabel(a));
+                }
+            }
+            Assert.AreEqual(2,workers.Count,"deliveries across shifts");
+            Assert.AreEqual(2,sleepers.Count,"sleep across shifts");
+            Assert.Greater(sim.GetTotalStock("lumber"),start);
+            Assert.Greater(sim.Config.Recipes["mama_ebi"].ingredients[0].amount,
+                _config.Recipes["mama_ebi"].ingredients[0].amount);
+        }
+
+        [Test]
+        public void VillageUpgrades_EverySpeciesHasIndependentBranches()
+        {
+            foreach(var sp in _config.SpeciesOrder)
+            {
+                var sim=new SimulationEngine(_config,1001,useStagePace:true);
+                var wh=sim.Buildings.Find(b=>b.DefId=="warehouse");
+                foreach(var r in _config.ResourceOrder) wh.AddStored(r.id,200);
+                var root=_config.UpgradeOrder.Find(n=>n.speciesId==sp.id && n.tier==1);
+                Assert.NotNull(root,sp.id);
+                var branches=_config.UpgradeOrder.FindAll(n=>n.prerequisiteId==root.id);
+                Assert.AreEqual(2,branches.Count);
+                Assert.IsFalse(sim.Upgrades.CanUnlock(sim,branches[1].id,out _));
+                Assert.IsTrue(sim.Upgrades.TryUnlock(sim,root.id,out var reason),reason);
+                Assert.IsTrue(sim.Upgrades.TryUnlock(sim,branches[1].id,out reason),reason);
+                Assert.IsTrue(sim.Upgrades.CanUnlock(sim,branches[0].id,out reason),reason);
+            }
+        }
+
         [SetUp]
         public void SetUp()
         {

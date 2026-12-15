@@ -51,19 +51,36 @@ namespace EbiHakoniwa.Presentation
 
         public void CenterOnGrid(float gx, float gy, float orthoSize = -1f)
         {
-            Vector2 wp = IsoMath.GridToWorld(gx, gy);
+            Vector2 wp = _renderer.Projection.GridToWorld(gx, gy);
             _cam.transform.position = new Vector3(wp.x, wp.y, -10f);
             if (orthoSize > 0f)
                 _cam.orthographicSize = Mathf.Clamp(orthoSize, MinOrthoSize, MaxOrthoSize);
             ClampCameraToMap();
         }
 
+        public void Rotate(int delta)
+        {
+            var center = _renderer.Projection.WorldToGrid(_cam.transform.position);
+            _renderer.Rotate(delta);
+            CenterOnGrid(center.x,center.y);
+            if (IsBuildMode) UpdateBuildPreviewVisual();
+            if (IsWaterwayMode) UpdateWaterwayPreviewVisual();
+        }
+
+        private void ClearForPlacement()
+        {
+            ClearFollowShrimp();
+            _renderer.SelectedShrimpId = _renderer.SelectedBuildingId = -1;
+            OnSelectionCleared?.Invoke();
+        }
+
         public void EnterBuildMode(string buildingDefId)
         {
+            ClearForPlacement();
             ExitWaterwayMode();
             ActiveRelocateBuildingId = -1;
             ActiveBuildDefId = buildingDefId;
-            Vector2 centerGrid = IsoMath.WorldToGrid(_cam.transform.position);
+            Vector2 centerGrid = _renderer.Projection.WorldToGrid(_cam.transform.position);
             PreviewTile = new Vector2Int(
                 Mathf.Clamp(Mathf.RoundToInt(centerGrid.x), 2, _sim.Map.Width - 4),
                 Mathf.Clamp(Mathf.RoundToInt(centerGrid.y), 2, _sim.Map.Height - 4));
@@ -74,6 +91,7 @@ namespace EbiHakoniwa.Presentation
         {
             var b = _sim.GetBuilding(buildingId);
             if (b == null || b.State != BuildingState.Active) return;
+            ClearForPlacement();
             ExitWaterwayMode();
             ActiveRelocateBuildingId = buildingId;
             ActiveBuildDefId = b.DefId;
@@ -100,10 +118,11 @@ namespace EbiHakoniwa.Presentation
 
         public void EnterWaterwayMode(bool removeMode = false)
         {
+            ClearForPlacement();
             ExitBuildMode();
             IsWaterwayMode = true;
             IsWaterwayRemoveMode = removeMode;
-            Vector2 centerGrid = IsoMath.WorldToGrid(_cam.transform.position);
+            Vector2 centerGrid = _renderer.Projection.WorldToGrid(_cam.transform.position);
             PreviewTile = new Vector2Int(
                 Mathf.Clamp(Mathf.RoundToInt(centerGrid.x), 1, _sim.Map.Width - 2),
                 Mathf.Clamp(Mathf.RoundToInt(centerGrid.y), 1, _sim.Map.Height - 2));
@@ -131,6 +150,9 @@ namespace EbiHakoniwa.Presentation
         {
             if (_cam == null || _sim == null) return;
 
+            if (Input.GetKeyDown(KeyCode.Q)) Rotate(-1);
+            if (Input.GetKeyDown(KeyCode.E)) Rotate(1);
+            if (Input.GetKeyDown(KeyCode.F)) ClearFollowShrimp();
             HandleKeyboardPanAndZoom();
 
             if (Input.touchCount >= 2)
@@ -154,7 +176,7 @@ namespace EbiHakoniwa.Presentation
                 var target = _sim.GetShrimp(FollowShrimpId);
                 if (target != null)
                 {
-                    Vector2 wp = IsoMath.GridToWorld(target.GridPos);
+                    Vector2 wp = _renderer.Projection.GridToWorld(target.GridPos);
                     Vector3 cur = _cam.transform.position;
                     Vector3 next = Vector3.Lerp(cur, new Vector3(wp.x, wp.y, -10f), Mathf.Min(1f, Time.unscaledDeltaTime * 8f));
                     _cam.transform.position = next;
@@ -268,7 +290,7 @@ namespace EbiHakoniwa.Presentation
             {
                 // Desktop hover preview follows cursor
                 Vector3 wp = _cam.ScreenToWorldPoint(Input.mousePosition);
-                Vector2Int tile = IsoMath.WorldToGridTile(wp);
+                Vector2Int tile = _renderer.Projection.WorldToGridTile(wp);
                 if (tile != PreviewTile)
                 {
                     PreviewTile = IsBuildMode ? ClampBuildTile(tile) : ClampWaterwayTile(tile);
@@ -288,8 +310,8 @@ namespace EbiHakoniwa.Presentation
         private void HandleWorldTap(Vector2 screenPos)
         {
             Vector3 wp = _cam.ScreenToWorldPoint(screenPos);
-            Vector2 gridFloat = IsoMath.WorldToGrid(wp);
-            Vector2Int tile = IsoMath.WorldToGridTile(wp);
+            Vector2 gridFloat = _renderer.Projection.WorldToGrid(wp);
+            Vector2Int tile = _renderer.Projection.WorldToGridTile(wp);
 
             if (IsWaterwayMode)
             {
@@ -312,6 +334,7 @@ namespace EbiHakoniwa.Presentation
             float bestD2 = 0.85f * 0.85f;
             for (int i = 0; i < _sim.Shrimp.Count; i++)
             {
+                if (_sim.SleepingAtHome(_sim.Shrimp[i])) continue;
                 float d2 = (_sim.Shrimp[i].GridPos - gridFloat).sqrMagnitude;
                 if (d2 < bestD2)
                 {
