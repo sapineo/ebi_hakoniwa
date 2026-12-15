@@ -38,6 +38,17 @@ namespace EbiHakoniwa.Tests
                 EbiHakoniwa.Presentation.TaskbarOverlayController.WindowSize(w, h, preset, dock));
         }
 
+        [TestCase(-1920, 0, 1920, 1040, 1, -960, 820, 960, 220)]
+        [TestCase(1920, -200, 1280, 960, 2, 1920, 500, 1280, 260)]
+        [TestCase(48, 40, 1232, 680, 0, 740, 540, 540, 180)]
+        public void DockBounds_AnchorToSelectedMonitor(int x, int y, int w, int h, int preset,
+            int left, int top, int width, int height)
+        {
+            var work = new RectInt(x, y, w, h);
+            Assert.AreEqual(new RectInt(left, top, width, height),
+                EbiHakoniwa.Presentation.TaskbarOverlayController.DockBounds(work, preset));
+        }
+
         [Test]
         public void IsoMath_RoundTrip_AndSortingOrder()
         {

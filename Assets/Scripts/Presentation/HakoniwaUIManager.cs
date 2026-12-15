@@ -566,7 +566,6 @@ namespace EbiHakoniwa.Presentation
             _conditions = CreateText(_topResourcesText.transform,"Village", "", 13, new Color(.70f,1f,.89f), 129);
             _conditions.alignment = TextAnchor.MiddleCenter;
 
-            CreateButton(_topRow1, "資材", new Color(0.24f, 0.36f, 0.48f), 50, () => ToggleModal(_resourceModal));
             foreach (int rate in new[] { 0, 1, 2, 4 })
             {
                 _speedButtons.Add(CreateButton(_topRow1, rate == 0 ? "停止" : rate+"x", Color.blue,
@@ -1089,7 +1088,7 @@ namespace EbiHakoniwa.Presentation
             }, 28f);
             _autoLabel = btnAuto.GetComponentInChildren<Text>();
             _autoLabel.fontSize = 12;
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             CreateButton(bottomBar.transform, "幅", new Color(0.2f,.4f,.55f), 38,
                 () => _taskbar.CycleDockSize(), 28f);
 #endif
@@ -1731,7 +1730,8 @@ namespace EbiHakoniwa.Presentation
             sb.AppendLine("2. 水路の上は高速移動！水路敷設や交通えびで渋滞を解消できます。");
             sb.AppendLine("3. ころも粉・食事/休憩/娯楽施設が整うほどえびの満足度が上がります。");
             sb.AppendLine("ドラッグ・WASDで移動、ホイール・ピンチで拡縮できます。");
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR
+            sb.AppendLine("画面上の資材を押すと在庫と生産の詳細が開きます。");
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             sb.AppendLine("常駐中はえびを押して近況を表示。ホイールで住民を送り、「幅」でサイズを変更できます。");
 #endif
             _helpBodyText.text = sb.ToString();

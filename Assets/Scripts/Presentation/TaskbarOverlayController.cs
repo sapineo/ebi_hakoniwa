@@ -9,8 +9,7 @@ namespace EbiHakoniwa.Presentation
 {
     /// <summary>
     /// Manages toggling between full active window mode and compact Taskbar Dock Mode.
-    /// On standalone Windows, uses Win32 SPI_GETWORKAREA + SetWindowLong/SetWindowPos to dock
-    /// directly above the Windows Taskbar as a lightweight always-visible desktop colony widget.
+    /// Docks within the current monitor's work area and remembers the previous display mode.
     /// </summary>
     public class TaskbarOverlayController : MonoBehaviour
     {
@@ -31,12 +30,19 @@ namespace EbiHakoniwa.Presentation
             return new Vector2Int(Math.Min(w, width), Math.Min(h, height));
         }
 
+        public static RectInt DockBounds(RectInt work, int preset)
+        {
+            var size = WindowSize(work.width, work.height, preset, true);
+            return new RectInt(work.xMax - size.x, work.yMax - size.y, size.x, size.y);
+        }
+
         public void CycleDockSize()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             if (!IsTaskbarMode || !_hasSavedWindowState) return;
+            if (!TryGetWorkArea(_hwnd, out var work)) return;
             _preset = (_preset + 1) % 3;
-            ResizeDock(_hwnd);
+            ResizeDock(_hwnd, work);
 #endif
         }
 
@@ -71,14 +77,48 @@ namespace EbiHakoniwa.Presentation
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size;
+            public RECT Bounds, Work;
+            public uint Flags;
+        }
+
         [DllImport("user32.dll")]
-        private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out RECT pvParam, uint fWinIni);
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+        [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+        private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsZoomed(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+
+        private static bool TryGetWorkArea(IntPtr hwnd, out RectInt area)
+        {
+            var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            area = default;
+            if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info)) return false;
+            var r = info.Work;
+            area = new RectInt(r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top);
+            return area.width > 0 && area.height > 0;
+        }
 
         private const int GWL_STYLE = -16;
         private const int WS_CAPTION = 0x00C00000;
         private const int WS_THICKFRAME = 0x00040000;
         private const int WS_POPUP = unchecked((int)0x80000000);
-        private const uint SPI_GETWORKAREA = 0x0030;
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+        private const int SW_RESTORE = 9, SW_MAXIMIZE = 3;
+        private FullScreenMode _savedMode;
+        private bool _wasMaximized;
         private const uint SWP_FRAMECHANGED = 0x0020;
         private const uint SWP_SHOWWINDOW = 0x0040;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
@@ -103,16 +143,16 @@ namespace EbiHakoniwa.Presentation
             _nextSizeCheck = Time.unscaledTime + .4f;
         }
 
-        private void ResizeDock(IntPtr hwnd)
+        private void ResizeDock(IntPtr hwnd, RectInt work)
         {
-            if (!SystemParametersInfo(SPI_GETWORKAREA, 0, out RECT work, 0)) return;
-            var size = WindowSize(work.Right - work.Left, work.Bottom - work.Top, _preset, true);
+            var bounds = DockBounds(work, _preset);
+            var size = bounds.size;
             // Let Unity compute the client size from the original window style on every switch.
             SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
             Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
             int borderless = (_savedStyle & ~(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP;
             SetWindowLong(hwnd, GWL_STYLE, borderless);
-            SetWindowPos(hwnd, HWND_TOPMOST, work.Right - size.x, work.Bottom - size.y,
+            SetWindowPos(hwnd, HWND_TOPMOST, bounds.x, bounds.y,
                 size.x, size.y, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         }
 
@@ -138,47 +178,51 @@ namespace EbiHakoniwa.Presentation
         {
             if (IsTaskbarMode == enabled) return;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (applyOsWindowChange && enabled && ResolveWindowHandle() == IntPtr.Zero) return;
+            if (applyOsWindowChange && !ApplyWin32DockState(enabled)) return;
 #endif
             IsTaskbarMode = enabled;
             Application.targetFrameRate = enabled ? 24 : 60;
-
-            if (applyOsWindowChange)
-            {
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-                ApplyWin32DockState(enabled);
-#endif
-            }
 
             OnTaskbarModeChanged?.Invoke(IsTaskbarMode);
         }
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-        private void ApplyWin32DockState(bool dock)
+        private bool ApplyWin32DockState(bool dock)
         {
             IntPtr hwnd = ResolveWindowHandle();
-            if (hwnd == IntPtr.Zero) return;
+            if (hwnd == IntPtr.Zero) return false;
 
             if (dock)
             {
+                if (!TryGetWorkArea(hwnd, out var work)) return false;
+                _savedMode = Screen.fullScreenMode;
+                _wasMaximized = _savedMode == FullScreenMode.Windowed && IsZoomed(hwnd);
+                // Capture the normal bounds too, so unmaximizing after a round trip still works.
+                if (_wasMaximized) ShowWindow(hwnd, SW_RESTORE);
+                if (!GetWindowRect(hwnd, out _savedRect) || !GetClientRect(hwnd, out var client))
+                {
+                    if (_wasMaximized) ShowWindow(hwnd, SW_MAXIMIZE);
+                    return false;
+                }
                 _savedStyle = GetWindowLong(hwnd, GWL_STYLE);
-                GetWindowRect(hwnd, out _savedRect);
-                _savedResW = Mathf.Max(MinWidth, Screen.width);
-                _savedResH = Mathf.Max(MinHeight, Screen.height);
+                _savedResW = _savedMode == FullScreenMode.Windowed ? Mathf.Max(MinWidth, client.Right) : Screen.width;
+                _savedResH = _savedMode == FullScreenMode.Windowed ? Mathf.Max(MinHeight, client.Bottom) : Screen.height;
                 _hasSavedWindowState = true;
 
-                ResizeDock(hwnd);
+                ResizeDock(hwnd, work);
             }
             else if (_hasSavedWindowState)
             {
                 _hasSavedWindowState = false;
                 _nextSizeCheck = Time.unscaledTime + .4f;
                 SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
-                Screen.SetResolution(_savedResW, _savedResH, FullScreenMode.Windowed);
+                if (!_wasMaximized) Screen.SetResolution(_savedResW, _savedResH, _savedMode);
                 int w = Math.Max(MinWidth, _savedRect.Right - _savedRect.Left);
                 int h = Math.Max(MinHeight, _savedRect.Bottom - _savedRect.Top);
                 SetWindowPos(hwnd, HWND_NOTOPMOST, _savedRect.Left, _savedRect.Top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+                if (_wasMaximized) ShowWindow(hwnd, SW_MAXIMIZE);
             }
+            return true;
         }
 
         private void OnDestroy()

@@ -19,8 +19,8 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
   - 専門職えび（`commander_ebi` 指揮官えび / `traffic_ebi` 交通えび / `mama_ebi` ままえび）の早期生産レシピと自動行動、および各機能のプレイヤーON/OFF禁止トグル（`AutomationPolicy`）
   - 種族別・同種族全体共有の 3段階強化ツリー（`UpgradeTreeSystem` + `upgrade_trees.json`）
   - Windows タスクバー常駐コンパクトモード（`TaskbarOverlayController` + `TaskbarMiniHud`、常駐時24FPS省電力・開始直前のウィンドウ位置記録）
-  - Windows通常時は960×540以上。常駐は「幅」で960×220 → 作業領域全幅×260 → 540×180。幅変更後に枠と表示領域を確認し、「通常」またはEscで復帰。 `WindowSize_RespectsModeAndWorkArea` がサイズ計算を検証する。
-  - `DockVillage` は遠征中を除く住民を名札付きで表示する。表示位置は観察用で、シミュレーションの座標を変更しない。住民をクリックすると追跡、ホイールで表示対象の送り。常駐中は通常マップの描画・カメラ操作を休止する。
+  - Windows通常時は960×540以上。常駐は「幅」で960×220 → 作業領域全幅×260 → 540×180。幅変更後に枠と表示領域を確認し、「通常」またはEscで復帰。 `WindowSize_RespectsModeAndWorkArea` と `DockBounds_AnchorToSelectedMonitor` がサイズと位置を検証する。Windowsプレイヤーでのみ幅変更を表示。常駐はウィンドウのあるモニターの作業領域右下に配置し、復帰時に元の表示モードと最大化状態を戻す。
+  - `DockVillage` は遠征中を除く住民を名札付きで表示する。名札は各枠の中央に固定。表示位置は観察用で、シミュレーションの座標を変更しない。住民をクリックすると追跡、ホイールで表示対象の送り。常駐中は通常マップの描画・カメラ操作を休止する。
   - `VillageSkin` は共通のパネルとボタン枠を描画する。見出しとボタンは `Assets/Resources/Fonts/DotGothic16-Regular.ttf`（SIL OFL 1.1、同梱のOFL.txtを保持）、長文は既存の日本語フォントを使う。
   - バックグラウンド動作 (`Application.runInBackground = true`) ＋ 最大24時間適応オフライン進行・一時停止尊重・セーブ保護 (`SaveManager` v3 退避退護＋60秒自動保存)
 
@@ -32,7 +32,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常84件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常87件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -62,7 +62,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（通常84件＋長期2件）
+### EditMode 自動テスト（通常87件＋長期2件）
 
 通常プレイでは `GameBootstrap` から `useStagePace: true` を渡す。`stages.json` の `standard_30day` は `VillageProgress.cs` の成長曲線を使う。短時間の回帰テストと撮影は従来ペースで、設定名は `fast_verify`。通常実行で長期2件は明示実行専用として除外される。
 

@@ -175,15 +175,18 @@ namespace EbiHakoniwa.Presentation
                 float time = Time.unscaledTime + s.Id;
                 float bob = s.Motion == ShrimpMotion.Sleep ? 0 : Mathf.Sin(time*3)*3;
                 float span = Mathf.Min(w,slots*184);
-                float x = (w-span)*.5f + (i+.5f)*span/slots;
+                float center = Mathf.Round((w-span)*.5f + (i+.5f)*span/slots);
+                float x = center;
                 if (s.Motion == ShrimpMotion.Walk || s.Motion == ShrimpMotion.Carry)
-                    x += Mathf.Sin(time*1.5f)*10;
+                    x += Mathf.Sin(time*1.5f)*Mathf.Clamp((span/slots-86)*.5f,0,10);
                 var sprite = _catalog.GetShrimpFrame(s.SpeciesId,s.Facing,s.Motion,time);
                 Place(img,x,19+bob,Mathf.Min(h-20,s.Id == _focus ? 106 : 86),sprite);
                 var name = _names[i];
                 name.text = s.IsFavorite ? "★"+s.Name : s.Name;
                 name.color = s.Id == _focus ? new Color(1,.83f,.43f) : Color.white;
-                ((RectTransform)name.transform.parent).anchoredPosition = new Vector2(0,-5-bob);
+                // Counter both axes after Place rounds the sprite position to whole pixels.
+                ((RectTransform)name.transform.parent).anchoredPosition =
+                    new Vector2(center,14) - img.rectTransform.anchoredPosition;
             }
             return scrolled;
         }
