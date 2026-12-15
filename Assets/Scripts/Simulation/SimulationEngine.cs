@@ -2640,7 +2640,7 @@ namespace EbiHakoniwa.Simulation
 
             s.Motion = ShrimpMotion.Build;
             float mult = GetEffectiveWorkSpeed(s) / Math.Max(0.1f, DebugSettings.BuildTimeMultiplier);
-            b.BuildProgress += dt * mult;
+            b.BuildProgress += dt * mult * (1f + Upgrades.GetModifiers(s.SpeciesId).BuildSpeedBonusPct * .01f);
             if (b.BuildProgress >= b.BuildTimeSec)
             {
                 CompleteBuilding(b, def);

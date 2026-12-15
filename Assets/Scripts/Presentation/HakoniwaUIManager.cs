@@ -1139,7 +1139,8 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildFactoryModal()
         {
-            _factoryModal = CreateCenteredModal("FactoryModal", "えび生産工場 — 新たなえびを生産", 696f, 532f, out Transform body);
+            _factoryModal = CreateCenteredModal("FactoryModal", "えび生産工場 — 新たなえびを生産", 696f, 448f, out Transform body);
+            ((RectTransform)_factoryModal.transform).anchoredPosition = new Vector2(0,7);
             _factoryQueueText = CreateText(body, "Queue", "生産予約: なし", 14, new Color(0.85f, 0.95f, 1f), 600, 26);
             var qrt = _factoryQueueText.GetComponent<RectTransform>();
             qrt.anchorMin = new Vector2(0f, 1f);
@@ -1153,7 +1154,7 @@ namespace EbiHakoniwa.Presentation
             cbrt.anchorMax = new Vector2(1f, 1f);
             cbrt.pivot = new Vector2(0f, 1f);
             cbrt.anchoredPosition = new Vector2(0f, -28f);
-            cbrt.sizeDelta = new Vector2(0f, 124f);
+            cbrt.sizeDelta = new Vector2(0f, _sim.StandardGrowth ? 62f : 124f);
 
             _factoryCapBreakdownText = CreateText(capBg.transform, "PopCapBreakdown", "", 12, new Color(0.88f, 0.96f, 0.85f), 592, 86);
             _factoryCapBreakdownText.alignment = TextAnchor.UpperLeft;
@@ -1163,7 +1164,7 @@ namespace EbiHakoniwa.Presentation
             fcbRt.offsetMin = new Vector2(8f, 4f);
             fcbRt.offsetMax = new Vector2(-8f, -4f);
 
-            _factoryContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -158f));
+            _factoryContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, _sim.StandardGrowth ? -96f : -158f));
             _factoryModal.SetActive(false);
         }
 
@@ -1269,7 +1270,7 @@ namespace EbiHakoniwa.Presentation
             {
                 var sc = scales[i];
                 bool sel = sc == _expSelectedScale;
-                CreateButton(scaleRow.transform, ExpeditionSystem.GetScaleLabel(sc), sel ? new Color(0.24f, 0.58f, 0.40f) : new Color(0.22f, 0.28f, 0.36f), 140, () =>
+                CreateButton(scaleRow.transform, ExpeditionSystem.GetScaleLabel(sc, _sim.Upgrades.GetModifiers(_sim.GetShrimp(_expSelectedShrimpId)?.SpeciesId)), sel ? new Color(0.24f, 0.58f, 0.40f) : new Color(0.22f, 0.28f, 0.36f), 140, () =>
                 {
                     _expSelectedScale = sc;
                     RefreshExpeditionModal(true);
@@ -1491,7 +1492,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (_factoryCapBreakdownText != null)
-                _factoryCapBreakdownText.text = _sim.GetPopulationCapBreakdownText();
+                _factoryCapBreakdownText.text = _sim.StandardGrowth ? _sim.GrowthReport(compact:true) : _sim.GetPopulationCapBreakdownText();
         }
 
         private void BuildResourceModal()

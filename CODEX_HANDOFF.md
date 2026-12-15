@@ -6,6 +6,12 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 種族別分岐の調整（2026-12-16）
+
+- `upgrade_trees.json` の任意項目は本人の建築速度 `buildSpeedBonusPct`、遠征時間短縮率 `expeditionTimeReductionPct`、積載倍率の加算 `expeditionLoadBonus`、特産品追加数 `specialtyBonus`。省略時は0。既存の習得IDから効果を再集計するためセーブ移行不要。旧IDの末尾と効果名は一致しない場合がある。
+- 遠征時間は出発時に決定し、積載と特産品は帰還時に評価。村内の運搬強化とは独立。建築速度は個体の作業に適用し、オフラインのマクロ推計では個人差を扱わない。
+- 経済調整時は `buildings.json` と `factory_recipes.json` を基礎値とし、通常進行での最終値は `VillageWork.cs の WorkEconomy`（SimulationEngine の partial 定義）を通した `sim.Config` で照合する。試遊版は `Builds/RoleUpgrades` に出力。
+
 ## 試遊フィードバック対応（2026-12-16）
 
 - 通常プレイは `VillageWork.cs` でステージ用の建築・工場定義を複製し、費用・収量と勤務帯を適用。調整後の値は必ず `sim.Config` から取得する。セーブ形式は v3 のまま。既存の建築途中の施設は新しい必要数で判定。既存村には木材加工所を追加しない。

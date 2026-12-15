@@ -79,7 +79,9 @@ namespace EbiHakoniwa.Presentation
                 },76);
                 At(button,x,y);
                 button.GetComponentInChildren<Text>().rectTransform.offsetMin=new Vector2(46,3);
-                string art=n.carryCapacityBonus>0?"res_lumber":n.workSpeedBonusPct>0?"bldg_factory":
+                string art=n.expeditionTimeReductionPct>0 || n.expeditionLoadBonus>0?"bldg_expedition_port":
+                    n.specialtyBonus>0?"res_life_crystal":n.buildSpeedBonusPct>0?"bldg_house":
+                    n.carryCapacityBonus>0?"res_lumber":n.workSpeedBonusPct>0?"bldg_factory":
                     n.moveSpeedBonusPct>0?"tile_waterway_mask_05":n.staminaDrainReductionPct>0?"res_koromo_flour":"res_life_crystal";
                 Icon(button.transform,_catalog.GetStaticSprite(art),42).anchoredPosition=new Vector2(26,0);
             }

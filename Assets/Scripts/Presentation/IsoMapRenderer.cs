@@ -963,7 +963,7 @@ namespace EbiHakoniwa.Presentation
         private void SyncCarriedOverlay(ShrimpView sv, ShrimpAgent agent)
         {
             var bsr = sv.CarryItem;
-            if (!agent.IsCarrying)
+            if (!agent.IsCarrying || agent.ActivityState == ShrimpActivityState.Eating)
             {
                 if (bsr.enabled) bsr.enabled = false;
                 return;
@@ -1081,6 +1081,12 @@ namespace EbiHakoniwa.Presentation
             esr.sortingOrder = sv.Body.sortingOrder + 3;
         }
 
+        public Vector2 ResidentWorldPosition(ShrimpAgent s)
+        {
+            var home = _sim.SleepingAtHome(s) ? _sim.GetBuilding(s.HomeBuildingId) : null;
+            return Projection.GridToWorld(home != null ? home.FootprintCenterGrid : s.GridPos);
+        }
+
         private void SyncSelectionHighlight()
         {
             if (SelectedShrimpId >= 0)
@@ -1088,7 +1094,7 @@ namespace EbiHakoniwa.Presentation
                 var s = _sim.GetShrimp(SelectedShrimpId);
                 if (s != null)
                 {
-                    Vector2 wp = Projection.GridToWorld(s.GridPos);
+                    Vector2 wp = ResidentWorldPosition(s);
                     _selectionRing.gameObject.SetActive(true);
                     _selectionRing.transform.position = new Vector3(wp.x, wp.y, 0f);
                     _selectionRing.transform.localScale = new Vector3(0.6f, 0.6f, 1f);
@@ -1145,7 +1151,7 @@ namespace EbiHakoniwa.Presentation
                 }
                 lr.enabled = true;
                 lr.positionCount = remain + 1;
-                Vector2 wp0 = Projection.GridToWorld(s.GridPos);
+                Vector2 wp0 = ResidentWorldPosition(s);
                 lr.SetPosition(0, new Vector3(wp0.x, wp0.y, 0f));
                 for (int p = 0; p < remain; p++)
                 {

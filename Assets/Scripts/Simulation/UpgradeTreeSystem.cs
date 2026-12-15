@@ -139,6 +139,10 @@ namespace EbiHakoniwa.Simulation
                     mods.SatisfactionBonus += up.satisfactionBonus;
                     autoRedPct += up.autoCooldownReductionPct;
                     congPct += up.congestionResistancePct;
+                    mods.BuildSpeedBonusPct += up.buildSpeedBonusPct;
+                    mods.ExpeditionTimeReductionPct += up.expeditionTimeReductionPct;
+                    mods.ExpeditionLoadBonus += up.expeditionLoadBonus;
+                    mods.SpecialtyBonus += up.specialtyBonus;
                 }
 
                 mods.MoveSpeedMultiplier = 1f + movePct * 0.01f;

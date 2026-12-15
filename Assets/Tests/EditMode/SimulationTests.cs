@@ -12,6 +12,42 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [TestCase("explorer_ebi", 240, 12, 2)]
+        [TestCase("carrier_ebi", 300, 36, 3)]
+        public void RoleUpgrades_AffectVoyageAndReward(string species,int seconds,int water,int salt)
+        {
+            var sim = new SimulationEngine(_config,1001);
+            sim.Upgrades.RestoreUnlocked(new[]{species+"_stride",species+"_rest",species+"_pack"},_config);
+            Assert.NotNull(sim.PlaceBuildingImmediate("expedition_port",31,4,BuildingState.Active));
+            Assert.IsTrue(sim.TryPlaceWaterway(33,4,WaterwayLayer.Surface,out var reason),reason);
+            var agent = sim.CreateShrimp(species,new Vector2(32,31));
+            int originalWater = sim.GetTotalStock("purupuru_water");
+            int originalSalt = sim.GetTotalStock("sea_salt");
+            Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim,agent.Id,ExpeditionDirection.North,
+                ExpeditionScale.Short,out reason),reason);
+            Assert.AreEqual(seconds,sim.Expeditions.ActiveExpeditions[0].DurationSec);
+            sim.Expeditions.Tick(sim,seconds-1);
+            Assert.AreEqual(0,sim.Expeditions.CompletedExpeditionsCount);
+            sim.Expeditions.Tick(sim,1);
+            Assert.AreEqual(water,sim.GetTotalStock("purupuru_water")-originalWater);
+            Assert.AreEqual(salt,sim.GetTotalStock("sea_salt")-originalSalt);
+        }
+
+        [Test]
+        public void RoleUpgrades_CommanderBonusAppliesOnlyToBuilding()
+        {
+            var sim = new SimulationEngine(_config,1001);
+            var commander = sim.CreateShrimp("commander_ebi",new Vector2(31,31));
+            var site = sim.PlaceBuildingImmediate("house",31,30,BuildingState.UnderConstruction);
+            sim.Upgrades.RestoreUnlocked(new[]{"commander_t1_plan","commander_ebi_rest"},_config);
+            commander.ActivityState = ShrimpActivityState.Building;
+            commander.TargetBuildingId = site.InstanceId;
+            commander.RoleActionCooldown = 10;
+            sim.Tick(.1f);
+            Assert.AreEqual(sim.GetEffectiveWorkSpeed(commander)*.14f,site.BuildProgress,.0001f);
+            Assert.AreEqual(0,sim.Upgrades.GetModifiers("ebifly").BuildSpeedBonusPct);
+        }
+
         [Test]
         public void Work_SealedTileCannotBeBuiltOnAndTrappedCarrierRecovers()
         {

@@ -176,7 +176,7 @@ namespace EbiHakoniwa.Presentation
                 var target = _sim.GetShrimp(FollowShrimpId);
                 if (target != null)
                 {
-                    Vector2 wp = _renderer.Projection.GridToWorld(target.GridPos);
+                    Vector2 wp = _renderer.ResidentWorldPosition(target);
                     Vector3 cur = _cam.transform.position;
                     Vector3 next = Vector3.Lerp(cur, new Vector3(wp.x, wp.y, -10f), Mathf.Min(1f, Time.unscaledDeltaTime * 8f));
                     _cam.transform.position = next;

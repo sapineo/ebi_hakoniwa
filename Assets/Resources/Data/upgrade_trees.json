@@ -324,8 +324,8 @@
       "id": "ebifly_rest",
       "speciesId": "ebifly",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "ころも休憩",
+      "description": "体力消耗 -15%",
       "prerequisiteId": "ebifly_t1_swim",
       "costs": [
         {
@@ -343,8 +343,8 @@
       "id": "commander_ebi_rest",
       "speciesId": "commander_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "現場指揮",
+      "description": "指揮官本人の建築速度 +40%",
       "prerequisiteId": "commander_t1_plan",
       "costs": [
         {
@@ -352,18 +352,18 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "raw_stone",
+          "amount": 10
         }
       ],
-      "staminaDrainReductionPct": 15
+      "buildSpeedBonusPct": 40
     },
     {
       "id": "traffic_ebi_rest",
       "speciesId": "traffic_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "水門の先読み",
+      "description": "判断間隔 -15%・渋滞減速耐性 +20%",
       "prerequisiteId": "traffic_t1_canal",
       "costs": [
         {
@@ -371,18 +371,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "purupuru_water",
+          "amount": 18
         }
       ],
-      "staminaDrainReductionPct": 15
+      "autoCooldownReductionPct": 15,
+      "congestionResistancePct": 20
     },
     {
       "id": "mama_ebi_rest",
       "speciesId": "mama_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "お世話手帳",
+      "description": "判断間隔 -15%・体力消耗 -10%",
       "prerequisiteId": "mama_t1_care",
       "costs": [
         {
@@ -391,17 +392,18 @@
         },
         {
           "resourceId": "koromo_flour",
-          "amount": 12
+          "amount": 16
         }
       ],
-      "staminaDrainReductionPct": 15
+      "autoCooldownReductionPct": 15,
+      "staminaDrainReductionPct": 10
     },
     {
       "id": "sakuraebi_bag",
       "speciesId": "sakuraebi",
       "tier": 2,
-      "name": "小さな背負い袋",
-      "description": "村内の運搬量 +1",
+      "name": "花びら便",
+      "description": "村内の運搬量 +1・移動速度 +10%",
       "prerequisiteId": "sakura_t1_petal",
       "costs": [
         {
@@ -409,18 +411,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
+          "resourceId": "purupuru_water",
           "amount": 12
         }
       ],
-      "carryCapacityBonus": 1
+      "carryCapacityBonus": 1,
+      "moveSpeedBonusPct": 10
     },
     {
       "id": "black_tiger_rest",
       "speciesId": "black_tiger",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "夜の石積み",
+      "description": "本人の建築速度 +30%・村内の運搬量 +1",
       "prerequisiteId": "btiger_t1_haul",
       "costs": [
         {
@@ -428,18 +431,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "raw_stone",
+          "amount": 16
         }
       ],
-      "staminaDrainReductionPct": 15
+      "buildSpeedBonusPct": 30,
+      "carryCapacityBonus": 1
     },
     {
       "id": "kurumaebi_rest",
       "speciesId": "kurumaebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "早朝仕込み",
+      "description": "作業速度 +20%・体力消耗 -10%",
       "prerequisiteId": "kuruma_t1_harvest",
       "costs": [
         {
@@ -447,18 +451,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "koromo_wheat",
+          "amount": 15
         }
       ],
-      "staminaDrainReductionPct": 15
+      "workSpeedBonusPct": 20,
+      "staminaDrainReductionPct": 10
     },
     {
       "id": "ise_ebi_rest",
       "speciesId": "ise_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "大海老の背",
+      "description": "村内の運搬量 +3",
       "prerequisiteId": "ise_t1_royal",
       "costs": [
         {
@@ -466,17 +471,17 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "life_crystal",
+          "amount": 4
         }
       ],
-      "staminaDrainReductionPct": 15
+      "carryCapacityBonus": 3
     },
     {
       "id": "explorer_ebi_stride",
       "speciesId": "explorer_ebi",
       "tier": 1,
-      "name": "波乗り",
+      "name": "潮目読み",
       "description": "村内の移動速度 +15%",
       "prerequisiteId": "",
       "costs": [
@@ -485,7 +490,7 @@
           "amount": 8
         },
         {
-          "resourceId": "koromo_flour",
+          "resourceId": "purupuru_water",
           "amount": 6
         }
       ],
@@ -495,8 +500,8 @@
       "id": "explorer_ebi_pack",
       "speciesId": "explorer_ebi",
       "tier": 2,
-      "name": "船荷の整頓",
-      "description": "村内の運搬量 +2",
+      "name": "標本かご",
+      "description": "村内の運搬量 +2・帰還時に特産品 +1個",
       "prerequisiteId": "explorer_ebi_stride",
       "costs": [
         {
@@ -504,18 +509,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "wild_herb",
+          "amount": 2
         }
       ],
-      "carryCapacityBonus": 2
+      "carryCapacityBonus": 2,
+      "specialtyBonus": 1
     },
     {
       "id": "explorer_ebi_rest",
       "speciesId": "explorer_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "星読み航法",
+      "description": "次回出発から遠征時間 -20%",
       "prerequisiteId": "explorer_ebi_stride",
       "costs": [
         {
@@ -523,18 +529,18 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "sea_salt",
+          "amount": 2
         }
       ],
-      "staminaDrainReductionPct": 15
+      "expeditionTimeReductionPct": 20
     },
     {
       "id": "carrier_ebi_stride",
       "speciesId": "carrier_ebi",
       "tier": 1,
-      "name": "波乗り",
-      "description": "村内の移動速度 +15%",
+      "name": "荷運び歩法",
+      "description": "村内の移動速度 +15%・渋滞減速耐性 +10%",
       "prerequisiteId": "",
       "costs": [
         {
@@ -542,18 +548,19 @@
           "amount": 8
         },
         {
-          "resourceId": "koromo_flour",
+          "resourceId": "raw_stone",
           "amount": 6
         }
       ],
-      "moveSpeedBonusPct": 15
+      "moveSpeedBonusPct": 15,
+      "congestionResistancePct": 10
     },
     {
       "id": "carrier_ebi_pack",
       "speciesId": "carrier_ebi",
       "tier": 2,
-      "name": "船荷の整頓",
-      "description": "村内の運搬量 +2",
+      "name": "船倉の増設",
+      "description": "村内の運搬量 +2・遠征の積載倍率 +1",
       "prerequisiteId": "carrier_ebi_stride",
       "costs": [
         {
@@ -561,18 +568,19 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "sea_salt",
+          "amount": 3
         }
       ],
-      "carryCapacityBonus": 2
+      "carryCapacityBonus": 2,
+      "expeditionLoadBonus": 1
     },
     {
       "id": "carrier_ebi_rest",
       "speciesId": "carrier_ebi",
       "tier": 2,
-      "name": "深呼吸",
-      "description": "スタミナ消費 -15%",
+      "name": "長距離輸送",
+      "description": "体力消耗 -25%・渋滞減速耐性 +35%",
       "prerequisiteId": "carrier_ebi_stride",
       "costs": [
         {
@@ -580,11 +588,12 @@
           "amount": 16
         },
         {
-          "resourceId": "koromo_flour",
-          "amount": 12
+          "resourceId": "purupuru_water",
+          "amount": 16
         }
       ],
-      "staminaDrainReductionPct": 15
+      "staminaDrainReductionPct": 25,
+      "congestionResistancePct": 35
     }
   ]
 }

@@ -50,8 +50,16 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
-        public static string GetScaleLabel(ExpeditionScale scale)
+        public static float TravelSeconds(ExpeditionScale scale, SpeciesUpgradeModifiers mods) =>
+            GetScaleDurationSeconds(scale) * Math.Max(.25f, 1f - mods.ExpeditionTimeReductionPct / 100f);
+
+        public static string GetScaleLabel(ExpeditionScale scale, SpeciesUpgradeModifiers mods = default)
         {
+            if (mods.ExpeditionTimeReductionPct > 0)
+            {
+                string name = scale == ExpeditionScale.Short ? "近所" : scale == ExpeditionScale.Medium ? "近距離" : "中距離";
+                return $"{name} ({TravelSeconds(scale, mods)/60:0.#}分)";
+            }
             switch (scale)
             {
                 case ExpeditionScale.Medium: return "近距離 (30分)";
@@ -197,7 +205,7 @@ namespace EbiHakoniwa.Simulation
                 Direction = (int)direction,
                 Scale = (int)scale,
                 ElapsedSec = 0f,
-                DurationSec = GetScaleDurationSeconds(scale),
+                DurationSec = TravelSeconds(scale, sim.Upgrades.GetModifiers(s.SpeciesId)),
                 MidLetterSent = false,
                 IsThawedBonus = thawedBonus,
                 ResourceFocus = cleanFocus,
@@ -244,7 +252,8 @@ namespace EbiHakoniwa.Simulation
             int mult = exp.Scale == (int)ExpeditionScale.Long ? 3 : (exp.Scale == (int)ExpeditionScale.Medium ? 2 : 1);
             if (exp.IsThawedBonus) mult += 1;
             int carryMult = (s != null && sim.Config.Species.TryGetValue(s.SpeciesId, out var sp)) ? Math.Max(1, sp.carryCapacity / 2) : 1;
-            int gainFactor = mult * carryMult;
+            var mods = sim.Upgrades.GetModifiers(s?.SpeciesId);
+            int gainFactor = mult * (carryMult + mods.ExpeditionLoadBonus);
 
             int lumber = 0, stone = 0, flour = 0, water = 0, crystal = 0;
             switch (dir)
@@ -300,8 +309,9 @@ namespace EbiHakoniwa.Simulation
             if (crystal > 0) sim.AddToAnyWarehouse("life_crystal", crystal);
 
             string specialty = Specialty(dir);
-            sim.AddToAnyWarehouse(specialty, gainFactor);
-            var parts = new List<string>(6) { $"{sim.Config.GetResourceName(specialty)}+{gainFactor}" };
+            int specialtyCount = gainFactor + mods.SpecialtyBonus;
+            sim.AddToAnyWarehouse(specialty, specialtyCount);
+            var parts = new List<string>(6) { $"{sim.Config.GetResourceName(specialty)}+{specialtyCount}" };
             if (lumber > 0) parts.Add($"木材+{lumber}");
             if (stone > 0) parts.Add($"原石+{stone}");
             if (flour > 0) parts.Add($"ころも粉+{flour}");

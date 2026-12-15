@@ -292,6 +292,10 @@ namespace EbiHakoniwa.Simulation
         public float satisfactionBonus;
         public float autoCooldownReductionPct;
         public float congestionResistancePct;
+        public float buildSpeedBonusPct;
+        public float expeditionTimeReductionPct;
+        public int expeditionLoadBonus;
+        public int specialtyBonus;
     }
 
     [Serializable]
@@ -309,6 +313,10 @@ namespace EbiHakoniwa.Simulation
         public float SatisfactionBonus;
         public float AutoCooldownMultiplier;
         public float CongestionResistance;
+        public float BuildSpeedBonusPct;
+        public float ExpeditionTimeReductionPct;
+        public int ExpeditionLoadBonus;
+        public int SpecialtyBonus;
 
         public static SpeciesUpgradeModifiers Identity => new SpeciesUpgradeModifiers
         {
