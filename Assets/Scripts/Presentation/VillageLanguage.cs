@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using EbiHakoniwa.Simulation;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace EbiHakoniwa.Presentation
 {
     public partial class HakoniwaUIManager
     {
         const string LanguageKey = "Village.Language";
-        private static bool English;
+        private static bool English => VillageStrings.English;
+        private readonly List<(Text label,BuildingDef site)> _buildDescriptions = new();
         private bool _preview;
 
         private void SwitchLanguage()
@@ -17,38 +19,43 @@ namespace EbiHakoniwa.Presentation
                 ShowToast(English?"Finish placement before switching languages.":"配置を終了してから言語を変更してください");
                 return;
             }
-            English = !English;
+            VillageStrings.SetLanguage(!English);
             if (!_preview)
             {
                 PlayerPrefs.SetString(LanguageKey,English?"en":"ja");
                 PlayerPrefs.Save();
             }
-            _sim.Delivered-=RecordShipment;
-            _canvasScaler.gameObject.SetActive(false);
-            Destroy(_canvasScaler.gameObject);
-            _speedButtons.Clear();
-            _refreshRecipes.Clear();
-            _actionsKey=default;
-            _shipmentUntil=0;
-            BuildCanvas();
-            RefreshAllUI();
             ShowToast(English?"English preview • Some menus and story text are in Japanese.":"日本語に切り替えました");
         }
 
-        static readonly Dictionary<string,string> Labels = new Dictionary<string,string> {
-            {"保存","Save"},{"読込","Load"},{"停止","Ⅱ"},{"再開","Run"},{"常駐","Dock"},{"建築","Build"},
-            {"水路敷設","Canals"},{"生産工場","Hatchery"},{"強化ツリー","Skills"},{"自動管理","Auto"},
-            {"えび一覧","Shrimp"},{"かわら版","News"},{"ガイド","Guide"},{"閉じる","Close"},{"確定","Confirm"},
-            {"キャンセル","Cancel"},{"生産","Hatch"},{"生産指示","Hatch"},{"左回転 Q","Left Q"},{"右回転 E","Right E"},
-            {"追跡解除 F","Unfollow F"},{"追跡","Follow"},{"解除","Stop"},{"担当","Job"},{"ケア","Care"},
-            {"移設","Move"},{"撤去","Remove"},{"水門","Gate"},{"敷設","Place"},{"層切替","Layer"},{"水流","Flow"},
-            {"渋滞色","Traffic"},{"家を建てる","Build home"},{"改築","Upgrade"},{"通常","Return"},{"注目","Focus"},
-            {"えび生産工場 — 新たなえびを生産","Hatchery  /  Choose a shrimp"},
-            {"資材在庫・生産チェーン診断","Stock and production"},
-            {"建築メニュー（施設を選んでマップ上に配置）","Build  /  Select a building, then choose a tile"},
-            {"えび村かわら版","Village news"},{"遠征司令","Voyages"}
-        };
-        private static string Local(string key) => English && key!=null && Labels.TryGetValue(key,out var value)?value:key;
+        private void RefreshLanguage()
+        {
+            foreach (var binding in _safeAreaRoot.GetComponentsInChildren<VillageLabel>(true)) binding.Refresh();
+            foreach (var (label,site) in _buildDescriptions)
+                label.text = $"{SiteName(site)} ({site.width}x{site.height})  [{FormatCost(site.buildCost)}]\n{BuildingHelp(site)}";
+            var points = VillageStrings.Get("compass");
+            for (int i=0;i<4;i++) _directions[i].GetComponent<Text>().text=points[i].ToString();
+            _summaryKey = default;
+            _conditionsKey = (-1,-1);
+            _workKey = default;
+            _shipmentUntil = 0;
+            _shipment = null;
+            ApplyResponsiveLayout();
+            RefreshAllUI();
+            if (_helpModal.activeSelf) RefreshHelpModal();
+            if (_factoryModal.activeSelf) RefreshFactoryContent();
+            if (_resourceModal.activeSelf) RefreshResourceDetail();
+            if (_upgradeModal.activeSelf) RefreshUpgradeContent();
+            if (_jobModal.activeSelf && _sim.GetShrimp(_jobTarget) is ShrimpAgent target) OpenJobs(target);
+        }
+
+        private void OnDestroy()
+        {
+            VillageStrings.Changed -= RefreshLanguage;
+            if (_sim != null) _sim.Delivered -= RecordShipment;
+        }
+
+        private static string Local(string value) => VillageStrings.Key(value) is string key ? VillageStrings.Get(key) : value;
 
         private string ResourceName(string id) => !English ? _sim.Config.GetResourceName(id) : id switch {
             "raw_wood"=>"Logs","lumber"=>"Wood","raw_water"=>"Spring water","purupuru_water"=>"Water",

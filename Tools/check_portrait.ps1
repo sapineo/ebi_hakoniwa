@@ -13,7 +13,17 @@ $start = [DateTime]::UtcNow
 $argsList = "-screen-fullscreen 0 -screen-width 720 -screen-height 1280 -captureOffscreen -portraitHud -captureMilestone3Dir ""$dir"" -logFile ""$dir/portrait.log"""
 $process = Start-Process -FilePath (Resolve-Path -LiteralPath $Player).Path -ArgumentList $argsList -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode -ne 0) { throw "Capture failed ($($process.ExitCode))" }
-foreach ($name in "portrait.png","portrait-en.png") {
+$checks = Get-Item -LiteralPath (Join-Path $dir "rectangles.txt")
+if ($checks.LastWriteTimeUtc -lt $start) { throw "Stale rectangle report" }
+$report = Get-Content -LiteralPath $checks.FullName
+$names = foreach ($lang in "ja","en") {
+    $prefix = if ($lang -eq "ja") { "portrait" } else { "portrait-en" }
+    foreach ($mode in "normal","follow","factory","upgrades","construction","care","settings") {
+        if (!($report -match "^$lang $mode PASS ")) { throw "Missing rectangle check $lang/$mode" }
+        if ($mode -eq "normal") { "$prefix.png" } else { "$prefix-$mode.png" }
+    }
+}
+foreach ($name in $names) {
     $file = Get-Item -LiteralPath (Join-Path $dir $name)
     if ($file.LastWriteTimeUtc -lt $start) { throw "Stale capture $name" }
     $image = [Drawing.Bitmap]::new($file.FullName)

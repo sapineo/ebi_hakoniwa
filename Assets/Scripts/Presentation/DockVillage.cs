@@ -192,7 +192,7 @@ namespace EbiHakoniwa.Presentation
                     rect.anchorMin = rect.anchorMax = new Vector2(.5f,0);
                     rect.anchoredPosition = new Vector2(offset.x * img.rectTransform.sizeDelta.x, (offset.y + sprite.pivot.y / sprite.rect.height) * img.rectTransform.sizeDelta.y);
                     rect.sizeDelta = new Vector2(32,32);
-                    cargo.sprite = _catalog.GetStaticSprite("res_" + s.CarriedResourceId);
+                    cargo.sprite = _catalog.GetItem(s.CarriedResourceId);
                 }
                 var name = _names[i];
                 name.text = s.IsFavorite ? "★"+s.Name : s.Name;

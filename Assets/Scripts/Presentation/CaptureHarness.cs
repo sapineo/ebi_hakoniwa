@@ -35,7 +35,8 @@ namespace EbiHakoniwa.Presentation
 
         internal CaptureHarness() => ParseCaptureArgs();
         internal bool Enabled => _isCaptureMode;
-        internal bool StagePreview => OffscreenCapture && !string.IsNullOrEmpty(_captureMilestone3Dir);
+        private string _matureVillage;
+        internal bool StagePreview => _matureVillage != null || (OffscreenCapture && !string.IsNullOrEmpty(_captureMilestone3Dir));
         internal bool ManualTicks => Enabled && (_perfSuiteCsvPath != null || _captureScaleCompPath != null ||
             _captureStage1Dir != null || _captureMilestone3Dir != null || _captureShowcaseDir != null);
 
@@ -68,7 +69,8 @@ namespace EbiHakoniwa.Presentation
             string[] args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
             {
-                if (args[i] == "-captureScreenshot")
+                if (args[i] == "-matureVillage") _matureVillage = args[i+1];
+                else if (args[i] == "-captureScreenshot")
                 {
                     _captureScreenshotPath = args[i + 1];
                     _isCaptureMode = true;
@@ -548,12 +550,27 @@ namespace EbiHakoniwa.Presentation
                 {
                     if (Array.IndexOf(Environment.GetCommandLineArgs(), "-portraitHud") >= 0)
                     {
-                        Sim.BeginIntroduction();
-                        yield return new WaitForSecondsRealtime(.6f);
-                        yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"portrait.png"));
-                        _ui.OpenCaptureView("language");
-                        yield return new WaitForSecondsRealtime(.6f);
-                        yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"portrait-en.png"));
+                        var checks = new StringBuilder();
+                        foreach (string suffix in new[] { "", "-en" })
+                        {
+                            Sim.InitializeNewWorld(1001);
+                            _renderer.RefreshAfterWorldReset();
+                            _renderer.SyncVisuals();
+                            Sim.BeginIntroduction();
+                            if (suffix.Length > 0) _ui.OpenCaptureView("language");
+                            foreach (string mode in new[] {"normal","follow","factory","upgrades","construction","care","settings"})
+                            {
+                                _ui.OpenPortraitScenario(mode);
+                                yield return new WaitForSecondsRealtime(.35f);
+                                string result;
+                                try { result = _ui.CheckPortrait(mode); }
+                                catch (Exception e) { UnityEngine.Debug.LogException(e); Application.Quit(2); yield break; }
+                                checks.AppendLine((suffix==""?"ja":"en")+" "+result);
+                                string file = "portrait"+suffix+(mode=="normal"?"":"-"+mode)+".png";
+                                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,file));
+                            }
+                        }
+                        File.WriteAllText(Path.Combine(_captureMilestone3Dir,"rectangles.txt"),checks.ToString());
                         Application.Quit();
                         yield break;
                     }
@@ -701,7 +718,8 @@ namespace EbiHakoniwa.Presentation
             if (_captureTriggered) yield break;
             _captureTriggered = true;
 
-            bool live = Array.IndexOf(Environment.GetCommandLineArgs(), "-live100") >= 0;
+            bool mature = _matureVillage != null;
+            bool live = mature || Array.IndexOf(Environment.GetCommandLineArgs(), "-live100") >= 0;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             if (live && Array.IndexOf(Environment.GetCommandLineArgs(), "-afterDock") >= 0)
             {
@@ -713,16 +731,24 @@ namespace EbiHakoniwa.Presentation
                 yield return new WaitForSecondsRealtime(1);
             }
 #endif
+            if (mature) Application.targetFrameRate = -1;
             int[] populations = live ? new[] { 100 } : new[] { 3, 10, 30, 50, 100, 300, 500 };
             var sb = new StringBuilder();
-            sb.AppendLine("population,avg_fps,avg_frame_ms,avg_sim_ms,avg_path_ms,managed_mem_mb,gc_gen0_delta,visible_shrimp,offscreen_shrimp");
+            sb.AppendLine("population,avg_fps,avg_frame_ms,avg_sim_ms,avg_path_ms,managed_mem_mb,gc_gen0_delta,visible_shrimp,offscreen_shrimp,buildings,surface_tiles,frame_limit,frames,p99_ms,max_ms");
 
             _cameraCtrl.CenterOnGrid(31.5f, 31.0f, 4.5f);
 
             foreach (int pop in populations)
             {
                 Sim.InitializeNewWorld(1001);
-                Sim.SetPopulationForBenchmark(pop);
+                if (mature)
+                {
+                    Sim.RestoreFromSaveData(JsonUtility.FromJson<SaveDataV1>(File.ReadAllText(_matureVillage)));
+                    if (Sim.Shrimp.Count != 100 || Sim.Buildings.Count < 80 || Sim.Map.Waterways.CountActiveWaterways() == 0)
+                        throw new InvalidDataException("Expected 100 shrimp, 80+ buildings and connected canals.");
+                    _ui.PrepareMatureCapture();
+                }
+                else Sim.SetPopulationForBenchmark(pop);
                 // Spread agents across visible + wider map so culling behavior is realistic
                 for (int i = 0; i < Sim.Shrimp.Count; i++)
                 {
@@ -738,31 +764,36 @@ namespace EbiHakoniwa.Presentation
 
                 if (live) _cameraCtrl.CenterOnGrid(31.5f, 31f, 13);
 
-                // Warmup 10 frames
-                for (int w = 0; w < 10; w++)
+                // Prime the frame and UI caches before sampling.
+                for (int w = 0; w < (mature ? 90 : 10); w++)
                 {
                     Sim.Tick(GameBootstrap.FixedSimStep);
                     _renderer.SyncVisuals();
                     yield return null;
                 }
 
+                var times = new double[mature ? 65536 : 360];
+                double previous = 0;
                 int gcBefore = GC.CollectionCount(0);
                 double sumFrameMs = 0.0;
                 double sumSimMs = 0.0;
                 double sumPathMs = 0.0;
                 long sumVis = 0;
                 long sumOff = 0;
-                int measuredFrames = live ? 360 : 90;
+                int measuredFrames = mature ? 0 : live ? 360 : 90;
                 float accumulator = 0;
                 var wallClock = Stopwatch.StartNew();
-                for (int f = 0; f < measuredFrames; f++)
+                for (int f = 0; mature ? wallClock.Elapsed.TotalSeconds < 10 : f < measuredFrames; f++)
                 {
+                    if (mature) measuredFrames++;
                     _tickWatch.Restart();
+                    bool advanced = !live;
                     if (live)
                     {
                         accumulator += Mathf.Min(.1f,Time.unscaledDeltaTime);
                         if (accumulator >= GameBootstrap.FixedSimStep)
                         {
+                            advanced = true;
                             _renderer.SnapshotResidents();
                             Sim.Tick(GameBootstrap.FixedSimStep);
                             accumulator -= GameBootstrap.FixedSimStep;
@@ -771,10 +802,13 @@ namespace EbiHakoniwa.Presentation
                     else Sim.Tick(GameBootstrap.FixedSimStep);
                     _tickWatch.Stop();
                     sumSimMs += _tickWatch.Elapsed.TotalMilliseconds;
-                    sumPathMs += Sim.Pathfinder.LastSearchMs;
+                    if (advanced) sumPathMs += Sim.Pathfinder.LastSearchMs;
 
                     _renderer.SyncVisuals(live ? accumulator / GameBootstrap.FixedSimStep : 1);
                     yield return null;
+                    double now = wallClock.Elapsed.TotalMilliseconds;
+                    if (f < times.Length) times[f] = now - previous;
+                    previous = now;
 
                     sumFrameMs += Time.unscaledDeltaTime * 1000.0;
                     sumVis += _renderer.VisibleShrimpCount;
@@ -788,6 +822,8 @@ namespace EbiHakoniwa.Presentation
                     sumFrameMs = wallClock.Elapsed.TotalMilliseconds;
                     yield return SaveFramePng(Path.ChangeExtension(_perfSuiteCsvPath,"png"));
                 }
+                int samples = Math.Min(measuredFrames, times.Length);
+                Array.Sort(times,0,samples);
                 double avgFrameMs = sumFrameMs / measuredFrames;
                 double avgFps = avgFrameMs > 0.01 ? 1000.0 / avgFrameMs : 0.0;
                 double avgSimMs = sumSimMs / measuredFrames;
@@ -798,8 +834,9 @@ namespace EbiHakoniwa.Presentation
 
                 sb.AppendLine(string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6},{7:F1},{8:F1}",
-                    pop, avgFps, avgFrameMs, avgSimMs, avgPathMs, memMb, gcDelta, avgVis, avgOff));
+                    "{0},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6},{7:F1},{8:F1},{9},{10},{11},{12},{13:F3},{14:F3}",
+                    pop, avgFps, avgFrameMs, avgSimMs, avgPathMs, memMb, gcDelta, avgVis, avgOff, Sim.Buildings.Count,
+                    Sim.Map.Waterways.CountActiveWaterways(), Application.targetFrameRate, measuredFrames, times[(int)Math.Ceiling(samples*.99)-1], times[samples-1]));
             }
 
             string dir = Path.GetDirectoryName(_perfSuiteCsvPath);

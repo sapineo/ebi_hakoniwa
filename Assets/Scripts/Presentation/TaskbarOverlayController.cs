@@ -47,11 +47,8 @@ namespace EbiHakoniwa.Presentation
             {
                 var size = WindowSize(PlayerPrefs.GetInt(Pref+"Width",1280), PlayerPrefs.GetInt(Pref+"Height",720),0,false);
                 var mode = restore ? (FullScreenMode)PlayerPrefs.GetInt(Pref+"Mode",(int)FullScreenMode.Windowed) : FullScreenMode.Windowed;
-                Screen.SetResolution(size.x,size.y,mode);
                 _nextSizeCheck = Time.unscaledTime + 1f;
-                StartCoroutine(VerifyStartupSize(size, mode));
-                PlayerPrefs.SetInt(Pref+"Docked",0);
-                PlayerPrefs.Save();
+                StartCoroutine(VerifyStartupSize(size, mode, restore && PlayerPrefs.GetInt(Pref+"Maximized",0) == 1));
             }
 #endif
         }
@@ -159,14 +156,44 @@ namespace EbiHakoniwa.Presentation
         private bool _skipMinimum;
         private string Pref => _capture ? "Window.Probe." : "Window.";
 
-        private System.Collections.IEnumerator VerifyStartupSize(Vector2Int size, FullScreenMode mode)
+        private System.Collections.IEnumerator VerifyStartupSize(Vector2Int size, FullScreenMode mode, bool maximize)
         {
-            // The native player can still apply its persisted resolution after Awake.
+            // Unity applies the last client size during the first frame. Reveal only the restored window.
+            _restoring = true;
+            var hwnd = ResolveWindowHandle();
+            if (hwnd != IntPtr.Zero) ShowWindow(hwnd, 0);
             yield return null;
-            yield return null;
-            if (!_quitting && !IsTaskbarMode && (Screen.width != size.x || Screen.height != size.y || Screen.fullScreenMode != mode))
-                Screen.SetResolution(size.x,size.y,mode);
+            if (hwnd == IntPtr.Zero) hwnd = ResolveWindowHandle();
+            if (hwnd != IntPtr.Zero) ShowWindow(hwnd, 0);
+            Screen.SetResolution(size.x, size.y, mode);
+            for (int n=0;n<10;n++)
+            {
+                yield return null;
+                if (Screen.width == size.x && Screen.height == size.y && Screen.fullScreenMode == mode) break;
+                if (hwnd != IntPtr.Zero) ShowWindow(hwnd,0);
+            }
+            _restoring = false;
+            if (_quitting) yield break;
+            if (hwnd != IntPtr.Zero)
+            {
+                if (mode == FullScreenMode.Windowed && PlayerPrefs.GetInt(Pref+"Docked",0) != 0)
+                {
+                    int x = PlayerPrefs.GetInt(Pref+"Left",0);
+                    int y = PlayerPrefs.GetInt(Pref+"Top",0);
+                    if (MonitorFromPoint(new POINT { X=x+48,Y=y+48 },0) != IntPtr.Zero)
+                        SetWindowPos(hwnd,HWND_NOTOPMOST,x,y,0,0,0x0001 | 0x0010);
+                }
+                ShowWindow(hwnd, maximize ? SW_MAXIMIZE : 8);
+            }
+            PlayerPrefs.SetInt(Pref+"Docked",0);
+            PlayerPrefs.Save();
         }
+
+        private bool _restoring;
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X,Y; }
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromPoint(POINT point,uint flags);
 
         private void OnApplicationQuit()
         {
@@ -178,7 +205,7 @@ namespace EbiHakoniwa.Presentation
 
         private void LateUpdate()
         {
-            if (_quitting) return;
+            if (_quitting || _restoring) return;
             if (_settleFrames > 0)
             {
                 _settleFrames--;
@@ -240,10 +267,10 @@ namespace EbiHakoniwa.Presentation
         {
             if (IsTaskbarMode == enabled) return;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            if (applyOsWindowChange && !ApplyWin32DockState(enabled)) return;
+            if (applyOsWindowChange && (_restoring || !ApplyWin32DockState(enabled))) return;
 #endif
             IsTaskbarMode = enabled;
-            Application.targetFrameRate = enabled ? 24 : 60;
+            Application.targetFrameRate = enabled ? 24 : VillageSettings.FrameLimit;
 
             OnTaskbarModeChanged?.Invoke(IsTaskbarMode);
         }
@@ -280,6 +307,9 @@ namespace EbiHakoniwa.Presentation
                 PlayerPrefs.SetInt(Pref+"Width", _savedResW);
                 PlayerPrefs.SetInt(Pref+"Height", _savedResH);
                 PlayerPrefs.SetInt(Pref+"Mode", (int)_savedMode);
+                PlayerPrefs.SetInt(Pref+"Maximized",_wasMaximized ? 1 : 0);
+                PlayerPrefs.SetInt(Pref+"Left",_savedRect.Left);
+                PlayerPrefs.SetInt(Pref+"Top",_savedRect.Top);
                 PlayerPrefs.SetInt(Pref+"Docked", 1);
                 PlayerPrefs.Save();
 

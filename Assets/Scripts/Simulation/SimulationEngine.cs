@@ -1626,22 +1626,22 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.Wandering:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Idle;
                         s.IdleWaitTimer = 0.6f;
                         s.StatusText = "周囲を観察中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.MovingToGatherNode:
-                    UpdateMovement(s, dt, s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, s.IsCarrying ? ShrimpMotion.Carry : ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.GatheringNode;
                         s.ActionTimer = 1.6f / GetEffectiveWorkSpeed(s);
                         s.Motion = ShrimpMotion.Gather;
                         s.StatusText = "資源を採集中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.GatheringNode:
@@ -1652,20 +1652,20 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.MovingToPickup:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () => FinishPickup(s));
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk)) FinishPickup(s);
                     break;
 
                 case ShrimpActivityState.MovingToDeliver:
-                    UpdateMovement(s, dt, ShrimpMotion.Carry, () => FinishDelivery(s));
+                    if (ReachedDestination(s, dt, ShrimpMotion.Carry)) FinishDelivery(s);
                     break;
 
                 case ShrimpActivityState.MovingToBuildSite:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Building;
                         s.Motion = ShrimpMotion.Build;
                         s.StatusText = "建築作業中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.Building:
@@ -1673,12 +1673,12 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.MovingToProcess:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Processing;
                         s.Motion = ShrimpMotion.Build;
                         s.StatusText = "施設で加工作業中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.Processing:
@@ -1686,13 +1686,13 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.MovingToEat:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Eating;
                         s.ActionTimer = 1.8f;
                         s.Motion = ShrimpMotion.Eat;
                         s.StatusText = "食事中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.Eating:
@@ -1703,13 +1703,13 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.MovingToSleep:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Sleeping;
                         s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 3.25f : 2.6f;
                         s.Motion = ShrimpMotion.Sleep;
-                        s.StatusText = SleepingAtHome(s) ? ShiftLabel(s)+"・自宅で睡眠中" : "睡眠・休憩中";
-                    });
+                        s.StatusText = SleepingAtHome(s) ? (NightWorker(s.SpeciesId,s.Id) ? "夜勤・自宅で睡眠中" : "日勤・自宅で睡眠中") : "睡眠・休憩中";
+                    }
                     break;
 
                 case ShrimpActivityState.Sleeping:
@@ -1717,7 +1717,7 @@ namespace EbiHakoniwa.Simulation
                     if (SleepingAtHome(s) && OffDuty(s) && s.Hunger < 80f &&
                         GetBuilding(s.HomeBuildingId)?.IsEnabled == true)
                     {
-                        s.StatusText = ShiftLabel(s)+"・自宅で睡眠中";
+                        s.StatusText = (NightWorker(s.SpeciesId,s.Id) ? "夜勤・自宅で睡眠中" : "日勤・自宅で睡眠中");
                         s.Fatigue = Mathf.Max(0f,s.Fatigue-dt*4);
                         s.Stamina = Mathf.Min(100f,s.Stamina+dt*4);
                         s.ActionTimer = .1f;
@@ -1759,7 +1759,7 @@ namespace EbiHakoniwa.Simulation
                     break;
 
                 case ShrimpActivityState.MovingToRecreation:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk))
                     {
                         s.ActivityState = ShrimpActivityState.Recreating;
                         s.CurrentSocialKind = SocialActivityKind.FacilityRecreation;
@@ -1767,11 +1767,11 @@ namespace EbiHakoniwa.Simulation
                         s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 2.75f : 2.2f;
                         s.Motion = ShrimpMotion.Idle;
                         s.StatusText = "娯楽施設で交流中";
-                    });
+                    }
                     break;
 
                 case ShrimpActivityState.MovingToSocial:
-                    UpdateMovement(s, dt, ShrimpMotion.Walk, () => OnArrivedAtSocialTarget(s));
+                    if (ReachedDestination(s, dt, ShrimpMotion.Walk)) OnArrivedAtSocialTarget(s);
                     break;
 
                 case ShrimpActivityState.Recreating:
@@ -1895,12 +1895,11 @@ namespace EbiHakoniwa.Simulation
             s.StatusText = reason;
         }
 
-        private void UpdateMovement(ShrimpAgent s, float dt, ShrimpMotion moveMotion, Action onArrived)
+        private bool ReachedDestination(ShrimpAgent s, float dt, ShrimpMotion moveMotion)
         {
             if (s.Path.Count == 0 || s.PathIndex >= s.Path.Count)
             {
-                onArrived();
-                return;
+                return true;
             }
 
             s.Motion = moveMotion;
@@ -1923,8 +1922,7 @@ namespace EbiHakoniwa.Simulation
                     s.StuckTimer = 0f;
                     if (s.PathIndex >= s.Path.Count)
                     {
-                        onArrived();
-                        return;
+                        return true;
                     }
                 }
                 else
@@ -1939,9 +1937,10 @@ namespace EbiHakoniwa.Simulation
                         // Guard against infinite oscillation or stale targets
                         ResetToIdle(s, "経路再計算");
                     }
-                    return;
+                    return false;
                 }
             }
+            return false;
         }
 
         private void DecideNextAction(ShrimpAgent s)
@@ -3075,16 +3074,20 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        private readonly List<(TerrainType t, int score)> _gatherPriorities = new(3);
+
         private bool TryDispatchNaturalGather(ShrimpAgent s, bool woodOnly = false)
         {
             if (!Pathfinder.HasBudget) return false;
 
-            TerrainType[] order = woodOnly ? new[] { TerrainType.Forest } : ChooseGatherPriority();
+            _gatherPriorities.Clear();
+            if (woodOnly) _gatherPriorities.Add((TerrainType.Forest,0));
+            else ChooseGatherPriority();
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
 
-            for (int p = 0; p < order.Length; p++)
+            for (int p = 0; p < _gatherPriorities.Count; p++)
             {
-                TerrainType targetTerrain = order[p];
+                TerrainType targetTerrain = _gatherPriorities[p].t;
                 var nodes = Map.GetNodesForTerrain(targetTerrain);
                 if (nodes == null || nodes.Count == 0) continue;
 
@@ -3137,7 +3140,7 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
-        private TerrainType[] ChooseGatherPriority()
+        private void ChooseGatherPriority()
         {
             // Prioritize raw materials directly required by pending construction sites (both stone and lumber)
             int neededStoneConst = 0;
@@ -3162,7 +3165,7 @@ namespace EbiHakoniwa.Simulation
             int waterScore = GetTotalStock("raw_water") + GetTotalStock("purupuru_water");
             int stoneScore = GetTotalStock("raw_stone") + GetTotalStock("life_crystal") * 3 - neededStoneConst * 4;
 
-            var list = new List<(TerrainType t, int score)>(3);
+            var list = _gatherPriorities;
             if (GetTotalStock("raw_wood") < GetResourceProductionCap("raw_wood") || neededLumberConst > 0)
                 list.Add((TerrainType.Forest, woodScore));
             if (GetTotalStock("raw_water") < GetResourceProductionCap("raw_water"))
@@ -3170,13 +3173,7 @@ namespace EbiHakoniwa.Simulation
             if (GetTotalStock("raw_stone") < GetResourceProductionCap("raw_stone") || neededStoneConst > 0)
                 list.Add((TerrainType.Rock, stoneScore));
 
-            if (list.Count == 0)
-                return Array.Empty<TerrainType>();
-
-            list.Sort((a, b) => a.score.CompareTo(b.score));
-            var result = new TerrainType[list.Count];
-            for (int i = 0; i < list.Count; i++) result[i] = list[i].t;
-            return result;
+            if (list.Count > 1) list.Sort((a, b) => a.score.CompareTo(b.score));
         }
 
         private void FinishGatherNode(ShrimpAgent s)
@@ -3227,6 +3224,9 @@ namespace EbiHakoniwa.Simulation
             var data = new SaveDataV1
             {
                 schemaVersion = SaveManager.CurrentSchemaVersion,
+                hasTickSnapshot = true,
+                lastHandProcess = LastHandProcess,
+                averageSatisfaction = AverageSatisfaction,
                 stageId = CurrentStage != null ? CurrentStage.id : "stage1_koromo_canal",
                 isStageCleared = IsStageCleared,
                 clearedAtSimSeconds = ClearedAtSimSeconds,
@@ -3358,6 +3358,7 @@ namespace EbiHakoniwa.Simulation
                     gridY = b.GridY,
                     state = (int)b.State,
                     buildProgress = b.BuildProgress,
+                    completedAt = b.CompletedAtSimTime,
                     productionProgress = b.ProductionProgress,
                     isEnabled = b.IsEnabled,
                     renovated = b.Renovated,
@@ -3439,6 +3440,8 @@ namespace EbiHakoniwa.Simulation
                     roleActionCooldown = s.RoleActionCooldown,
                     idleWaitTimer = s.IdleWaitTimer,
                     stuckTimer = s.StuckTimer,
+                    presenceX = s.LastPresenceTile.x, presenceY = s.LastPresenceTile.y,
+                    inTrain = s.IsInShrimpTrain, motion = (int)s.Motion, animTime = s.AnimTime,
                     isFavorite = s.IsFavorite,
                     pathPacked = packedPath,
                     pathIndex = s.PathIndex,
@@ -3482,7 +3485,8 @@ namespace EbiHakoniwa.Simulation
         public void RestoreFromSaveData(SaveDataV1 data)
         {
             Mission = Enum.IsDefined(typeof(VillageMission), data.missionStep) ? (VillageMission)data.missionStep : VillageMission.Free;
-            LastHandProcess = -100;
+            LastHandProcess = data.hasTickSnapshot ? data.lastHandProcess : -100;
+            if (data.hasTickSnapshot) AverageSatisfaction = data.averageSatisfaction;
             SelectStage(data.stageId, data.mapSeed);
             Map = new WorldMap(
                 data.mapWidth > 0 ? data.mapWidth : WorldMap.DefaultSize,
@@ -3572,6 +3576,7 @@ namespace EbiHakoniwa.Simulation
                     Height = bh,
                     State = (BuildingState)sb.state,
                     BuildProgress = sb.buildProgress,
+                    CompletedAtSimTime = data.hasTickSnapshot ? sb.completedAt : -999f,
                     BuildTimeSec = def != null ? def.buildTimeSec : 5f,
                     ProductionProgress = sb.productionProgress,
                     IsEnabled = sb.isEnabled,
@@ -3633,7 +3638,9 @@ namespace EbiHakoniwa.Simulation
                     IdleWaitTimer = ss.idleWaitTimer,
                     StuckTimer = ss.stuckTimer,
                     IsFavorite = ss.isFavorite,
-                    LastPresenceTile = new Vector2Int(
+                    AnimTime = ss.animTime,
+                    IsInShrimpTrain = ss.inTrain,
+                    LastPresenceTile = data.hasTickSnapshot ? new Vector2Int(ss.presenceX,ss.presenceY) : new Vector2Int(
                         Mathf.Clamp(Mathf.RoundToInt(ss.gridX), 0, Map.Width - 1),
                         Mathf.Clamp(Mathf.RoundToInt(ss.gridY), 0, Map.Height - 1)),
                     ActivityState = ss.isImmobilized ? ShrimpActivityState.Immobilized : (ShrimpActivityState)ss.activityState
@@ -3647,7 +3654,7 @@ namespace EbiHakoniwa.Simulation
                         int py = packed / 1024;
                         agent.Path.Add(new Vector2Int(px, py));
                     }
-                    agent.PathIndex = Mathf.Clamp(ss.pathIndex, 0, Math.Max(0, agent.Path.Count - 1));
+                    agent.PathIndex = Mathf.Clamp(ss.pathIndex, 0, agent.Path.Count);
                 }
                 if (ss.memories != null)
                 {
@@ -3690,6 +3697,11 @@ namespace EbiHakoniwa.Simulation
                 {
                     int resAmt = i < data.shrimp.Count && data.shrimp[i] != null ? data.shrimp[i].reservedStockAmount : 0;
                     RestoreShrimpStateAfterLoad(Shrimp[i], resAmt);
+                    // A newly assigned path can still have Idle motion until its first movement tick.
+                    var saved = data.shrimp[i];
+                    if (data.hasTickSnapshot && saved != null && saved.activityState == (int)Shrimp[i].ActivityState &&
+                        Enum.IsDefined(typeof(ShrimpMotion),saved.motion))
+                        Shrimp[i].Motion = (ShrimpMotion)saved.motion;
                 }
             }
             finally
@@ -3724,7 +3736,7 @@ namespace EbiHakoniwa.Simulation
 
             TotalSimSeconds = data.totalSimSeconds;
             VillageSeconds = data.villageSeconds > 0 ? data.villageSeconds : Math.Max(0, data.totalSimSeconds);
-            SettlementSeconds = data.settlementSeconds > 0 ? data.settlementSeconds : VillageSeconds;
+            SettlementSeconds = data.hasTickSnapshot || data.settlementSeconds > 0 ? data.settlementSeconds : VillageSeconds;
             if (StandardGrowth && data.villageSeconds <= 0 && data.settlementSeconds <= 0)
                 SettlementSeconds = Math.Max(SettlementSeconds, TimeForPopulation(Shrimp.Count + Factory.Queue.Count));
             VillageNews = data.villageNews ?? "";
@@ -3784,7 +3796,7 @@ namespace EbiHakoniwa.Simulation
             WaterFlow.RestoreDerivedState(this);
             Ecosystem.RecomputeDerivedFlags(this);
             RefreshCachedBuildingFlagsAndDecay(0f);
-            UpdateShrimpTrains();
+            if (!data.hasTickSnapshot) UpdateShrimpTrains();
         }
 
         private void RestoreShrimpStateAfterLoad(ShrimpAgent s, int savedReservedStock = 0)

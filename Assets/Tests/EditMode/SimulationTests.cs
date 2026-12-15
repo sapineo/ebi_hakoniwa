@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using EbiHakoniwa.Simulation;
+using EbiHakoniwa.Presentation;
 using NUnit.Framework;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -10,6 +11,90 @@ namespace EbiHakoniwa.Tests
 {
     public class SimulationTests
     {
+        [Test]
+        public void SaveSlots_KeepLegacyPathAndProtectBackup()
+        {
+            var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString())).FullName;
+            var bak=SaveManager.BackupPathFor(SaveManager.SlotPath(2,dir));
+            try
+            {
+                Assert.AreEqual("ebi_hakoniwa_save_v1.json",Path.GetFileName(SaveManager.SlotPath(1,dir)));
+                File.WriteAllText(bak,"{}");
+                Assert.IsTrue(SaveManager.SlotExists(2,dir));
+                Assert.IsFalse(SaveManager.SlotExists(1,dir));
+                Assert.IsFalse(SaveManager.SlotExists(3,dir));
+                Assert.Throws<System.ArgumentOutOfRangeException>(()=>SaveManager.SlotPath(4,dir));
+            }
+            finally { File.Delete(bak); Directory.Delete(dir); }
+        }
+
+        [Test]
+        public void LanguageTables_KeysMatchAndLabelsAreNonempty()
+        {
+            HashSet<string> Keys(string lang)
+            {
+                var set=new HashSet<string>();
+                foreach(var row in VillageStrings.Load(lang))
+                {
+                    Assert.IsTrue(set.Add(row.key),row.key);
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(row.text),row.key);
+                }
+                return set;
+            }
+            var ja=Keys("ja");
+            Assert.Contains("prefs",new List<string>(ja));
+            CollectionAssert.AreEquivalent(ja,Keys("en"));
+        }
+
+        [Test]
+        public void Cargo_HasIconsForAllSuppliesAndRecycling()
+        {
+            var catalog=new SpriteCatalog();
+            catalog.Load();
+            foreach(var row in _config.ResourceOrder) Assert.IsNotNull(catalog.GetEntry("res_"+row.id),row.id);
+            foreach(var id in new[]{"organic_waste","compost","wild_herb","sea_salt"})
+            {
+                var entry=catalog.GetEntry("res_"+id);
+                Assert.IsNotNull(entry,id);
+                Assert.IsNotNull(Resources.Load<Texture2D>(entry.resource_path),id);
+                Assert.AreEqual(16,entry.frame_width);
+            }
+        }
+
+        [Test]
+        public void Audio_ScoreIsAudibleWithoutClipping()
+        {
+            float peak=0;
+            foreach(float v in VillageAudio.Score()) peak=Mathf.Max(peak,Mathf.Abs(v));
+            Assert.That(peak,Is.InRange(.01f,.99f));
+        }
+
+        [Test]
+        public void SaveLoad_TickAfterPathAssignmentKeepsMotionAndTrainSpeed()
+        {
+            var a = new SimulationEngine(_config,1001);
+            var id = a.Buildings.Find(b=>b.DefId=="factory").InstanceId;
+            foreach (string kind in new[]{"commander_ebi","mama_ebi"})
+                Assert.IsTrue(a.Factory.TryEnqueueShrimp(a,id,kind,out _));
+            for (int i=0;i<6600;i++) a.Tick(.1f);
+            var b = new SimulationEngine(_config,999);
+            b.RestoreFromSaveData(JsonUtility.FromJson<SaveDataV1>(JsonUtility.ToJson(a.CaptureSaveData())));
+            for(int tick=0;tick<20;tick++)
+            {
+                Assert.AreEqual(a.Shrimp.Count,b.Shrimp.Count);
+                for (int i=0;i<a.Shrimp.Count;i++)
+                {
+                    var x=a.Shrimp[i]; var y=b.Shrimp[i];
+                    Assert.AreEqual(x.LastPresenceTile,y.LastPresenceTile);
+                    Assert.AreEqual(x.Motion,y.Motion);
+                    Assert.AreEqual(x.PathIndex,y.PathIndex);
+                    Assert.AreEqual(x.IsInShrimpTrain,y.IsInShrimpTrain);
+                    Assert.AreEqual(x.GridPos,y.GridPos);
+                }
+                a.Tick(.1f); b.Tick(.1f);
+            }
+        }
+
         private GameConfigDatabase _config;
 
         [TestCase(82)]
@@ -1760,6 +1845,11 @@ namespace EbiHakoniwa.Tests
             Assert.LessOrEqual(Mathf.Abs(simReloaded.Buildings.Count - simContinuous.Buildings.Count), 4,
                 $"Repeated 60s reloads drifted too far in buildings (cont={simContinuous.Buildings.Count}, rel={simReloaded.Buildings.Count}).");
 
+            foreach (var resource in _config.ResourceOrder)
+                Assert.AreEqual(simContinuous.GetTotalStock(resource.id),simReloaded.GetTotalStock(resource.id),resource.id);
+            Assert.AreEqual(simContinuous.Shrimp.Count,simReloaded.Shrimp.Count);
+            Assert.AreEqual(simContinuous.Buildings.Count,simReloaded.Buildings.Count);
+
             // Also verify mid-chat SocialTargetShrimpId, SocialCooldown, CurrentSocialKind, RoleActionCooldown survive save/load
             var shA = simReloaded.Shrimp[0];
             var shB = simReloaded.Shrimp[1];
@@ -2295,6 +2385,9 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(100, sim.Shrimp.Count);
             Assert.AreEqual(0, sim.ImmobilizedCount);
             Assert.GreaterOrEqual(sim.AverageSatisfaction, 85f);
+            Assert.GreaterOrEqual(sim.Buildings.Count,80);
+            Directory.CreateDirectory("Logs");
+            File.WriteAllText("Logs/month-village.json",JsonUtility.ToJson(sim.CaptureSaveData()));
         }
 
         [Test]
@@ -2353,7 +2446,11 @@ namespace EbiHakoniwa.Tests
             Assert.IsNotNull(explorer);
             Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North,
                 ExpeditionScale.Short, "auto", true, out reason), reason);
+            Debug.Log($"[COAST] salt before sailing={sim.GetTotalStock("sea_salt")}");
             sim.ApplyOfflineProgress(3600);
+            Debug.Log($"[COAST] salt after sailing={sim.GetTotalStock("sea_salt")} returns={sim.Expeditions.CompletedExpeditionsCount}");
+            Assert.IsEmpty(sim.Expeditions.ActiveExpeditions);
+            Assert.GreaterOrEqual(sim.GetTotalStock("sea_salt"),ExpeditionSystem.SpecialtyReserve);
             int improved = 0;
             foreach (var b in sim.Buildings)
             {
@@ -2361,10 +2458,20 @@ namespace EbiHakoniwa.Tests
                 if (sim.TryRenovate(b.InstanceId, out _) && ++improved == 3) break;
             }
             Assert.AreEqual(3, improved);
+            // Drift bottles can fill the salt reserve early. Continue the managed route after spending it.
+            int extraSeconds = 0;
+            while (sim.Expeditions.CompletedExpeditionsCount < 6 && extraSeconds < 3600)
+            {
+                if (sim.Expeditions.ActiveExpeditions.Count == 0)
+                    Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North,
+                        ExpeditionScale.Short, "auto", true, out reason), reason);
+                sim.ApplyOfflineProgress(600);
+                extraSeconds += 600;
+            }
             Assert.GreaterOrEqual(sim.Expeditions.CompletedExpeditionsCount, 6);
             for (int day = 1; day <= 10; day++)
             {
-                sim.ApplyOfflineProgress(day == 1 ? 75600 : 86400);
+                sim.ApplyOfflineProgress(day == 1 ? 75600 - extraSeconds : 86400);
                 Assert.IsEmpty(sim.Expeditions.ActiveExpeditions);
                 Debug.Log($"[MANAGED] day={day} pop={sim.Shrimp.Count}/{sim.GetCurrentSoftPopCap()} sat={sim.AverageSatisfaction:F1} water={sim.WaterFlow.AverageWaterQuality:F1} imm={sim.ImmobilizedCount} trips={sim.Expeditions.CompletedExpeditionsCount}");
             }

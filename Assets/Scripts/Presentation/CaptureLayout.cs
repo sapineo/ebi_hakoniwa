@@ -1,0 +1,77 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || EBI_CAPTURE
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EbiHakoniwa.Presentation
+{
+    public partial class HakoniwaUIManager
+    {
+        internal void OpenPortraitScenario(string mode)
+        {
+            if (SettingsOpen) _settings.Close();
+            _renderer.SelectedShrimpId = -1;
+            _renderer.SelectedBuildingId = -1;
+            _cameraCtrl.ClearFollowShrimp();
+            _inspectorPanel.SetActive(false);
+            OpenCaptureView(mode);
+            if (mode=="settings") OpenSettings();
+            if (mode=="follow") _cameraCtrl.SetFollowShrimp(_sim.Shrimp[0].Id);
+            RefreshAllUI();
+            _toastText.transform.parent.gameObject.SetActive(false);
+        }
+
+        internal string CheckPortrait(string mode)
+        {
+            if (mode=="follow")
+                DisplayGuide(English ? "Collect logs near the forest.\nBuild a lumber mill.\nBring the timber to storage."
+                    : "森で原木を集めよう。\n木材加工所で加工しよう。\n木材を倉庫に届けよう。","");
+            Canvas.ForceUpdateCanvases();
+            var boxes = new List<(string name,Rect bounds)>();
+            var corners = new Vector3[4];
+            Rect Bounds(RectTransform rt)
+            {
+                rt.GetWorldCorners(corners);
+                Vector2 a = _safeAreaRoot.InverseTransformPoint(corners[0]);
+                Vector2 b = _safeAreaRoot.InverseTransformPoint(corners[2]);
+                return Rect.MinMaxRect(a.x,a.y,b.x,b.y);
+            }
+            void Add(RectTransform rt)
+            {
+                if (!rt.gameObject.activeInHierarchy) throw new InvalidOperationException(mode+" hidden "+rt.name);
+                var rect=Bounds(rt);
+                var safe=_safeAreaRoot.rect;
+                if(rect.width<=0 || rect.height<=0 || rect.xMin<safe.xMin-.5f || rect.xMax>safe.xMax+.5f ||
+                    rect.yMin<safe.yMin-.5f || rect.yMax>safe.yMax+.5f)
+                    throw new InvalidOperationException(mode+" outside safe area: "+rt.name+" "+rect);
+                foreach(var other in boxes)
+                    if(rect.Overlaps(other.bounds)) throw new InvalidOperationException(mode+" overlap: "+rt.name+" / "+other.name);
+                boxes.Add((rt.name,rect));
+            }
+            Add(_topBarRt);
+            Add(_bottomBarRt);
+            Add(_compass);
+            Add(_viewBar);
+            Add(_languageButton);
+            Add(_statusPillRt);
+            if (_guidanceBanner.activeSelf) Add(_guidanceBannerRt);
+            if (mode=="follow" && (!_release.gameObject.activeInHierarchy || !_guidanceBanner.activeSelf ||
+                _guidanceText.cachedTextGenerator.lineCount < 3)) throw new InvalidOperationException("Missing follow case");
+            if (mode=="factory") Add((RectTransform)_factoryModal.transform);
+            if (mode=="upgrades") Add((RectTransform)_upgradeModal.transform);
+            if (mode=="construction") Add(_buildDrawerRt);
+            if (mode=="care") Add(_inspectorRt);
+            if (mode=="settings") { boxes.Clear(); Add(_settings.Panel); }
+            var bottom=Bounds(_bottomBarRt);
+            float edge=bottom.xMin;
+            foreach(RectTransform child in _bottomBarRt)
+            {
+                var r=Bounds(child);
+                if(r.xMin<edge-.5f || r.xMax>bottom.xMax+.5f) throw new InvalidOperationException("Bottom bar: "+child.name);
+                edge=r.xMax;
+            }
+            return $"{mode} PASS rectangles={boxes.Count}";
+        }
+    }
+}
+#endif

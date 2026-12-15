@@ -43,12 +43,34 @@ namespace EbiHakoniwa.Presentation
             _autoSaveTimer = 0f;
         }
 
+        private const string SlotPreference = "Village.Slot";
+        private VillageAudio _audio;
+        internal bool SwitchSlot(int slot, bool create)
+        {
+            if (_isCaptureMode || Sim.IsOfflineProgressRunning || slot == SaveManager.ActiveSlot ||
+                create == SaveManager.SlotExists(slot)) return false;
+            if (!_autoSaveSuppressed && !SaveManager.SaveAtomic(Sim)) return false;
+            var candidate = new SimulationEngine(GameConfigDatabase.LoadFromResources(),1001,true);
+            var path = SaveManager.SlotPath(slot);
+            if (create)
+            {
+                candidate.BeginIntroduction();
+                if (SaveManager.SlotExists(slot) || !SaveManager.SaveAtomic(candidate,path)) return false;
+            }
+            else if (!SaveManager.TryLoadWithStatus(candidate,path,out _,out _)) return false;
+            _autoSaveSuppressed = true;
+            PlayerPrefs.SetInt(SlotPreference,slot);
+            PlayerPrefs.Save();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
+            return true;
+        }
+
         private void Awake()
         {
             Application.runInBackground = true;
             // Keep foreground and dock frame limits independent of the monitor refresh rate.
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = VillageSettings.FrameLimit;
             _lastActiveUtc = DateTime.UtcNow;
             bool dockPreview = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || EBI_CAPTURE
@@ -58,6 +80,7 @@ namespace EbiHakoniwa.Presentation
             dockPreview = capture.StagePreview;
 #endif
 
+            if (!_isCaptureMode) SaveManager.SelectSlot(Mathf.Clamp(PlayerPrefs.GetInt(SlotPreference,1),1,SaveManager.SlotCount));
             var config = GameConfigDatabase.LoadFromResources();
             Sim = new SimulationEngine(config, 1001, useStagePace: !_isCaptureMode || dockPreview);
 
@@ -137,12 +160,17 @@ namespace EbiHakoniwa.Presentation
                 _taskbar.OnTaskbarModeChanged += dock => _cam.cullingMask = dock ? 0 : worldMask;
             }
 
+            _audio = gameObject.AddComponent<VillageAudio>();
+            _audio.Initialize(Sim,_taskbar,_isCaptureMode);
             _ui = gameObject.AddComponent<HakoniwaUIManager>();
             _ui.Initialize(Sim, Catalog, _cameraCtrl, _renderer, _devTools, _taskbar, _isCaptureMode);
             if (!string.IsNullOrEmpty(_startupNotice))
                 _ui.ShowToast(_startupNotice);
 
             _renderer.SyncVisuals();
+
+            if (!_isCaptureMode && !_autoSaveSuppressed && !SaveManager.SlotExists(SaveManager.ActiveSlot))
+                _ui.OpenSettings(true);
 
             if (!_isCaptureMode && _pendingOfflineSeconds >= 60.0)
                 StartCoroutine(RunOfflineRoutine());
@@ -188,6 +216,7 @@ namespace EbiHakoniwa.Presentation
         private void Update()
         {
             if (Sim == null || _disableAutoSimInUpdate || Sim.IsOfflineProgressRunning) return;
+            if (_ui.SettingsOpen) { _lastActiveUtc = DateTime.UtcNow; return; }
 
             _activeTimeCheckAccum += Time.unscaledDeltaTime;
             if (_activeTimeCheckAccum >= 1.0f)

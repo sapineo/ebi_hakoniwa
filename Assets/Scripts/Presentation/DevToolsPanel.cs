@@ -97,9 +97,9 @@ namespace EbiHakoniwa.Presentation
                 _animClock += dt * _animFps;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void OnGUI()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (!_visible || _sim == null || _catalog == null) return;
 
             GUI.Box(new Rect(14, 80, 620, 480), "開発者検証ツール (F1で開閉)");
@@ -119,8 +119,8 @@ namespace EbiHakoniwa.Presentation
             else DrawSimDebugger();
 
             GUILayout.EndArea();
-#endif
         }
+#endif
 
         private void DrawCharacterViewer()
         {

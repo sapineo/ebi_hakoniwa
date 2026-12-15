@@ -105,11 +105,6 @@ namespace EbiHakoniwa.Presentation
             _sim.Delivered+=RecordShipment;
         }
 
-        void OnDestroy()
-        {
-            if (_sim!=null) _sim.Delivered-=RecordShipment;
-        }
-
         void RecordShipment(SimulationEngine.Shipment parcel)
         {
             if (_sim.IsOfflineProgressRunning || Time.unscaledTime < _shipmentUntil-4f) return;
@@ -119,6 +114,8 @@ namespace EbiHakoniwa.Presentation
             if (English) _shipment=$"#{s.Id} → {SiteName(dest)}   {ResourceName(parcel.Resource)} +{parcel.Count}";
             _shipmentUntil=Time.unscaledTime+6;
         }
+
+        private (bool night,int sleeping,int carrying,string shipment,int agent,string task,int amount,bool manual) _workKey;
 
         void RefreshWorkHud()
         {
@@ -130,19 +127,25 @@ namespace EbiHakoniwa.Presentation
             _workStatus.transform.parent.gameObject.SetActive(visible);
             if (!visible || !_normalHudGroup.activeSelf) return;
             int sleeping=0,carrying=0;
-            string activity=null, cargo=null;
+            ShrimpAgent active=null, carrier=null;
             foreach(var s in _sim.Shrimp)
             {
                 if (_sim.SleepingAtHome(s)) sleeping++;
-                else if(s.IsCarrying)
-                {
-                    carrying++;
-                    cargo ??= $"{s.Name}　{_sim.Config.GetResourceName(s.CarriedResourceId)} ×{s.CarriedAmount} を運搬中";
-                }
-                else if (!_sim.OffDuty(s) && activity==null) activity=$"{s.Name}　{s.StatusText}";
+                else if (s.IsCarrying) { carrying++; carrier ??= s; }
+                else if (active == null && !_sim.OffDuty(s)) active=s;
             }
+            var shipment = Time.unscaledTime < _shipmentUntil ? _shipment : null;
+            var key = (_sim.IsNight,sleeping,carrying,shipment,carrier?.Id ?? active?.Id ?? -1,
+                carrier?.CarriedResourceId ?? active?.StatusText,carrier?.CarriedAmount ?? 0,_sim.VillageSeconds-_sim.LastHandProcess < 4);
+            if (_workKey == key && !string.IsNullOrEmpty(_workStatus.text)) return;
+            _workKey = key;
             string shift=_sim.IsNight?"夜勤":"日勤";
-            string line=Time.unscaledTime<_shipmentUntil?_shipment:cargo??activity;
+            string line = shipment;
+            if (line == null && !English)
+            {
+                if (carrier != null) line = $"{carrier.Name}　{_sim.Config.GetResourceName(carrier.CarriedResourceId)} ×{carrier.CarriedAmount} を運搬中";
+                else if (active != null) line = $"{active.Name}　{active.StatusText}";
+            }
             if (_sim.VillageSeconds-_sim.LastHandProcess < 4)
                 line=English?"Warehouse: handcrafting supplies":"倉庫で少量加工中　上部の資材で詳細";
             else if (English && Time.unscaledTime>=_shipmentUntil)

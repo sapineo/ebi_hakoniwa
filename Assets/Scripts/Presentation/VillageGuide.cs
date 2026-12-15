@@ -20,7 +20,7 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMin=rt.anchorMax=rt.pivot=new Vector2(1,.5f);
             rt.anchoredPosition=new Vector2(-9,0);
             Fit(_guidanceText);
-            _languageButton = (RectTransform)CreateButton(_normalHudGroup.transform, English ? "日本語" : "EN β",
+            _languageButton = (RectTransform)CreateButton(_normalHudGroup.transform, "@langToggle",
                 new Color(.25f,.48f,.6f),74,SwitchLanguage,35).transform;
             _languageButton.anchorMin=_languageButton.anchorMax=_languageButton.pivot=Vector2.one;
         }
@@ -143,6 +143,11 @@ namespace EbiHakoniwa.Presentation
                 Place("farm",English?"Build a farm for grain.":"農地を建てて、ころも粉の原料を育てよう");
             else if (!English) message=_sim.GetColonyGuidanceHint();
 
+            DisplayGuide(message,action);
+        }
+
+        private void DisplayGuide(string message,string action)
+        {
             bool show=!_taskbarMiniHud.activeSelf && !string.IsNullOrEmpty(message);
             _guidanceBanner.SetActive(show);
             if (!show) return;

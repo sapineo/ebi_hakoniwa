@@ -403,8 +403,50 @@ def generate_ecosystem_buildings(manifest: Dict) -> None:
         )
 
 
+def generate_cargo(manifest: Dict) -> None:
+    template = next(a for a in manifest["assets"] if a["logical_asset_id"] == "res_raw_wood")
+    for item in ("organic_waste", "compost", "wild_herb", "sea_salt"):
+        lid = "res_" + item
+        if any(a["logical_asset_id"] == lid and a["is_pixellab_generated"] for a in manifest["assets"]):
+            continue
+        img = Image.new("RGBA", (16, 16))
+        d = ImageDraw.Draw(img)
+        ink = "#352839"
+        if item == "sea_salt":
+            d.polygon([(1, 12), (7, 3), (10, 6), (11, 5), (14, 12), (8, 14)], "#ace7f5", ink)
+            d.polygon([(4, 10), (7, 5), (9, 7), (6, 10)], "#ffffff")
+            d.rectangle((10, 9, 11, 10), "#ffffff")
+        elif item == "wild_herb":
+            d.line((5, 14, 10, 4), ink, 2)
+            d.ellipse((7, 1, 14, 8), "#96ed68", ink)
+            d.ellipse((1, 4, 7, 10), "#52c686", ink)
+            d.line((7, 9, 12, 4), "#286342")
+        else:
+            waste = item == "organic_waste"
+            d.polygon([(2, 6), (6, 3), (10, 4), (14, 6), (12, 13), (4, 13)],
+                      "#77959d" if waste else "#db9349", ink)
+            d.ellipse((1, 4, 14, 8), "#77523a", ink)
+            d.line((5, 10, 11, 10), "#e3f5ee" if waste else "#ffeaa3")
+            if waste:
+                d.polygon([(4, 6), (3, 2), (7, 3), (8, 6)], "#ff9454", ink)
+                d.rectangle((9, 4, 11, 6), "#efca6b")
+            else:
+                d.polygon([(7, 6), (3, 1), (7, 2), (8, 4), (12, 1), (12, 4)], "#a3ed56", "#304733")
+        valid, reason = validate_frame(img, 16, 16)
+        if not valid:
+            raise ValueError(reason)
+        path = os.path.join(SPRITE_ROOT, "Props", lid + ".png")
+        img.save(path)
+        params = dict(template["generation_params"], asset_id=lid, tool="local_provisional_placeholder")
+        upsert_entry(manifest, dict(template, logical_asset_id=lid, file_path=os.path.relpath(path, PROJECT_ROOT).replace(os.sep, "/"),
+                                    generator_tool=params["tool"], generation_params=params, params_hash=compute_params_hash(params),
+                                    generated_at=datetime.now(timezone.utc).isoformat(), job_id="prop_" + lid,
+                                    adoption_status="provisional_placeholder", is_pixellab_generated=False, cost_credits=0))
+
+
 def main() -> None:
     manifest = load_manifest()
+    generate_cargo(manifest)
     generate_waterway_tiles(manifest)
     generate_stage1_fx(manifest)
     generate_decor_sprites(manifest)

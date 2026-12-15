@@ -31,6 +31,7 @@ namespace EbiHakoniwa.Simulation
         public int gridY;
         public int state;
         public float buildProgress;
+        public float completedAt;
         public float productionProgress;
         public bool isEnabled;
         public bool renovated;
@@ -123,6 +124,9 @@ namespace EbiHakoniwa.Simulation
         public float roleActionCooldown;
         public float idleWaitTimer;
         public float stuckTimer;
+        public int motion, presenceX, presenceY;
+        public float animTime;
+        public bool inTrain;
         public bool isFavorite;
         public List<int> pathPacked = new List<int>();
         public int pathIndex;
@@ -154,6 +158,9 @@ namespace EbiHakoniwa.Simulation
     public class SaveDataV1
     {
         public int schemaVersion = 3;
+        public bool hasTickSnapshot;
+        public double lastHandProcess;
+        public float averageSatisfaction;
         public string savedAtIso;
         public string stageId = "stage1_koromo_canal";
         public bool isStageCleared;
@@ -216,8 +223,28 @@ namespace EbiHakoniwa.Simulation
         public const int CurrentSchemaVersion = 3;
         public static string LastLoadedSavedAtIso { get; private set; }
 
-        public static string DefaultSavePath =>
-            Path.Combine(Application.persistentDataPath, "ebi_hakoniwa_save_v1.json");
+        public const int SlotCount = 3;
+        public static int ActiveSlot { get; private set; } = 1;
+        public static string DefaultSavePath => SlotPath(ActiveSlot);
+
+        public static string SlotPath(int slot, string directory = null)
+        {
+            if (slot < 1 || slot > SlotCount) throw new ArgumentOutOfRangeException(nameof(slot));
+            string file = slot == 1 ? "ebi_hakoniwa_save_v1.json" : $"ebi_hakoniwa_slot{slot}_v1.json";
+            return Path.Combine(directory ?? Application.persistentDataPath,file);
+        }
+
+        public static bool SlotExists(int slot, string directory = null)
+        {
+            string path = SlotPath(slot,directory);
+            return File.Exists(path) || File.Exists(BackupPathFor(path));
+        }
+
+        public static void SelectSlot(int slot)
+        {
+            SlotPath(slot);
+            ActiveSlot = slot;
+        }
 
         public static string BackupPathFor(string savePath) => savePath + ".bak";
 

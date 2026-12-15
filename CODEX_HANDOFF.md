@@ -6,6 +6,14 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## Step 1 追加検証と Step 2 初版（2026-12-16）
+
+- Save v3 の hasTickSnapshot が true の場合は動作、直前の通過マス、列車参加、アニメーション時刻、竣工時刻、手作業時刻と満足度を復元する。従来のセーブは既存の推定処理を通す。スロット1は従来パスを維持する。2・3は SaveManager.SlotPath を使用し、バックアップのみの枠も使用済みとみなす。
+- stages.json または経済処理を変えた場合は通常テストと Explicit の Village_StandardMonth、Village_ManagedCoast の両方を再実行する。前者が出力する Logs/month-village.json は実測用の村。後者は改築後に必要に応じて再出航する介入シナリオ。
+- Windows 試遊版は Builds/Step1Followup/Playtest/EbiHakoniwa.exe。Tools/check_portrait.ps1 の -Player に渡し、日英各7画面を検査する。成熟村の計測は試遊版に -screen-fullscreen 0 -screen-width 1600 -screen-height 900 -runPerfSuite <CSV絶対パス> -matureVillage <村JSON絶対パス> -afterDock を指定。常駐からの復帰後に上限を解除し90ステップ準備後10秒を測る。
+- 新しい固定文言は Resources/Data/i18n_ja.json と i18n_en.json の entries に同じ key で追加し、CreateText / CreateButton に @key を渡す。動的表示は VillageStrings.Changed の更新経路に加える。設定は VillageSettings、音量・通知音は VillageAudio が管理する。
+- 運搬アイコン4点は generate_stage1_placeholders.generate_cargo で生成した仮素材。既存の PixelLab 生成55点は変更なし。
+
 ## 製品化準備 Step 1（2026-12-16）
 
 - Windows 試遊版は BuildAndTestRunner.BuildWindowsPlaytest（EBI_CAPTURE 定義）、配布用の動作確認は BuildWindowsRelease（撮影コード除外）。CaptureHarness.cs はエディター・開発ビルド・EBI_CAPTURE のみ。出力先は Builds/Playtest と Builds/Release。開発版 APK は従来の BuildAndroidApk。

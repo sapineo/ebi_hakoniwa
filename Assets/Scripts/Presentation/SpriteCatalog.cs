@@ -46,9 +46,20 @@ namespace EbiHakoniwa.Presentation
         private readonly Dictionary<string, RuntimeManifestEntry> _entryByLogicalId = new Dictionary<string, RuntimeManifestEntry>();
         private readonly Dictionary<string, Sprite> _prototypeSprites = new Dictionary<string, Sprite>();
         private Sprite _whitePixelSprite;
+        private readonly Dictionary<(string, IsoDirection, ShrimpMotion), Sprite[]> _poses = new();
+        private readonly Dictionary<string,Sprite> _items = new();
+
+        public Sprite GetItem(string resource)
+        {
+            if (!_items.TryGetValue(resource,out var sprite))
+                _items[resource] = sprite = GetStaticSprite("res_" + resource);
+            return sprite;
+        }
 
         public void Load()
         {
+            _poses.Clear();
+            _items.Clear();
             _framesByLogicalId.Clear();
             _entryByLogicalId.Clear();
             HasPixelLabAssets = false;
@@ -135,16 +146,21 @@ namespace EbiHakoniwa.Presentation
             else if (dir == IsoDirection.N) d4 = IsoDirection.NE;
             else if (dir == IsoDirection.W) d4 = IsoDirection.NW;
 
-            string dirStr = IsoMath.DirectionToString(d4);
-            string motStr = MotionToString(motion);
-            string lid = $"shrimp_{speciesId}_{dirStr}_{motStr}";
-            if ((motion == ShrimpMotion.Eat || motion == ShrimpMotion.Sleep) && !IsPixelLabGenerated(lid))
+            var key = (speciesId, d4, motion);
+            if (!_poses.TryGetValue(key,out var frames))
             {
-                string idleLid = $"shrimp_{speciesId}_{dirStr}_idle";
-                if (IsPixelLabGenerated(idleLid))
-                    lid = idleLid;
+                string dirStr = IsoMath.DirectionToString(d4);
+                string motStr = MotionToString(motion);
+                string lid = $"shrimp_{speciesId}_{dirStr}_{motStr}";
+                if ((motion == ShrimpMotion.Eat || motion == ShrimpMotion.Sleep) && !IsPixelLabGenerated(lid))
+                {
+                    string idleLid = $"shrimp_{speciesId}_{dirStr}_idle";
+                    if (IsPixelLabGenerated(idleLid))
+                        lid = idleLid;
+                }
+                frames = GetAnimationFrames(lid) ?? GetAnimationFrames($"shrimp_ebifly_{dirStr}_{motStr}");
+                _poses[key] = frames;
             }
-            var frames = GetAnimationFrames(lid) ?? GetAnimationFrames($"shrimp_ebifly_{dirStr}_{motStr}");
             if (frames == null || frames.Length == 0)
                 return GetFallbackWhiteSprite();
 

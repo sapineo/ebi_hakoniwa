@@ -1013,8 +1013,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (!bsr.enabled) bsr.enabled = true;
-            string resSpriteId = "res_" + agent.CarriedResourceId;
-            var propSprite = _catalog.GetStaticSprite(resSpriteId);
+            var propSprite = _catalog.GetItem(agent.CarriedResourceId);
             bsr.sprite = propSprite != null ? propSprite : _catalog.GetFallbackWhiteSprite();
             bsr.color = Color.white;
 
