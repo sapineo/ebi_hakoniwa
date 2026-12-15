@@ -25,6 +25,19 @@ namespace EbiHakoniwa.Tests
             Assert.GreaterOrEqual(_config.Upgrades.Count, 15);
         }
 
+        [TestCase(872, 117, false, 0, 960, 540)]
+        [TestCase(1280, 180, false, 0, 1280, 540)]
+        [TestCase(1440, 900, false, 0, 1440, 900)]
+        [TestCase(1920, 1040, true, 0, 540, 180)]
+        [TestCase(1920, 1040, true, 1, 960, 220)]
+        [TestCase(1920, 1040, true, 2, 1920, 260)]
+        [TestCase(800, 600, true, 1, 800, 220)]
+        public void WindowSize_RespectsModeAndWorkArea(int w, int h, bool dock, int preset, int expectedW, int expectedH)
+        {
+            Assert.AreEqual(new Vector2Int(expectedW, expectedH),
+                EbiHakoniwa.Presentation.TaskbarOverlayController.WindowSize(w, h, preset, dock));
+        }
+
         [Test]
         public void IsoMath_RoundTrip_AndSortingOrder()
         {

@@ -4,7 +4,8 @@
   "references": [
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "EbiHakoniwa.Simulation"
+    "EbiHakoniwa.Simulation",
+    "EbiHakoniwa.Presentation"
   ],
   "includePlatforms": [
     "Editor"

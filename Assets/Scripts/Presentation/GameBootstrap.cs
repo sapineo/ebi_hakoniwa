@@ -64,7 +64,8 @@ namespace EbiHakoniwa.Presentation
             ParseCaptureArgs();
 
             var config = GameConfigDatabase.LoadFromResources();
-            Sim = new SimulationEngine(config, 1001, useStagePace: !_isCaptureMode);
+            bool dockPreview = OffscreenCapture && !string.IsNullOrEmpty(_captureMilestone3Dir);
+            Sim = new SimulationEngine(config, 1001, useStagePace: !_isCaptureMode || dockPreview);
 
             if (!_isCaptureMode &&
                 (File.Exists(SaveManager.DefaultSavePath) ||
@@ -134,6 +135,11 @@ namespace EbiHakoniwa.Presentation
             _devTools.Initialize(Sim, Catalog, _renderer, this);
 
             _taskbar = gameObject.AddComponent<TaskbarOverlayController>();
+            if (!_isCaptureMode)
+            {
+                int worldMask = _cam.cullingMask;
+                _taskbar.OnTaskbarModeChanged += dock => _cam.cullingMask = dock ? 0 : worldMask;
+            }
 
             _ui = gameObject.AddComponent<HakoniwaUIManager>();
             _ui.Initialize(Sim, Catalog, _cameraCtrl, _renderer, _devTools, _taskbar);
@@ -209,12 +215,52 @@ namespace EbiHakoniwa.Presentation
             }
         }
 
-        private static IEnumerator SaveFramePng(string path)
+        // A hidden desktop window can have an empty back buffer. Render the canvas with the camera for capture runs.
+        private Texture2D CaptureOffscreen()
+        {
+            var canvas = _ui.GetComponentInChildren<Canvas>();
+            var mode = canvas.renderMode;
+            var cameraBefore = canvas.worldCamera;
+            var distance = canvas.planeDistance;
+            var order = canvas.sortingOrder;
+            var target = _cam.targetTexture;
+            var active = RenderTexture.active;
+            var rt = RenderTexture.GetTemporary(Screen.width, Screen.height, 24);
+            try
+            {
+                _cam.targetTexture = rt;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = _cam;
+                canvas.sortingOrder = 32000;
+                canvas.planeDistance = _cam.nearClipPlane + 1;
+                Canvas.ForceUpdateCanvases();
+                _cam.Render();
+                RenderTexture.active = rt;
+                var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                image.Apply();
+                return image;
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                _cam.targetTexture = target;
+                canvas.worldCamera = cameraBefore;
+                canvas.planeDistance = distance;
+                canvas.renderMode = mode;
+                canvas.sortingOrder = order;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        private bool OffscreenCapture => Array.IndexOf(Environment.GetCommandLineArgs(), "-captureOffscreen") >= 0;
+
+        private IEnumerator SaveFramePng(string path)
         {
             yield return new WaitForEndOfFrame();
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            var tex = OffscreenCapture ? CaptureOffscreen() : ScreenCapture.CaptureScreenshotAsTexture();
             byte[] png = tex.EncodeToPNG();
             Destroy(tex);
             File.WriteAllBytes(path, png);
@@ -597,8 +643,13 @@ namespace EbiHakoniwa.Presentation
             Directory.CreateDirectory(_captureMilestone3Dir);
             Sim.InitializeNewWorld(1001);
 
-            if (Screen.width <= 600)
+            if (Screen.width <= 600 || OffscreenCapture)
             {
+                if (OffscreenCapture)
+                {
+                    yield return new WaitForSecondsRealtime(.6f);
+                    yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "overview.png"));
+                }
                 Sim.TriggerCozyVillageEvent();
                 _ui.OpenCaptureView("taskbar");
                 _renderer.RefreshAfterWorldReset();
@@ -606,7 +657,17 @@ namespace EbiHakoniwa.Presentation
                 yield return null;
                 yield return null;
                 yield return null;
-                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "taskbar_540x148.png"));
+                int restoreWidth = Mathf.Max(Screen.width, TaskbarOverlayController.MinWidth);
+                int restoreHeight = Mathf.Max(Screen.height, TaskbarOverlayController.MinHeight);
+                foreach (var size in new[] { new Vector2Int(960,220), new Vector2Int(540,180) })
+                {
+                    Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+                    yield return new WaitForSecondsRealtime(.5f);
+                    yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, $"taskbar_{Screen.width}x{Screen.height}.png"));
+                }
+                _ui.OpenCaptureView("normal");
+                Screen.SetResolution(restoreWidth,restoreHeight,FullScreenMode.Windowed);
+                yield return new WaitForSecondsRealtime(.5f);
             }
             else
             {
@@ -807,7 +868,7 @@ namespace EbiHakoniwa.Presentation
                     LastSimTickMs = (float)_tickWatch.Elapsed.TotalMilliseconds / steps;
             }
 
-            _renderer.SyncVisuals();
+            if (!_taskbar.IsTaskbarMode) _renderer.SyncVisuals();
         }
 
         private void ApplyWallClockGapIfSuspended()

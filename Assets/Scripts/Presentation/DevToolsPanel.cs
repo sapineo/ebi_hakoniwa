@@ -15,7 +15,9 @@ namespace EbiHakoniwa.Presentation
         private GameBootstrap _bootstrap;
 
         private bool _visible;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private int _tabIndex; // 0: Character Viewer, 1: Asset Viewer, 2: Sim Debugger
+#endif
 
         // Character Viewer state
         private int _speciesIdx;
@@ -73,7 +75,9 @@ namespace EbiHakoniwa.Presentation
         public void OpenCharacterViewerForCapture(int motionIdx = 1)
         {
             _visible = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             _tabIndex = 0;
+#endif
             _speciesIdx = 0;
             _dirIdx = 0;
             _motionIdx = Mathf.Clamp(motionIdx, 0, ViewerMotions.Length - 1);

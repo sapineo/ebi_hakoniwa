@@ -44,18 +44,25 @@ namespace EbiHakoniwa.Editor
         }
 
         [MenuItem("EbiHakoniwa/Build Windows x64")]
-        public static void BuildWindows()
+        public static void BuildWindows() => BuildWindowsPlayer("Builds/Windows", BuildOptions.Development);
+
+        [MenuItem("EbiHakoniwa/Build Windows x64 Playtest")]
+        public static void BuildWindowsPlaytest() => BuildWindowsPlayer("Builds/Playtest", BuildOptions.None);
+
+        private static void BuildWindowsPlayer(string folder, BuildOptions options)
         {
             CreateMainScene();
-            Directory.CreateDirectory("Builds/Windows");
+            Directory.CreateDirectory(folder);
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { MainScenePath },
-                locationPathName = "Builds/Windows/EbiHakoniwa.exe",
+                locationPathName = Path.Combine(folder, "EbiHakoniwa.exe"),
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development
+                options = options
             };
             BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result == BuildResult.Succeeded)
+                File.Copy("Assets/Resources/Fonts/OFL.txt", Path.Combine(folder, "DotGothic16-OFL.txt"), true);
             Debug.Log($"[BuildAndTestRunner] Windows build result: {report.summary.result}, errors: {report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded)
                 EditorApplication.Exit(1);
