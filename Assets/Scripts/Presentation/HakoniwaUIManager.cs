@@ -484,7 +484,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (_compass != null) _compass.anchoredPosition = new Vector2(-10,isPortrait ? -203 : -66);
-            if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-136,isPortrait ? -208 : -108);
+            if (_viewBar != null) _viewBar.anchoredPosition = new Vector2(-136, isPortrait ? -PortraitControlsTop(82) : -108);
             if (_languageButton != null) _languageButton.anchoredPosition = new Vector2(isPortrait ? -10 : -360, isPortrait ? -159 : -66);
             if (_statusPillRt != null)
                 _statusPillRt.anchoredPosition = new Vector2(isPortrait ? -10 : -136, isPortrait ? -119f : -66f);
@@ -496,7 +496,7 @@ namespace EbiHakoniwa.Presentation
             }
 
             if (_toastText != null)
-                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -290f : -163f);
+                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -320f : -163f);
 
             if (_bottomBarRt != null)
             {
@@ -765,7 +765,7 @@ namespace EbiHakoniwa.Presentation
                     _catalog.GetStaticSprite(icons[i]);
                 Icon(item,sprite,30);
                 label.rectTransform.offsetMin = new Vector2(34,3);
-                item.GetComponent<LayoutElement>().preferredWidth = English ? 101 : 50 + label.text.Length * 15;
+                item.GetComponent<LayoutElement>().preferredWidth = Mathf.Ceil(label.preferredWidth) + 48;
             }
         }
 
@@ -1478,12 +1478,12 @@ namespace EbiHakoniwa.Presentation
                 portrait.gameObject.AddComponent<LayoutElement>().preferredHeight = 56;
                 string shift = sp.id == "ebifly" ? "日勤／夜勤" : SimulationEngine.NightWorker(sp.id,1) ? "夜勤" : "日勤";
                 string details = $"<color=#ffe192><b>{spName}</b>　{shift}　{recipe.productionTimeSec:F0}秒</color>\n{sp.description}\n" +
-                    $"<color=#94efd6>基本　移動 {sp.moveSpeed:0.#}　作業 {sp.workSpeed:0.##}倍　運搬 {sp.carryCapacity*(_sim.StandardGrowth?2:1)}個</color>\n";
+                    $"<color=#94efd6>基本　移動 {sp.moveSpeed:0.#}　作業 {sp.workSpeed:0.##}倍　運搬 {sp.carryCapacity}個</color>\n";
                 if (English)
                 {
                     var spec = EnglishSpecies(sp.id);
                     shift = sp.id=="ebifly"?"Day / Night":SimulationEngine.NightWorker(sp.id,1)?"Night":"Day";
-                    details=$"<color=#ffe192><b>{spec.name}</b>   {shift}   {recipe.productionTimeSec:F0}s</color>\n{spec.role}\n<color=#94efd6>Speed {sp.moveSpeed:0.#}   Work ×{sp.workSpeed:0.##}   Load {sp.carryCapacity*(_sim.StandardGrowth?2:1)}</color>\n";
+                    details=$"<color=#ffe192><b>{spec.name}</b>   {shift}   {recipe.productionTimeSec:F0}s</color>\n{spec.role}\n<color=#94efd6>Speed {sp.moveSpeed:0.#}   Work ×{sp.workSpeed:0.##}   Load {sp.carryCapacity}</color>\n";
                 }
                 var info = CreateText(row.transform, "Info", "",16, Color.white, invite ? 365 : 430,156);
                 Fit(info);

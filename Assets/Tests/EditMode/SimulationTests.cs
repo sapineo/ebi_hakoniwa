@@ -12,6 +12,46 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [TestCase(82)]
+        [TestCase(120)]
+        public void PortraitCameraControls_ClearGuideAndToast(float height)
+        {
+            float top = Presentation.HakoniwaUIManager.PortraitControlsTop(height);
+            Assert.That(top,Is.GreaterThanOrEqualTo(119 + height + 8));
+            Assert.That(top + 40, Is.LessThan(320));
+        }
+
+        [Test]
+        public void Economy_StageOwnsProductionCarryAndCostsWithoutMutatingSharedData()
+        {
+            var stage = _config.StageOrder[0];
+            Assert.AreEqual((2,2,125,125),(stage.outputMultiplier,stage.carryMultiplier,stage.constructionCostPercent,stage.recipeCostPercent));
+            var profile = JsonUtility.FromJson<StageDef>(JsonUtility.ToJson(stage));
+            profile.id = "alternate";
+            profile.outputMultiplier = 3;
+            profile.carryMultiplier = 4;
+            profile.constructionCostPercent = 150;
+            profile.recipeCostPercent = 200;
+            _config.Stages.Add(profile.id,profile);
+            _config.StageOrder.Add(profile);
+            var sim = new SimulationEngine(_config,1001,true);
+            var sp = _config.SpeciesOrder[0];
+            int carry = sp.carryCapacity;
+            Assert.AreEqual(carry * 2, sim.Config.Species[sp.id].carryCapacity);
+            for (int i=0; i<2; i++)
+            {
+                sim.InitializeNewWorld(1001,profile.id);
+                Assert.AreEqual(carry * 4,sim.Config.Species[sp.id].carryCapacity);
+                Assert.AreEqual(3*_config.Buildings["lumbermill"].outputAmount,sim.Config.Buildings["lumbermill"].outputAmount);
+                var original = _config.Buildings["farm"].buildCost.Find(c=>c.resourceId=="lumber");
+                Assert.AreEqual(original.amount*150/100,sim.Config.Buildings["farm"].buildCost.Find(c=>c.resourceId=="lumber").amount);
+                var recipe = _config.RecipeOrder[0];
+                Assert.AreEqual(recipe.ingredients[0].amount*2,sim.Config.Recipes[recipe.speciesId].ingredients[0].amount);
+            }
+            Assert.AreEqual(carry,sp.carryCapacity);
+            Assert.AreSame(_config,new SimulationEngine(_config,1001,false).Config);
+        }
+
         [Test]
         public void Motion_InterpolatesSixFramesButSnapsOnTeleport()
         {

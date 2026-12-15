@@ -6,6 +6,15 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 製品化準備 Step 1（2026-12-16）
+
+- Windows 試遊版は BuildAndTestRunner.BuildWindowsPlaytest（EBI_CAPTURE 定義）、配布用の動作確認は BuildWindowsRelease（撮影コード除外）。CaptureHarness.cs はエディター・開発ビルド・EBI_CAPTURE のみ。出力先は Builds/Playtest と Builds/Release。開発版 APK は従来の BuildAndroidApk。
+- 試遊版の縦画面検証は Tools/check_portrait.ps1 -Player Builds/Step1/Playtest/EbiHakoniwa.exe。720×1280 の日英画像を保存し、画像寸法と HUD の描画を確認する。配置間隔は EditMode でも検証。
+- Windows 試遊版の -captureMilestone3Dir 出力先 -probeDock は実ウィンドウを操作する。-probeAt X Y でモニター指定、-probeMaximized で最大化。-probeQuit で常駐のまま終了し、次に -probeDock -checkRestore で再起動後の状態を記録する。テスト用の復元設定は通常プレイと別キー。モニター座標は物理ピクセル。
+- -runPerfSuite 出力先.csv -live100 -afterDock で常駐往復後の100体を360フレーム計測。実時間と画面キャプチャを併せて確認する。撮影用に生成した村は保存しない。
+- 経済倍率は stages.json に集約。standard_30day のときだけステージ選択時に定義を複製して適用する。UI とシミュレーションは同じ carryCapacity を参照する。既存セーブ形式は維持。
+- 起動時の集計とスリープ復帰処理は GameBootstrap.RunOfflineRoutine に集約。実行中の重複集計と終了時・フォーカス喪失時の途中保存を防ぐ。
+
 ## 住民の移動・運搬・操作（2026-12-16）
 
 GameBootstrap は最終 Tick の直前に座標を記録し、IsoMapRenderer.DisplayGrid を描画・追跡・選択に使用。判定や保存は従来の GridPos。常駐時は記録を省く。口元の基準は通常画面と DockVillage で MouthOffset を共有する。

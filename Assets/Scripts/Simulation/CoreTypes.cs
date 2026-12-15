@@ -260,6 +260,10 @@ namespace EbiHakoniwa.Simulation
         public int mapSeed = 1001;
         public float progressionPaceScale = 1.0f;
         public string growthProfile = "fast_verify";
+        public int outputMultiplier = 1;
+        public int carryMultiplier = 1;
+        public int constructionCostPercent = 100;
+        public int recipeCostPercent = 100;
         public int clearTargetPopulation = 20;
         public float clearTargetSatisfaction = 80.0f;
         public float clearHoldSeconds = 8.0f;

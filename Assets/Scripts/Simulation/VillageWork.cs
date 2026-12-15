@@ -60,28 +60,38 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        private static int ScaleCost(int amount, int percent) =>
+            amount <= 0 || percent <= 0 ? amount : Math.Max(1, amount * percent / 100);
+
         // Each engine owns its scaled definitions. Shared test data and existing recipes remain immutable.
-        private static GameConfigDatabase WorkEconomy(GameConfigDatabase source)
+        private static GameConfigDatabase WorkEconomy(GameConfigDatabase source, StageDef stage)
         {
             var db = new GameConfigDatabase();
             foreach (var r in source.ResourceOrder) { db.Resources.Add(r.id,r); db.ResourceOrder.Add(r); }
-            foreach (var sp in source.SpeciesOrder) { db.Species.Add(sp.id,sp); db.SpeciesOrder.Add(sp); }
+            foreach (var species in source.SpeciesOrder)
+            {
+                var sp = JsonUtility.FromJson<SpeciesDef>(JsonUtility.ToJson(species));
+                sp.carryCapacity *= Math.Max(1, stage.carryMultiplier);
+                db.Species.Add(sp.id,sp);
+                db.SpeciesOrder.Add(sp);
+            }
             foreach (var st in source.StageOrder) { db.Stages.Add(st.id,st); db.StageOrder.Add(st); }
             foreach (var n in source.UpgradeOrder) { db.Upgrades.Add(n.id,n); db.UpgradeOrder.Add(n); }
             foreach (var def in source.BuildingOrder)
             {
                 var b = JsonUtility.FromJson<BuildingDef>(JsonUtility.ToJson(def));
-                if (b.category == "process" || b.category == "gather") b.outputAmount *= 2;
+                if (b.category == "process" || b.category == "gather") b.outputAmount *= Math.Max(1, stage.outputMultiplier);
                 if (b.buildCost != null)
                     foreach (var c in b.buildCost)
-                        if (c.resourceId == "lumber" || c.resourceId == "raw_stone") c.amount += c.amount / 4;
+                        if (c.resourceId == "lumber" || c.resourceId == "raw_stone")
+                            c.amount = ScaleCost(c.amount, stage.constructionCostPercent);
                 db.Buildings.Add(b.id,b);
                 db.BuildingOrder.Add(b);
             }
             foreach (var recipe in source.RecipeOrder)
             {
                 var r = JsonUtility.FromJson<FactoryRecipeDef>(JsonUtility.ToJson(recipe));
-                foreach (var c in r.ingredients) c.amount += c.amount / 4;
+                foreach (var c in r.ingredients) c.amount = ScaleCost(c.amount, stage.recipeCostPercent);
                 db.Recipes.Add(r.speciesId,r);
                 db.RecipeOrder.Add(r);
             }

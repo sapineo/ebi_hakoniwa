@@ -190,7 +190,7 @@ namespace EbiHakoniwa.Presentation
                     var offset = IsoMapRenderer.MouthOffset(s.Facing);
                     var rect = cargo.rectTransform;
                     rect.anchorMin = rect.anchorMax = new Vector2(.5f,0);
-                    rect.anchoredPosition = new Vector2(offset.x * 72f, (offset.y + sprite.pivot.y / sprite.rect.height) * img.rectTransform.sizeDelta.y);
+                    rect.anchoredPosition = new Vector2(offset.x * img.rectTransform.sizeDelta.x, (offset.y + sprite.pivot.y / sprite.rect.height) * img.rectTransform.sizeDelta.y);
                     rect.sizeDelta = new Vector2(32,32);
                     cargo.sprite = _catalog.GetStaticSprite("res_" + s.CarriedResourceId);
                 }

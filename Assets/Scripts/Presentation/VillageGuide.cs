@@ -77,6 +77,8 @@ namespace EbiHakoniwa.Presentation
             RefreshTopBar();
         }
 
+        public static float PortraitControlsTop(float guideHeight) => Mathf.Max(208f, 119f + guideHeight + 8f);
+
         private void RefreshGuide()
         {
             var mission=_sim.Mission;
@@ -151,6 +153,8 @@ namespace EbiHakoniwa.Presentation
             float baseHeight=Screen.height>Screen.width ? 82 : 62;
             _guidanceBannerRt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
                 Mathf.Clamp(Mathf.Ceil(_guidanceText.preferredHeight)+14,baseHeight,120));
+            if (Screen.height > Screen.width && _viewBar != null)
+                _viewBar.anchoredPosition = new Vector2(-136,-PortraitControlsTop(_guidanceBannerRt.rect.height));
         }
     }
 }

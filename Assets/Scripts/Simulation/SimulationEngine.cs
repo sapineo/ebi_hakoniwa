@@ -19,7 +19,8 @@ namespace EbiHakoniwa.Simulation
     /// </summary>
     public partial class SimulationEngine
     {
-        public readonly GameConfigDatabase Config;
+        private readonly GameConfigDatabase _baseConfig;
+        public GameConfigDatabase Config { get; private set; }
         public StageDef CurrentStage { get; private set; }
         public WorldMap Map { get; private set; }
         public Pathfinder Pathfinder { get; private set; }
@@ -149,10 +150,8 @@ namespace EbiHakoniwa.Simulation
 
         public SimulationEngine(GameConfigDatabase config, int mapSeed = 1001, bool useStagePace = false)
         {
-            Config = config ?? throw new ArgumentNullException(nameof(config));
+            _baseConfig = Config = config ?? throw new ArgumentNullException(nameof(config));
             _useStagePace = useStagePace;
-            if (useStagePace && ResolveStage(null, mapSeed).growthProfile == "standard_30day")
-                Config = WorkEconomy(config);
             InitializeNewWorld(mapSeed);
         }
 
@@ -160,7 +159,7 @@ namespace EbiHakoniwa.Simulation
         {
             Mission = VillageMission.Free;
             LastHandProcess = -100;
-            CurrentStage = ResolveStage(stageId, mapSeed);
+            SelectStage(stageId, mapSeed);
             Map = new WorldMap(CurrentStage.mapWidth > 0 ? CurrentStage.mapWidth : WorldMap.DefaultSize,
                                CurrentStage.mapHeight > 0 ? CurrentStage.mapHeight : WorldMap.DefaultSize,
                                mapSeed);
@@ -585,12 +584,20 @@ namespace EbiHakoniwa.Simulation
             return "★理想郷達成!";
         }
 
+        private void SelectStage(string stageId, int seed)
+        {
+            var stage = ResolveStage(stageId, seed);
+            if (CurrentStage == stage) return;
+            CurrentStage = stage;
+            Config = StandardGrowth ? WorkEconomy(_baseConfig, stage) : _baseConfig;
+        }
+
         private StageDef ResolveStage(string stageId, int fallbackSeed)
         {
-            if (!string.IsNullOrEmpty(stageId) && Config.Stages.TryGetValue(stageId, out var found))
+            if (!string.IsNullOrEmpty(stageId) && _baseConfig.Stages.TryGetValue(stageId, out var found))
                 return found;
-            if (Config.StageOrder != null && Config.StageOrder.Count > 0)
-                return Config.StageOrder[0];
+            if (_baseConfig.StageOrder != null && _baseConfig.StageOrder.Count > 0)
+                return _baseConfig.StageOrder[0];
             return new StageDef { id = "stage1_koromo_canal", name = "Stage 1: ころも水郷の村", mapSeed = fallbackSeed };
         }
 
@@ -1875,7 +1882,7 @@ namespace EbiHakoniwa.Simulation
         {
             int baseCap = Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.carryCapacity : 2;
             var mods = Upgrades.GetModifiers(s.SpeciesId);
-            return Math.Max(1, baseCap * (StandardGrowth ? 2 : 1) + mods.CarryCapacityBonus);
+            return Math.Max(1, baseCap + mods.CarryCapacityBonus);
         }
 
         private void ResetToIdle(ShrimpAgent s, string reason)
@@ -3476,7 +3483,7 @@ namespace EbiHakoniwa.Simulation
         {
             Mission = Enum.IsDefined(typeof(VillageMission), data.missionStep) ? (VillageMission)data.missionStep : VillageMission.Free;
             LastHandProcess = -100;
-            CurrentStage = ResolveStage(data.stageId, data.mapSeed);
+            SelectStage(data.stageId, data.mapSeed);
             Map = new WorldMap(
                 data.mapWidth > 0 ? data.mapWidth : WorldMap.DefaultSize,
                 data.mapHeight > 0 ? data.mapHeight : WorldMap.DefaultSize,

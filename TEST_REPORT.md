@@ -5,6 +5,15 @@
 
 > **誠実性ルールに基づく区分**: 実測・目視で確認した項目と、未実施の項目（Android実機テスト・Steamworks連携・本番ドット絵差し替え等）を明確に分離しています。
 
+## 製品化準備 Step 1（2026-12-16）
+
+- Unity EditMode 通常105件合格、失敗0件、64.66秒。長期Explicit 2件は未実施。Logs/Step1/editmode.xml。自然成長100体、満足98.1%、行動不能0、100体の計算0.236ms/tick。再開差は連続40体・粉104、反復ロード41体・粉43で未解消。
+- Windows Playtest、Windows Release、Android 開発 APK のビルド成功。Presentation.dll の CaptureHarness は試遊版に存在し、配布用では除外を確認。ログと画像は Logs/Step1、ビルドは Builds/Step1。
+- Windows 実ウィンドウの自動操作で3台（96/144/144 DPI）とボーダーレス全画面を検証。screen1、screen2、screen3、fullscreen、quitDock の各 window.txt で3サイズとも最前面・作業領域右下・外寸とクライアント寸法の一致を検証。150%から100%への移動で下限を割った通常窓は復帰後にクライアント960×540に補正。最大化・全画面復帰を確認。
+- 540×180で終了し、再起動後の最初の計測は960×540、その後1184×664へ復元（restart/window.txt）。初回描画以前の一瞬のサイズ変化は未確認。
+- RTX 4070 SUPER、Windows、常駐往復後の1600×900、等速、ベンチマーク用に生成した100体が平均100体表示。360フレームの実時間で平均60.00 FPS、16.666ms/frame（live100.csv、live100.png）。60 FPS制限下での短時間測定。GPU単体の処理時間、自然成長した大規模村の長時間測定ではない。
+- Tools/check_portrait.ps1 で日英720×1280の撮影と描画チェックに成功（portraitVerified）。物理マウス・キーボードによる手動試遊、125% DPI、Android実機は未実施。
+
 ## 住民の移動と仕事（2026-12-16）
 
 EditMode 通常102件合格、失敗0件、長期Explicit 2件は未実施（Logs/Work/editmode.xml）。位置補間と瞬間移動、8方向の荷物位置、ケア上限と復帰を追加検証。Windows 試遊版・Android APK ビルド成功（Builds/Work）。

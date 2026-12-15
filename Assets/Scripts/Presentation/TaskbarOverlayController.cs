@@ -36,6 +36,26 @@ namespace EbiHakoniwa.Presentation
             return new RectInt(work.xMax - size.x, work.yMax - size.y, size.x, size.y);
         }
 
+        public void InitializeWindow(bool capture)
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            _capture = capture;
+            _skipMinimum = capture && Array.IndexOf(Environment.GetCommandLineArgs(), "-probeDock") < 0;
+            if (_skipMinimum) return;
+            bool restore = PlayerPrefs.GetInt(Pref + "Docked", 0) != 0;
+            if (restore || (!Screen.fullScreen && (Screen.width < MinWidth || Screen.height < MinHeight)))
+            {
+                var size = WindowSize(PlayerPrefs.GetInt(Pref+"Width",1280), PlayerPrefs.GetInt(Pref+"Height",720),0,false);
+                var mode = restore ? (FullScreenMode)PlayerPrefs.GetInt(Pref+"Mode",(int)FullScreenMode.Windowed) : FullScreenMode.Windowed;
+                Screen.SetResolution(size.x,size.y,mode);
+                _nextSizeCheck = Time.unscaledTime + 1f;
+                StartCoroutine(VerifyStartupSize(size, mode));
+                PlayerPrefs.SetInt(Pref+"Docked",0);
+                PlayerPrefs.Save();
+            }
+#endif
+        }
+
         public void CycleDockSize()
         {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -132,7 +152,21 @@ namespace EbiHakoniwa.Presentation
         private bool _hasSavedWindowState;
 
         private float _nextSizeCheck;
+        private RectInt _dockBounds;
+        private int _settleFrames;
         private bool _quitting;
+        private bool _capture;
+        private bool _skipMinimum;
+        private string Pref => _capture ? "Window.Probe." : "Window.";
+
+        private System.Collections.IEnumerator VerifyStartupSize(Vector2Int size, FullScreenMode mode)
+        {
+            // The native player can still apply its persisted resolution after Awake.
+            yield return null;
+            yield return null;
+            if (!_quitting && !IsTaskbarMode && (Screen.width != size.x || Screen.height != size.y || Screen.fullScreenMode != mode))
+                Screen.SetResolution(size.x,size.y,mode);
+        }
 
         private void OnApplicationQuit()
         {
@@ -144,7 +178,18 @@ namespace EbiHakoniwa.Presentation
 
         private void LateUpdate()
         {
-            if (_quitting || IsTaskbarMode || Screen.fullScreen || Time.unscaledTime < _nextSizeCheck ||
+            if (_quitting) return;
+            if (_settleFrames > 0)
+            {
+                _settleFrames--;
+                if (IsTaskbarMode) PositionDock(_hwnd);
+                else if (_savedMode == FullScreenMode.Windowed)
+                {
+                    if (!_wasMaximized || !IsZoomed(_hwnd)) RestoreBounds(_hwnd);
+                }
+                return;
+            }
+            if (_skipMinimum || IsTaskbarMode || Screen.fullScreen || Time.unscaledTime < _nextSizeCheck ||
                 Screen.width <= 0 || Screen.height <= 0) return;
             if (Screen.width >= MinWidth && Screen.height >= MinHeight) return;
             var size = WindowSize(Screen.width, Screen.height, 0, false);
@@ -154,11 +199,19 @@ namespace EbiHakoniwa.Presentation
 
         private void ResizeDock(IntPtr hwnd, RectInt work)
         {
-            var bounds = DockBounds(work, _preset);
-            var size = bounds.size;
+            _dockBounds = DockBounds(work, _preset);
+            var size = _dockBounds.size;
             // Let Unity compute the client size from the original window style on every switch.
             SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
             Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+            _settleFrames = 5;
+            PositionDock(hwnd);
+        }
+
+        private void PositionDock(IntPtr hwnd)
+        {
+            var bounds = _dockBounds;
+            var size = bounds.size;
             int borderless = (_savedStyle & ~(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP;
             SetWindowLong(hwnd, GWL_STYLE, borderless);
             SetWindowPos(hwnd, HWND_TOPMOST, bounds.x, bounds.y,
@@ -205,7 +258,8 @@ namespace EbiHakoniwa.Presentation
             {
                 if (!TryGetWorkArea(hwnd, out var work)) return false;
                 _savedMode = Screen.fullScreenMode;
-                _wasMaximized = _savedMode == FullScreenMode.Windowed && IsZoomed(hwnd);
+                _wasMaximized = (_savedMode == FullScreenMode.Windowed || _savedMode == FullScreenMode.MaximizedWindow) && IsZoomed(hwnd);
+                if (_wasMaximized) _savedMode = FullScreenMode.Windowed;
                 // Capture the normal bounds too, so unmaximizing after a round trip still works.
                 if (_wasMaximized) ShowWindow(hwnd, SW_RESTORE);
                 if (!GetWindowRect(hwnd, out _savedRect) || !GetClientRect(hwnd, out var client))
@@ -216,23 +270,98 @@ namespace EbiHakoniwa.Presentation
                 _savedStyle = GetWindowLong(hwnd, GWL_STYLE);
                 _savedResW = _savedMode == FullScreenMode.Windowed ? Mathf.Max(MinWidth, client.Right) : Screen.width;
                 _savedResH = _savedMode == FullScreenMode.Windowed ? Mathf.Max(MinHeight, client.Bottom) : Screen.height;
+                if (_savedMode == FullScreenMode.Windowed)
+                {
+                    // The minimum is a client size. Keep the original DPI-dependent non-client area.
+                    _savedRect.Right += _savedResW - client.Right;
+                    _savedRect.Bottom += _savedResH - client.Bottom;
+                }
                 _hasSavedWindowState = true;
+                PlayerPrefs.SetInt(Pref+"Width", _savedResW);
+                PlayerPrefs.SetInt(Pref+"Height", _savedResH);
+                PlayerPrefs.SetInt(Pref+"Mode", (int)_savedMode);
+                PlayerPrefs.SetInt(Pref+"Docked", 1);
+                PlayerPrefs.Save();
 
                 ResizeDock(hwnd, work);
             }
             else if (_hasSavedWindowState)
             {
                 _hasSavedWindowState = false;
+                PlayerPrefs.SetInt(Pref+"Docked",0);
+                PlayerPrefs.Save();
                 _nextSizeCheck = Time.unscaledTime + .4f;
                 SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
                 if (!_wasMaximized) Screen.SetResolution(_savedResW, _savedResH, _savedMode);
-                int w = Math.Max(MinWidth, _savedRect.Right - _savedRect.Left);
-                int h = Math.Max(MinHeight, _savedRect.Bottom - _savedRect.Top);
-                SetWindowPos(hwnd, HWND_NOTOPMOST, _savedRect.Left, _savedRect.Top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-                if (_wasMaximized) ShowWindow(hwnd, SW_MAXIMIZE);
+                _settleFrames = 5;
+                RestoreBounds(hwnd);
             }
             return true;
         }
+
+        private void RestoreBounds(IntPtr hwnd)
+        {
+            int w = Math.Max(MinWidth, _savedRect.Right - _savedRect.Left);
+            int h = Math.Max(MinHeight, _savedRect.Bottom - _savedRect.Top);
+            SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
+            SetWindowPos(hwnd, HWND_NOTOPMOST, _savedRect.Left, _savedRect.Top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+            if (_wasMaximized) ShowWindow(hwnd, SW_MAXIMIZE);
+        }
+
+#if EBI_CAPTURE || DEVELOPMENT_BUILD
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        internal System.Collections.IEnumerator ProbeWindow(string directory)
+        {
+            var args = Environment.GetCommandLineArgs();
+            var delay = new WaitForSecondsRealtime(.65f);
+            yield return delay;
+            IntPtr hwnd = ResolveWindowHandle();
+            if (hwnd == IntPtr.Zero) throw new InvalidOperationException("Window not found");
+            void Log(string phase)
+            {
+                GetWindowRect(hwnd,out var r);
+                GetClientRect(hwnd,out var client);
+                TryGetWorkArea(hwnd,out var work);
+                bool top = (GetWindowLong(hwnd,-20) & 8) != 0;
+                System.IO.File.AppendAllText(System.IO.Path.Combine(directory,"window.txt"),
+                    $"{phase} {Screen.fullScreenMode} zoom={IsZoomed(hwnd)} top={top} dpi={GetDpiForWindow(hwnd)} rect={r.Left},{r.Top},{r.Right-r.Left},{r.Bottom-r.Top} client={client.Right}x{client.Bottom} work={work}\n");
+            }
+            Log("startup");
+            if (Array.IndexOf(args,"-checkRestore") >= 0)
+            {
+                yield return new WaitForSecondsRealtime(1.2f);
+                Log("settled");
+                yield break;
+            }
+            int index = Array.IndexOf(args,"-probeAt");
+            if (index >= 0 && index+2 < args.Length)
+            {
+                SetWindowPos(hwnd, HWND_NOTOPMOST, int.Parse(args[index+1]), int.Parse(args[index+2]),0,0,1 | 0x10);
+                yield return delay;
+            }
+            if (Array.IndexOf(args,"-probeMaximized") >= 0)
+            {
+                ShowWindow(hwnd,SW_MAXIMIZE);
+                yield return delay;
+            }
+            Log("before");
+            SetTaskbarMode(true);
+            yield return delay;
+            Log("dock");
+            for (int i=0;i<2;i++)
+            {
+                CycleDockSize();
+                yield return delay;
+                Log(i==0?"wide":"small");
+            }
+            if (Array.IndexOf(args,"-probeQuit") >= 0) yield break;
+            SetTaskbarMode(false);
+            yield return delay;
+            Log("restored");
+        }
+#endif
 
         private void OnDestroy()
         {

@@ -47,9 +47,12 @@ namespace EbiHakoniwa.Editor
         public static void BuildWindows() => BuildWindowsPlayer("Builds/Windows", BuildOptions.Development);
 
         [MenuItem("EbiHakoniwa/Build Windows x64 Playtest")]
-        public static void BuildWindowsPlaytest() => BuildWindowsPlayer("Builds/Playtest", BuildOptions.None);
+        public static void BuildWindowsPlaytest() => BuildWindowsPlayer("Builds/Playtest", BuildOptions.None, true);
 
-        private static void BuildWindowsPlayer(string folder, BuildOptions options)
+        [MenuItem("EbiHakoniwa/Build Windows x64 Release")]
+        public static void BuildWindowsRelease() => BuildWindowsPlayer("Builds/Release", BuildOptions.None);
+
+        private static void BuildWindowsPlayer(string folder, BuildOptions options, bool capture = false)
         {
             CreateMainScene();
             Directory.CreateDirectory(folder);
@@ -58,6 +61,7 @@ namespace EbiHakoniwa.Editor
                 scenes = new[] { MainScenePath },
                 locationPathName = Path.Combine(folder, "EbiHakoniwa.exe"),
                 target = BuildTarget.StandaloneWindows64,
+                extraScriptingDefines = capture ? new[] { "EBI_CAPTURE" } : new string[0],
                 options = options
             };
             BuildReport report = BuildPipeline.BuildPlayer(opts);
