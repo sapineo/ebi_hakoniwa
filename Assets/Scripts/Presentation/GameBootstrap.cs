@@ -648,6 +648,37 @@ namespace EbiHakoniwa.Presentation
             {
                 if (OffscreenCapture)
                 {
+                    if (Array.IndexOf(Environment.GetCommandLineArgs(), "-captureWork") >= 0)
+                    {
+                        var worker = Sim.Shrimp[0];
+                        worker.GridPos = new Vector2(25,26);
+                        worker.Stamina = 65;
+                        worker.Dissatisfaction = 23;
+                        worker.Hunger = 32;
+                        worker.Fatigue = 45;
+                        worker.Motion = ShrimpMotion.Carry;
+                        worker.Facing = IsoDirection.SE;
+                        worker.ActivityState = ShrimpActivityState.MovingToDeliver;
+                        worker.CarriedResourceId = "raw_wood";
+                        worker.CarriedAmount = 2;
+                        worker.StatusText = "原木を運搬中";
+                        _cameraCtrl.CenterOnGrid(25,26,2);
+                        _renderer.RefreshAfterWorldReset();
+                        _ui.OpenCaptureView("care");
+                        _renderer.SnapshotResidents();
+                        worker.GridPos += Vector2.right * .3f;
+                        for (int i=0; i<=6; i++)
+                        {
+                            _renderer.SyncVisuals(i/6f);
+                            yield return null;
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, $"carry{i}.png"));
+                        }
+                        _ui.OpenCaptureView("jobs");
+                        yield return new WaitForSecondsRealtime(.4f);
+                        yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"jobs.png"));
+                        Application.Quit();
+                        yield break;
+                    }
                     var mill=Sim.Buildings.Find(b=>b.DefId=="lumbermill");
                     if (mill!=null) Sim.TryDemolishBuilding(mill.InstanceId,out _,out _);
                     var stock=Sim.Buildings.Find(b=>b.DefId=="warehouse");
@@ -917,6 +948,8 @@ namespace EbiHakoniwa.Presentation
                 _tickWatch.Restart();
                 while (_simAccumulator >= FixedSimStep && steps < 8)
                 {
+                    if (!_taskbar.IsTaskbarMode && _simAccumulator - FixedSimStep < FixedSimStep)
+                        _renderer.SnapshotResidents();
                     Sim.Tick(FixedSimStep);
                     _simAccumulator -= FixedSimStep;
                     steps++;
@@ -926,7 +959,8 @@ namespace EbiHakoniwa.Presentation
                     LastSimTickMs = (float)_tickWatch.Elapsed.TotalMilliseconds / steps;
             }
 
-            if (!_taskbar.IsTaskbarMode) _renderer.SyncVisuals();
+            if (!_taskbar.IsTaskbarMode)
+                _renderer.SyncVisuals(Sim.SimSpeed > 0 ? _simAccumulator / FixedSimStep : 1f);
         }
 
         private void ApplyWallClockGapIfSuspended()

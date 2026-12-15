@@ -6,6 +6,11 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## 住民の移動・運搬・操作（2026-12-16）
+
+GameBootstrap は最終 Tick の直前に座標を記録し、IsoMapRenderer.DisplayGrid を描画・追跡・選択に使用。判定や保存は従来の GridPos。常駐時は記録を省く。口元の基準は通常画面と DockVillage で MouthOffset を共有する。
+ケアの予告と適用は SimulationEngine.CareChanges、担当選択はえび一覧と詳細の OpenJobs で共通化。既存セーブ形式の変更なし。Windows 試遊版に -captureOffscreen -captureMilestone3Dir 出力先 -captureWork を指定すると運搬の補間7枚と担当画面を記録する。
+
 ## 在庫表示と方位付き回転（2026-12-16）
 
 ガイドの版表示は Compass 01。VillageGuide は案内文の描画高に合わせて枠を調整する。資材の上下段は HakoniwaUIManager に集約し、VillageHud は作業状況と方位を表示する。

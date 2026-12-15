@@ -369,7 +369,7 @@ namespace EbiHakoniwa.Presentation
             for (int i = 0; i < _sim.Shrimp.Count; i++)
             {
                 if (_sim.SleepingAtHome(_sim.Shrimp[i])) continue;
-                float d2 = (_sim.Shrimp[i].GridPos - gridFloat).sqrMagnitude;
+                float d2 = (_renderer.DisplayGrid(_sim.Shrimp[i]) - gridFloat).sqrMagnitude;
                 if (d2 < bestD2)
                 {
                     bestD2 = d2;

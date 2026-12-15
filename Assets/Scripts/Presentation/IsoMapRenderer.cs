@@ -98,8 +98,29 @@ namespace EbiHakoniwa.Presentation
             CreatePreviewAndSelectionHelpers();
         }
 
+        private readonly Dictionary<ShrimpAgent, Vector2> _previous = new Dictionary<ShrimpAgent, Vector2>(128);
+        private float _phase = 1f;
+
+        public void SnapshotResidents()
+        {
+            _previous.Clear();
+            foreach (var s in _sim.Shrimp) _previous[s] = s.GridPos;
+        }
+
+        public static Vector2 BlendPosition(Vector2 prior, Vector2 current, float phase)
+        {
+            return (current - prior).sqrMagnitude > 2.25f ? current : Vector2.Lerp(prior, current, phase);
+        }
+
+        public Vector2 DisplayGrid(ShrimpAgent s)
+        {
+            return _phase < 1 && _previous.TryGetValue(s, out var prior)
+                ? BlendPosition(prior, s.GridPos, _phase) : s.GridPos;
+        }
+
         public void RefreshAfterWorldReset()
         {
+            _previous.Clear();
             foreach (var kv in _buildingViews)
             {
                 if (kv.Value?.Main != null) Destroy(kv.Value.Main.gameObject);
@@ -321,8 +342,10 @@ namespace EbiHakoniwa.Presentation
                 _waterwayPreviewRenderer.color = canAct ? new Color(0.45f, 0.92f, 1f, 0.85f) : new Color(1f, 0.35f, 0.35f, 0.75f);
         }
 
-        public void SyncVisuals()
+        public void SyncVisuals(float phase = 1f)
         {
+            _phase = Mathf.Clamp01(phase);
+            if (_phase == 1f && _previous.Count > 0) _previous.Clear();
             if (_sim == null || _cam == null) return;
 
             if (_lastBuildingCount != _sim.Buildings.Count)
@@ -944,7 +967,8 @@ namespace EbiHakoniwa.Presentation
                     continue;
                 }
                 var home = _sim.SleepingAtHome(agent) ? _sim.GetBuilding(agent.HomeBuildingId) : null;
-                Vector2 wp = Projection.GridToWorld(home != null ? home.FootprintCenterGrid : agent.GridPos);
+                Vector2 grid = home != null ? home.FootprintCenterGrid : DisplayGrid(agent);
+                Vector2 wp = Projection.GridToWorld(grid);
                 bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
                 if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);
                 if (!vis) continue;
@@ -958,7 +982,7 @@ namespace EbiHakoniwa.Presentation
                 sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce + lift, 0f);
                 sv.Body.transform.localScale = new Vector3(ShrimpVisualScale, ShrimpVisualScale, 1f);
                 sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, Projection.Facing(agent.Facing), agent.Motion, agent.AnimTime, 7f);
-                sv.Body.sortingOrder = Projection.GetSortingOrder(agent.GridPos.x, agent.GridPos.y, SeeThrough ? 16000 : 20);
+                sv.Body.sortingOrder = Projection.GetSortingOrder(grid.x, grid.y, SeeThrough ? 16000 : 20);
                 if (agent.IsImmobilized)
                     sv.Body.color = new Color(0.62f, 0.62f, 0.72f, 0.9f);
                 else if (agent.CurrentLayer == WaterwayLayer.Underground && agent.Id != SelectedShrimpId)
@@ -982,7 +1006,7 @@ namespace EbiHakoniwa.Presentation
         private void SyncCarriedOverlay(ShrimpView sv, ShrimpAgent agent)
         {
             var bsr = sv.CarryItem;
-            if (!agent.IsCarrying || agent.ActivityState == ShrimpActivityState.Eating)
+            if (!sv.Body.enabled || !agent.IsCarrying || agent.ActivityState == ShrimpActivityState.Eating)
             {
                 if (bsr.enabled) bsr.enabled = false;
                 return;
@@ -994,34 +1018,23 @@ namespace EbiHakoniwa.Presentation
             bsr.sprite = propSprite != null ? propSprite : _catalog.GetFallbackWhiteSprite();
             bsr.color = Color.white;
 
-            float bob = Mathf.Sin(agent.AnimTime * 10f) * 0.025f;
-            Vector3 offset;
-            int orderDelta;
-            switch (Projection.Facing(agent.Facing))
+            bsr.transform.localPosition = MouthOffset(Projection.Facing(agent.Facing));
+            bsr.transform.localScale = new Vector3(1.68f, 1.68f, 1f);
+            bsr.sortingOrder = sv.Body.sortingOrder + 1;
+        }
+
+        public static Vector2 MouthOffset(IsoDirection facing)
+        {
+            switch (facing)
             {
-                case IsoDirection.SW:
                 case IsoDirection.S:
-                    offset = new Vector3(-0.22f, 0.16f + bob, 0f);
-                    orderDelta = 1;
-                    break;
-                case IsoDirection.SE:
+                case IsoDirection.SW: return new Vector2(-.36f, .19f);
                 case IsoDirection.E:
-                    offset = new Vector3(0.22f, 0.16f + bob, 0f);
-                    orderDelta = 1;
-                    break;
-                case IsoDirection.NW:
+                case IsoDirection.SE: return new Vector2(.36f, .19f);
                 case IsoDirection.W:
-                    offset = new Vector3(-0.18f, 0.25f + bob, 0f);
-                    orderDelta = 1;
-                    break;
-                default:
-                    offset = new Vector3(0.18f, 0.25f + bob, 0f);
-                    orderDelta = 1;
-                    break;
+                case IsoDirection.NW: return new Vector2(-.40f, .34f);
+                default: return new Vector2(.40f, .34f);
             }
-            bsr.transform.localPosition = offset + Vector3.up * .34f;
-            bsr.transform.localScale = new Vector3(1.32f, 1.32f, 1f);
-            bsr.sortingOrder = sv.Body.sortingOrder + orderDelta;
         }
 
         private void SyncShrimpEmote(ShrimpView sv, ShrimpAgent agent)
@@ -1103,7 +1116,7 @@ namespace EbiHakoniwa.Presentation
         public Vector2 ResidentWorldPosition(ShrimpAgent s)
         {
             var home = _sim.SleepingAtHome(s) ? _sim.GetBuilding(s.HomeBuildingId) : null;
-            return Projection.GridToWorld(home != null ? home.FootprintCenterGrid : s.GridPos);
+            return Projection.GridToWorld(home != null ? home.FootprintCenterGrid : DisplayGrid(s));
         }
 
         private void SyncSelectionHighlight()

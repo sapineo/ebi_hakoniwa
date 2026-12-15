@@ -14,6 +14,7 @@ namespace EbiHakoniwa.Presentation
         private readonly Image _sky;
         private readonly List<Image> _scenery = new List<Image>();
         private readonly List<Image> _residents = new List<Image>();
+        private readonly List<Image> _cargo = new List<Image>();
         private readonly List<Text> _names = new List<Text>();
         private readonly List<ShrimpAgent> _visible = new List<ShrimpAgent>();
         private readonly System.Action<int> _select;
@@ -148,6 +149,7 @@ namespace EbiHakoniwa.Presentation
                 {
                     if (_visible.Count > 0) _select(_visible[(_start + slot) % _visible.Count].Id);
                 });
+                _cargo.Add(Picture(img.transform,"Cargo"));
                 var badge = Picture(img.transform,"Nameplate");
                 badge.sprite = VillageSkin.Frame(VillageSkin.Finish.Inset);
                 badge.type = Image.Type.Sliced;
@@ -181,6 +183,17 @@ namespace EbiHakoniwa.Presentation
                     x += Mathf.Sin(time*1.5f)*Mathf.Clamp((span/slots-86)*.5f,0,10);
                 var sprite = _catalog.GetShrimpFrame(s.SpeciesId,s.Facing,s.Motion,time);
                 Place(img,x,19+bob,Mathf.Min(h-20,s.Id == _focus ? 106 : 86),sprite);
+                var cargo = _cargo[i];
+                cargo.enabled = s.IsCarrying && s.ActivityState != ShrimpActivityState.Eating;
+                if (cargo.enabled)
+                {
+                    var offset = IsoMapRenderer.MouthOffset(s.Facing);
+                    var rect = cargo.rectTransform;
+                    rect.anchorMin = rect.anchorMax = new Vector2(.5f,0);
+                    rect.anchoredPosition = new Vector2(offset.x * 72f, (offset.y + sprite.pivot.y / sprite.rect.height) * img.rectTransform.sizeDelta.y);
+                    rect.sizeDelta = new Vector2(32,32);
+                    cargo.sprite = _catalog.GetStaticSprite("res_" + s.CarriedResourceId);
+                }
                 var name = _names[i];
                 name.text = s.IsFavorite ? "★"+s.Name : s.Name;
                 name.color = s.Id == _focus ? new Color(1,.83f,.43f) : Color.white;

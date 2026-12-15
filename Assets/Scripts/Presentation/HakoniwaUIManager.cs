@@ -119,6 +119,10 @@ namespace EbiHakoniwa.Presentation
         private GameObject _resourceModal;
         private Text _resourceDetailText;
         private GameObject _shrimpListModal;
+        private GameObject _jobModal;
+        private Text _jobSummary;
+        private int _jobTarget;
+        private readonly Dictionary<JobType, Button> _jobs = new Dictionary<JobType, Button>();
         private Transform _shrimpListContent;
         private GameObject _helpModal;
         private Text _helpBodyText;
@@ -241,6 +245,13 @@ namespace EbiHakoniwa.Presentation
                 case "language":
                     if (_preview) SwitchLanguage();
                     break;
+                case "care":
+                    _renderer.SelectedShrimpId = _sim.Shrimp[0].Id;
+                    RefreshInspector();
+                    break;
+                case "jobs":
+                    OpenJobs(_sim.Shrimp[0]);
+                    break;
                 case "stock":
                     ToggleModal(_resourceModal);
                     break;
@@ -329,7 +340,7 @@ namespace EbiHakoniwa.Presentation
                 _waterwayBar.SetActive(false);
                 return;
             }
-            if (_factoryModal.activeSelf || _resourceModal.activeSelf || _shrimpListModal.activeSelf ||
+            if (_factoryModal.activeSelf || _resourceModal.activeSelf || _shrimpListModal.activeSelf || _jobModal.activeSelf ||
                 _newspaper.activeSelf || _helpModal.activeSelf || _buildDrawer.activeSelf || _upgradeModal.activeSelf ||
                 _automationModal.activeSelf || _clearModal.activeSelf ||
                 (_expeditionModal != null && _expeditionModal.activeSelf))
@@ -1595,8 +1606,63 @@ namespace EbiHakoniwa.Presentation
             _resourceDetailText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(340, _resourceDetailText.preferredHeight + 32));
         }
 
+        private void OpenJobs(ShrimpAgent s)
+        {
+            _jobTarget = s.Id;
+            _jobSummary.text = English
+                ? $"{s.Name} • Choose a priority for the next task.\nIf unavailable, other jobs are still allowed."
+                : $"{s.Name}　次の仕事から、選んだ担当を優先します。\n該当する仕事がないときは、他の作業も手伝います。";
+            foreach (var pair in _jobs)
+            {
+                bool current = pair.Key == s.AssignedJob;
+                pair.Value.GetComponentInChildren<Text>().text = (current ? (English ? "Now: " : "現在　") : "") + JobToJapanese(pair.Key);
+                pair.Value.interactable = !current;
+            }
+            _jobModal.transform.SetAsLastSibling();
+            _jobModal.SetActive(true);
+        }
+
+        private void AssignJob(JobType job)
+        {
+            _jobModal.SetActive(false);
+            var s = _sim.GetShrimp(_jobTarget);
+            if (s == null) return;
+            s.AssignedJob = job;
+            if (_shrimpListModal.activeSelf) RefreshShrimpList();
+            RefreshInspector();
+            ShowToast(English ? $"{s.Name} • Next task priority: {JobToJapanese(job)}"
+                : $"{s.Name}　次の仕事から「{JobToJapanese(job)}」に変更しました");
+        }
+
+        private static string CareSummary((float stamina, float satisfaction, float fatigue, float hunger) change)
+        {
+            if (change == default) return English ? "No recovery needed" : "今は回復の必要なし";
+            string Delta(float v) => v.ToString("+0.#;-0.#;0");
+            return English
+                ? $"Energy {Delta(change.stamina)}  Mood {Delta(change.satisfaction)}\nFatigue {Delta(change.fatigue)}  Hunger {Delta(change.hunger)}"
+                : $"体力{Delta(change.stamina)}　満足{Delta(change.satisfaction)}\n疲労{Delta(change.fatigue)}　空腹{Delta(change.hunger)}";
+        }
+
         private void BuildShrimpListModal()
         {
+            _jobModal = CreateCenteredModal("Jobs", English ? "Job priority" : "担当を選ぶ", 520, 416, out var jobs);
+            _jobSummary = CreateText(jobs,"Next","",16,Color.white,480,54);
+            _jobSummary.rectTransform.anchoredPosition = new Vector2(0,150);
+            Fit(_jobSummary);
+            string[] details = English
+                ? new[]{"Help wherever needed","Collect wood, water and stone","Deliver products and recycle waste","Supply construction sites","Supply and run workshops","Work at farms and gathering sites"}
+                : new[]{"村の状況に合わせて仕事を選ぶ","森や水辺、鉱床で原料を集める","製品の搬出やごみ・堆肥の運搬","建設現場に資材を届ける","加工施設に原料を届けて加工する","農地などの採取施設で働く"};
+            foreach (JobType job in Enum.GetValues(typeof(JobType)))
+            {
+                float y = 94 - 48 * (int)job;
+                var btn = CreateButton(jobs, JobToJapanese(job), new Color(.22f,.5f,.56f), 144, () => AssignJob(job), 40);
+                btn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-170,y);
+                _jobs[job] = btn;
+                var info = CreateText(jobs,"Effect",details[(int)job],16,Color.white,328,42);
+                info.rectTransform.anchoredPosition = new Vector2(86,y);
+                Fit(info);
+            }
+            _jobModal.SetActive(false);
             _shrimpListModal = CreateCenteredModal("ShrimpListModal", "えび住民一覧と担当作業", 600f, 430f, out Transform body);
             _shrimpListContent = CreateScrollArea(body, Vector2.zero, Vector2.zero);
             _shrimpListModal.SetActive(false);
@@ -1620,7 +1686,7 @@ namespace EbiHakoniwa.Presentation
                 var agent = ordered[i];
                 var row = CreatePanel(_shrimpListContent, $"Sh_{agent.Id}",
                     agent.IsFavorite ? new Color(0.26f, 0.25f, 0.16f, 0.96f) : new Color(0.18f, 0.23f, 0.30f, 0.95f));
-                row.AddComponent<LayoutElement>().preferredHeight = 46f;
+                row.AddComponent<LayoutElement>().preferredHeight = 88f;
                 var hlg = row.AddComponent<HorizontalLayoutGroup>();
                 hlg.padding = new RectOffset(8, 8, 4, 4);
                 hlg.spacing = 6;
@@ -1630,7 +1696,7 @@ namespace EbiHakoniwa.Presentation
                 string spName = _sim.Config.Species.TryGetValue(agent.SpeciesId, out var sp) ? sp.name : agent.SpeciesId;
                 string favMark = agent.IsFavorite ? "★" : "";
                 Icon(row.transform, _catalog.GetShrimpFrame(agent.SpeciesId,IsoDirection.SE,ShrimpMotion.Idle,0), 40);
-                CreateText(row.transform, "Info", $"{favMark}{agent.Name}（{spName}）\n{_sim.ShiftLabel(agent)}　{agent.StatusText}\n空腹 {agent.Hunger:F0}%　疲労 {agent.Fatigue:F0}%", 13, Color.white, 278);
+                Fit(CreateText(row.transform, "Info", $"{favMark}{agent.Name}（{spName}）\n{_sim.ShiftLabel(agent)}　{agent.StatusText}\n担当　{JobToJapanese(agent.AssignedJob)}\n空腹 {agent.Hunger:F0}%　疲労 {agent.Fatigue:F0}%", 13, Color.white, 278));
                 int sid = agent.Id;
                 CreateButton(row.transform, "追跡", new Color(0.28f, 0.46f, 0.64f), 64, () =>
                 {
@@ -1655,15 +1721,7 @@ namespace EbiHakoniwa.Presentation
                         RefreshInspector();
                     }
                 });
-                CreateButton(row.transform, "担当", new Color(0.42f, 0.46f, 0.32f), 58, () =>
-                {
-                    var target = _sim.GetShrimp(sid);
-                    if (target != null)
-                    {
-                        target.AssignedJob = (JobType)(((int)target.AssignedJob + 1) % 6);
-                        RefreshShrimpList();
-                    }
-                });
+                CreateButton(row.transform, "担当", new Color(0.42f, 0.46f, 0.32f), 58, () => OpenJobs(agent));
             }
         }
 
@@ -2011,23 +2069,30 @@ namespace EbiHakoniwa.Presentation
                             recent.Add(s.Memories[mi]);
                         memLine = $"\n最近の出来事: {string.Join(" / ", recent)}";
                     }
+                    var care = SimulationEngine.CareChanges(s);
+                    string Stat(float now, float delta) => delta == 0 ? $"{now:F0}%" : $"{now:F0}% <color=#9CF5CE>({delta:+0.#;-0.#;0})</color>";
+                    string careTitle = care == default ? CareSummary(care) : (English ? "Care • Change in brackets" : "ケアの効果（かっこ内は変化量）");
                     _inspectorBody.text =
-                        $"性格特性: {s.GetPersonalityEffectSummary()}\n" +
+                        $"{Local("担当")}　{JobToJapanese(s.AssignedJob)}　{(English ? "Next task priority" : "次の仕事で優先")}\n" +
+                        $"<color=#9CF5CE>{careTitle}</color>\n" +
+                        $"{(English ? "Energy" : "体力")} {Stat(s.Stamina, care.stamina)}　{(English ? "Mood" : "満足")} {Stat(s.Satisfaction, care.satisfaction)}\n" +
+                        $"{(English ? "Fatigue" : "疲労")} {Stat(s.Fatigue, care.fatigue)}　{(English ? "Hunger" : "空腹")} {Stat(s.Hunger, care.hunger)}\n" +
+                        $"状態: {s.StatusText}\n所持品: {carry}\n" +
+                        $"熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
                         $"仲良し: {friendText}\n" +
-                        $"{s.GetPersonalityLabel()}　状態: {s.StatusText}\n" +
-                        $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
-                        $"所持品: {carry}\n" +
-                        $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%{milestoneLine}{memLine}";
+                        $"{s.GetPersonalityEffectSummary()}{milestoneLine}{memLine}";
                     if (!NeedActions(s, default, s.IsFavorite, _cameraCtrl.FollowShrimpId == s.Id)) return;
                     CreateButton(_inspectorActions, "担当", new Color(0.32f, 0.46f, 0.56f), 64, () =>
                     {
-                        s.AssignedJob = (JobType)(((int)s.AssignedJob + 1) % 6);
-                        RefreshInspector();
+                        OpenJobs(s);
                     });
                     CreateButton(_inspectorActions, "ケア", new Color(0.28f, 0.58f, 0.46f), 64, () =>
                     {
+                        var change = SimulationEngine.CareChanges(s);
+                        bool down = s.IsImmobilized;
                         _sim.CareForShrimp(s.Id);
-                        ShowToast($"{s.Name} を励まして体力・満足度を回復しました");
+                        string result = down && !s.IsImmobilized ? (English ? "Recovered!" : "復帰！") : Local("ケア");
+                        ShowToast($"{s.Name}　{result}　{CareSummary(change)}");
                         RefreshInspector();
                     });
                     bool following = _cameraCtrl.FollowShrimpId == s.Id;
@@ -2173,6 +2238,7 @@ namespace EbiHakoniwa.Presentation
             _factoryModal.SetActive(false);
             _resourceModal.SetActive(false);
             _shrimpListModal.SetActive(false);
+            _jobModal.SetActive(false);
             _helpModal.SetActive(false);
             if (_expeditionModal != null) _expeditionModal.SetActive(false);
             if (_upgradeModal != null) _upgradeModal.SetActive(false);
@@ -2190,6 +2256,7 @@ namespace EbiHakoniwa.Presentation
 
         private static string JobToJapanese(JobType j)
         {
+            if (English) return j.ToString();
             switch (j)
             {
                 case JobType.Auto: return "おまかせ";

@@ -12,6 +12,48 @@ namespace EbiHakoniwa.Tests
     {
         private GameConfigDatabase _config;
 
+        [Test]
+        public void Motion_InterpolatesSixFramesButSnapsOnTeleport()
+        {
+            Vector2 start = new Vector2(22,15);
+            for (int i=0; i<=6; i++)
+            {
+                var p = Presentation.IsoMapRenderer.BlendPosition(start,start + Vector2.right * .3f,i / 6f);
+                Assert.AreEqual(start.x + .05f*i,p.x,.00001f);
+            }
+            Assert.AreEqual(Vector2.zero,Presentation.IsoMapRenderer.BlendPosition(start,Vector2.zero,.2f));
+        }
+
+        [Test]
+        public void Cargo_MirrorsTheFourDirectionalSprites()
+        {
+            foreach (IsoDirection d in System.Enum.GetValues(typeof(IsoDirection)))
+            {
+                var offset = Presentation.IsoMapRenderer.MouthOffset(d);
+                bool left = d == IsoDirection.SW || d == IsoDirection.S || d == IsoDirection.NW || d == IsoDirection.W;
+                Assert.AreEqual(left,offset.x < 0);
+                Assert.That(offset.y,Is.InRange(.15f,.36f));
+            }
+        }
+
+        [Test]
+        public void Care_PreviewMatchesCappedRecoveryAndRevival()
+        {
+            var sim = new SimulationEngine(_config,1001);
+            var s = sim.Shrimp[0];
+            s.Stamina = 0;
+            s.Dissatisfaction = 100;
+            s.Fatigue = 13;
+            s.Hunger = 20;
+            s.IsImmobilized = true;
+            Assert.AreEqual((40f,30f,-13f,-15f),SimulationEngine.CareChanges(s));
+            sim.CareForShrimp(s.Id);
+            Assert.IsFalse(s.IsImmobilized);
+            Assert.AreEqual(new Vector4(40,30,0,5), new Vector4(s.Stamina,s.Satisfaction,s.Fatigue,s.Hunger));
+            for(int i=0;i<3;i++) sim.CareForShrimp(s.Id);
+            Assert.AreEqual((0f,0f,0f,0f),SimulationEngine.CareChanges(s));
+        }
+
         [TestCase(1)]
         [TestCase(-1)]
         public void Projection_ContinuousTurnMatchesCompassAndTilePicking(int sign)

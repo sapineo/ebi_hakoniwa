@@ -663,14 +663,21 @@ namespace EbiHakoniwa.Simulation
             return true;
         }
 
+        public static (float stamina, float satisfaction, float fatigue, float hunger) CareChanges(ShrimpAgent s)
+        {
+            return (Mathf.Min(40f, 100f - s.Stamina), Mathf.Min(30f, s.Dissatisfaction),
+                -Mathf.Min(25f, s.Fatigue), -Mathf.Min(15f, s.Hunger));
+        }
+
         public void CareForShrimp(int shrimpId)
         {
             var s = GetShrimp(shrimpId);
             if (s == null) return;
-            s.Stamina = Mathf.Min(100f, s.Stamina + 40f);
-            s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 30f);
-            s.Fatigue = Mathf.Max(0f, s.Fatigue - 25f);
-            s.Hunger = Mathf.Max(0f, s.Hunger - 15f);
+            var change = CareChanges(s);
+            s.Stamina += change.stamina;
+            s.Dissatisfaction -= change.satisfaction;
+            s.Fatigue += change.fatigue;
+            s.Hunger += change.hunger;
             s.Happiness = s.Satisfaction;
             if (s.IsImmobilized && s.Stamina >= 20f && s.Satisfaction >= 20f)
             {
