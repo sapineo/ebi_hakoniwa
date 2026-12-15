@@ -57,6 +57,7 @@ namespace EbiHakoniwa.Simulation
         public SocialActivityKind CurrentSocialKind = SocialActivityKind.None;
         public int SocialTargetShrimpId = -1;
         public bool IsFavorite;
+        public bool IsInShrimpTrain;
         public readonly List<string> Memories = new List<string>();
         public readonly List<string> MilestoneMemories = new List<string>();
         public readonly List<string> MilestoneKeys = new List<string>();

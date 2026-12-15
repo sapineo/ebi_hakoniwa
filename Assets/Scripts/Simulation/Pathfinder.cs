@@ -196,6 +196,9 @@ namespace EbiHakoniwa.Simulation
                 return true;
             }
 
+            if (!CanReach(start, goal.x, goal.y))
+                return false;
+
             int w = _map.Width;
             int startIdx = start.y * w + start.x;
             int goalIdx = goal.y * w + goal.x;

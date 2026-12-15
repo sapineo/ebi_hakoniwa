@@ -2467,5 +2467,125 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(100, sim.GetCurrentSoftPopCap(),
                 "Post-clear ranks + 8 codex discoveries must expand autonomous soft cap to 100.");
         }
+
+        [Test]
+        public void VillageDrama_DesirePathFormsFromTrafficAndAllowsBuilding()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.Map.SetTerrain(30, 25, TerrainType.Grass);
+            sim.Map.Waterways.SetOffRoadHeat(30, 25, 10f);
+
+            Assert.IsTrue(sim.TryFormDesirePathNow());
+            Assert.AreEqual(TerrainType.Road, sim.Map.GetTile(30, 25).Terrain);
+            Assert.AreEqual(1, sim.NaturalPathsFormedCount);
+            Assert.IsTrue(sim.Map.CanPlaceBuilding(30, 25, 1, 1),
+                "Natural desire path tiles (Road) must remain buildable for future expansion.");
+        }
+
+        [Test]
+        public void VillageDrama_CloseFriendMigratesToPartnersHouse()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var h1 = sim.Buildings.Find(b => b.DefId == "house");
+            var h2 = sim.PlaceBuildingImmediate("house", 24, 24, BuildingState.Active);
+            Assert.IsNotNull(h1);
+            Assert.IsNotNull(h2);
+
+            var s1 = sim.Shrimp[0];
+            var s2 = sim.Shrimp[1];
+            s1.HomeBuildingId = h1.InstanceId;
+            s2.HomeBuildingId = h2.InstanceId;
+            s1.AddAffinity(s2.Id, ShrimpAgent.CloseFriendThreshold + 5);
+            s2.AddAffinity(s1.Id, ShrimpAgent.CloseFriendThreshold + 5);
+
+            Assert.IsTrue(sim.TryMigrateCloseFriendNow());
+            Assert.AreEqual(s2.HomeBuildingId, s1.HomeBuildingId);
+            Assert.AreEqual(1, sim.FriendMovesCount);
+
+            var reloaded = new SimulationEngine(_config, 1001);
+            reloaded.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.AreEqual(1, reloaded.FriendMovesCount);
+        }
+
+        [Test]
+        public void VillageDrama_ShrimpTrainDetectsCanalBuddyAndBoostsSpeed()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            for (int x = 26; x <= 30; x++)
+            {
+                sim.Map.SetTerrain(x, 25, TerrainType.Grass);
+                sim.Map.SetWaterway(x, 25, WaterwayLayer.Surface, true);
+            }
+
+            var s0 = sim.Shrimp[0];
+            var s1 = sim.Shrimp[1];
+            s0.GridPos = new Vector2(26, 25);
+            s0.ActivityState = ShrimpActivityState.Wandering;
+            s0.Motion = ShrimpMotion.Walk;
+            s0.Path.Clear();
+            s0.Path.Add(new Vector2Int(30, 25));
+            s0.PathIndex = 0;
+
+            float soloSpeed = sim.GetEffectiveMoveSpeed(s0);
+
+            s1.GridPos = new Vector2(27, 25);
+            s1.ActivityState = ShrimpActivityState.Wandering;
+            s1.Motion = ShrimpMotion.Walk;
+            s1.Path.Clear();
+            s1.Path.Add(new Vector2Int(30, 25));
+            s1.PathIndex = 0;
+
+            sim.Tick(0.1f);
+
+            Assert.IsTrue(s0.IsInShrimpTrain);
+            Assert.IsTrue(s1.IsInShrimpTrain);
+            Assert.Greater(sim.GetEffectiveMoveSpeed(s0), soloSpeed * 1.08f);
+            Assert.GreaterOrEqual(sim.ShrimpTrainsFormedCount, 1);
+        }
+
+        [Test]
+        public void VillageDrama_SeasonsCozyEventsAndSpotlightPersist()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var d = sim.CaptureSaveData();
+            d.day = 1; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Spring, sim.CurrentSeason);
+            d.day = 8; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Summer, sim.CurrentSeason);
+            d.day = 15; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Autumn, sim.CurrentSeason);
+            d.day = 22; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Winter, sim.CurrentSeason);
+            d.day = 29; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Spring, sim.CurrentSeason);
+
+            sim.TriggerCozyVillageEvent();
+            Assert.AreEqual(1, sim.DriftBottlesFoundCount);
+            Assert.IsFalse(string.IsNullOrEmpty(sim.ActiveEventHeadline));
+            Assert.Greater(sim.ActiveEventTimer, 0f);
+            Assert.IsFalse(string.IsNullOrEmpty(sim.GetTaskbarHighlightLine()));
+            Assert.GreaterOrEqual(sim.PickNextSpotlightShrimpId(-1), 0);
+
+            var reloaded = new SimulationEngine(_config, 1001);
+            reloaded.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.AreEqual(sim.DriftBottlesFoundCount, reloaded.DriftBottlesFoundCount);
+            Assert.AreEqual(sim.ActiveEventHeadline, reloaded.ActiveEventHeadline);
+            Assert.AreEqual(sim.ActiveEventTimer, reloaded.ActiveEventTimer, 0.01f);
+        }
+
+        [Test]
+        public void Pathfinder_UnreachableGoalExitsEarly()
+        {
+            var map = new WorldMap(64, 64, 1001);
+            var pf = new Pathfinder(map);
+            for (int y = 34; y <= 36; y++)
+                for (int x = 34; x <= 36; x++)
+                    map.SetTerrain(x, y, TerrainType.Grass);
+
+            map.SetTerrain(34, 35, TerrainType.Rock, 1);
+            map.SetTerrain(36, 35, TerrainType.Rock, 1);
+            map.SetTerrain(35, 34, TerrainType.Rock, 1);
+            map.SetTerrain(35, 36, TerrainType.Rock, 1);
+
+            pf.BeginTick();
+            var path = new List<Vector2Int>();
+            Assert.IsFalse(pf.FindPath(new Vector2Int(30, 30), new Vector2Int(35, 35), path));
+            Assert.AreEqual(0, pf.SearchesThisTick, "Disconnected goals must exit via region check before spending A* budget.");
+        }
     }
 }

@@ -166,6 +166,13 @@ namespace EbiHakoniwa.Simulation
         public double villageSeconds;
         public string villageNews;
         public string villageGarden;
+        public int naturalPathsFormedCount;
+        public int friendMovesCount;
+        public int driftBottlesFoundCount;
+        public int shrimpTrainsFormedCount;
+        public string activeEventHeadline;
+        public float activeEventTimer;
+        public float dramaEventCooldown;
         public int day;
         public float timeOfDay;
         public float simSpeed;

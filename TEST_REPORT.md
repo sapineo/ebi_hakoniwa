@@ -1,9 +1,17 @@
-# TEST_REPORT.md — 動作検証結果（1ヶ月100体生態系・マイルストーン2）
+# TEST_REPORT.md — 動作検証結果（1ヶ月100体生態系・マイルストーン3）
 
 実施日: 2026-12-15  
 対象バージョン: Unity `6000.3.28f1` (Unity 6.3 LTS)
 
 > **誠実性ルールに基づく区分**: 実測・目視で確認した項目と、未実施の項目（Android実機テスト・Steamworks連携・本番ドット絵差し替え等）を明確に分離しています。
+
+## マイルストーン3の検証（2026-12-15）
+
+- **Unity EditMode 自動テスト**: 通常 **75件合格 / 失敗 0 / コンパイル警告 0**（`Explicit` 長期2件は除外、所要 `59.82秒`）。
+- **新規テスト5件**: 自然な小道化と建築許可 (`VillageDrama_DesirePathFormsFromTrafficAndAllowsBuilding`)、親友の空きベッド引っ越し・セーブ復元 (`VillageDrama_CloseFriendMigratesToPartnersHouse`)、えび列車検出と速度向上 (`VillageDrama_ShrimpTrainDetectsCanalBuddyAndBoostsSpeed`)、季節変化・漂流瓶イベント・注目えび・セーブ復元 (`VillageDrama_SeasonsCozyEventsAndSpotlightPersist`)、到達不能ゴールの早期終了 (`Pathfinder_UnreachableGoalExitsEarly`)。
+- **性能・安定性指標**: `[NATURAL100]` `100/100体 / 満足度98.4% / 水質93.9% / 行動不能0`、`[SUSTAIN100]` `100体 / 満足度98.2% / 水質93.9% / 行動不能0`、`[OFFLINE_PROF]` `1h 2.22s (80体) / 24h 4.10s (80体)`、`[POP100_PERF]` `0.238 ms/tick`。
+- **開発ビルド**: Windows x64 (`Succeeded, errors: 0`、管理DLL再ビルド確認) および Android ARM64 APK (`Succeeded, errors: 0`、`Builds/Android/EbiHakoniwa.apk` `43,996,263 bytes`)。
+- **未実施項目**: マイルストーン3 実画面目視・常駐モード実デスクトップ表示確認、長期 `Explicit` 2件の再実行、Android 実機動作試験。
 
 ## 特別招致と水路経路の検証（2026-12-15）
 

@@ -50,6 +50,7 @@ namespace EbiHakoniwa.Presentation
         private SpriteRenderer _selectionRing;
         private int _lastBuildingCount = -1;
         private int _lastWaterwayVersion = -1;
+        private int _lastMapVersion = -1;
 
         public int SelectedBuildingId { get; set; } = -1;
         public int SelectedShrimpId { get; set; } = -1;
@@ -95,6 +96,7 @@ namespace EbiHakoniwa.Presentation
             _buildingViews.Clear();
             _lastBuildingCount = -1;
             _lastWaterwayVersion = -1;
+            _lastMapVersion = -1;
 
             RefreshRoadNetwork();
             RefreshWaterwaySprites();
@@ -285,6 +287,11 @@ namespace EbiHakoniwa.Presentation
                 _lastBuildingCount = _sim.Buildings.Count;
                 RefreshRoadNetwork();
             }
+            if (_lastMapVersion != _sim.Map.MapVersion)
+            {
+                _lastMapVersion = _sim.Map.MapVersion;
+                RefreshRoadNetwork();
+            }
             if (_lastWaterwayVersion != _sim.WaterwayVersion)
             {
                 _lastWaterwayVersion = _sim.WaterwayVersion;
@@ -364,6 +371,16 @@ namespace EbiHakoniwa.Presentation
                 skyColor = Color.Lerp(skyColor, new Color(0.14f, 0.20f, 0.28f, 1f), 0.35f);
                 baseTint = Color.Lerp(baseTint, new Color(0.84f, 0.90f, 0.98f, 1f), 0.25f);
             }
+
+            Color seasonTint = Color.white;
+            switch (_sim.CurrentSeason)
+            {
+                case SeasonKind.Spring: seasonTint = new Color(1.02f, 0.99f, 1.01f, 1f); break;
+                case SeasonKind.Summer: seasonTint = new Color(1.03f, 1.02f, 0.97f, 1f); break;
+                case SeasonKind.Autumn: seasonTint = new Color(1.04f, 0.96f, 0.89f, 1f); break;
+                case SeasonKind.Winter: seasonTint = new Color(0.92f, 0.96f, 1.04f, 1f); break;
+            }
+            baseTint = Color.Lerp(baseTint, baseTint * seasonTint, 0.35f);
             return baseTint;
         }
 
@@ -708,6 +725,15 @@ namespace EbiHakoniwa.Presentation
             {
                 SyncFactorySpecialVisuals(view, b, baseOrder, tNow);
             }
+            else if (b.Renovated)
+            {
+                view.Glow.enabled = true;
+                view.Glow.sprite = _catalog.GetStaticSprite("fx_sparkle");
+                view.Glow.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+                view.Glow.transform.localScale = new Vector3(0.65f, 0.65f, 1f);
+                view.Glow.color = new Color(1f, 0.90f, 0.45f, 0.55f + 0.25f * Mathf.Sin(tNow * 3.5f));
+                view.Glow.sortingOrder = baseOrder + 6;
+            }
         }
 
         private void SyncFactorySpecialVisuals(BuildingView view, BuildingInstance b, int baseOrder, float tNow)
@@ -975,6 +1001,13 @@ namespace EbiHakoniwa.Presentation
             {
                 emoteId = "fx_sweat";
                 floatAmp = 0.025f;
+            }
+            else if (agent.IsInShrimpTrain)
+            {
+                emoteId = "fx_sparkle";
+                floatAmp = 0.03f;
+                bobSpeed = 8.0f;
+                emoteScale = 0.65f;
             }
 
             if (string.IsNullOrEmpty(emoteId))

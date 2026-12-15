@@ -19,7 +19,7 @@ namespace EbiHakoniwa.Simulation
 
         public bool IsBuildable =>
             !HasBuilding &&
-            (Terrain == TerrainType.Grass || Terrain == TerrainType.Dirt);
+            (Terrain == TerrainType.Grass || Terrain == TerrainType.Dirt || Terrain == TerrainType.Road);
 
         public float MoveSpeedFactor => Terrain == TerrainType.Road ? 1.25f : 1.0f;
     }
@@ -113,7 +113,7 @@ namespace EbiHakoniwa.Simulation
                     int ty = gy + dy;
                     if (!InBounds(tx, ty)) return false;
                     ref readonly var t = ref _tiles[ty * Width + tx];
-                    if (t.Terrain != TerrainType.Grass && t.Terrain != TerrainType.Dirt) return false;
+                    if (t.Terrain != TerrainType.Grass && t.Terrain != TerrainType.Dirt && t.Terrain != TerrainType.Road) return false;
                     if (t.HasBuilding && t.OccupyingBuildingId != ignoreBuildingId) return false;
                     if (Waterways.HasWaterway(tx, ty, WaterwayLayer.Elevated) ||
                         Waterways.HasWaterway(tx, ty, WaterwayLayer.Underground)) return false;

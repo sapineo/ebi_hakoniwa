@@ -61,6 +61,7 @@ namespace EbiHakoniwa.Presentation
         private GameObject _normalHudGroup;
         private GameObject _taskbarMiniHud;
         private Text _taskbarMiniText;
+        private Text _taskbarHighlightText;
         private RectTransform _topBarRt;
         private Transform _topRow1;
         private Transform _topRow2;
@@ -918,29 +919,59 @@ namespace EbiHakoniwa.Presentation
 
         private void BuildTaskbarMiniHud()
         {
-            _taskbarMiniHud = CreatePanel(_safeAreaRoot, "TaskbarMiniHud", new Color(0.08f, 0.13f, 0.19f, 0.90f));
-            var rt = _taskbarMiniHud.GetComponent<RectTransform>();
+            _taskbarMiniHud = new GameObject("TaskbarMiniHud");
+            _taskbarMiniHud.transform.SetParent(_safeAreaRoot, false);
+            var rootRt = _taskbarMiniHud.AddComponent<RectTransform>();
+            rootRt.anchorMin = Vector2.zero;
+            rootRt.anchorMax = Vector2.one;
+            rootRt.offsetMin = Vector2.zero;
+            rootRt.offsetMax = Vector2.zero;
+
+            var topTicker = CreatePanel(_taskbarMiniHud.transform, "TaskbarTicker", new Color(0.08f, 0.13f, 0.19f, 0.86f));
+            var trt = topTicker.GetComponent<RectTransform>();
+            trt.anchorMin = new Vector2(0f, 1f);
+            trt.anchorMax = new Vector2(1f, 1f);
+            trt.pivot = new Vector2(0.5f, 1f);
+            trt.sizeDelta = new Vector2(0f, 26f);
+            var tickHlg = topTicker.AddComponent<HorizontalLayoutGroup>();
+            tickHlg.padding = new RectOffset(8, 8, 2, 2);
+            tickHlg.childControlWidth = true;
+            tickHlg.childControlHeight = true;
+            _taskbarHighlightText = CreateText(topTicker.transform, "HighlightTxt", "季節:春 | 仲良し:0組", 12, new Color(1f, 0.94f, 0.68f), 400, 22f);
+            _taskbarHighlightText.GetComponent<LayoutElement>().flexibleWidth = 1f;
+
+            var bottomBar = CreatePanel(_taskbarMiniHud.transform, "TaskbarBar", new Color(0.08f, 0.13f, 0.19f, 0.90f));
+            var rt = bottomBar.GetComponent<RectTransform>();
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
             rt.sizeDelta = new Vector2(0f, 44f);
 
-            var hlg = _taskbarMiniHud.AddComponent<HorizontalLayoutGroup>();
+            var hlg = bottomBar.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(8, 8, 4, 4);
             hlg.spacing = 6;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
 
-            _taskbarMiniText = CreateText(_taskbarMiniHud.transform, "MiniTxt", "水郷 | 3体 | 満足:85%", 13, Color.white, 260);
+            _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "水郷 | 3体 | 満足:85%", 13, Color.white, 210);
             _taskbarMiniText.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
-            CreateButton(_taskbarMiniHud.transform, "1x/4x", new Color(0.22f, 0.44f, 0.34f), 60, () =>
+            CreateButton(bottomBar.transform, "注目", new Color(0.46f, 0.36f, 0.22f), 52, () =>
+            {
+                int nextId = _sim.PickNextSpotlightShrimpId(_cameraCtrl.FollowShrimpId);
+                if (nextId >= 0)
+                {
+                    _cameraCtrl.SetFollowShrimp(nextId);
+                    _renderer.SelectedShrimpId = nextId;
+                }
+            });
+            CreateButton(bottomBar.transform, "1x/4x", new Color(0.22f, 0.44f, 0.34f), 60, () =>
             {
                 _sim.SimSpeed = _sim.SimSpeed >= 3.5f ? 1f : 4f;
                 RefreshTopBar();
             });
-            CreateButton(_taskbarMiniHud.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 54, () =>
+            CreateButton(bottomBar.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 54, () =>
             {
                 bool next = !(_sim.Policy.AllowAutoBuild && _sim.Policy.AllowAutoWaterway && _sim.Policy.AllowAutoProduce);
                 _sim.Policy.AllowAutoBuild = next;
@@ -948,7 +979,7 @@ namespace EbiHakoniwa.Presentation
                 _sim.Policy.AllowAutoProduce = next;
                 RefreshTopBar();
             });
-            CreateButton(_taskbarMiniHud.transform, "通常画面", new Color(0.58f, 0.34f, 0.42f), 82, () =>
+            CreateButton(bottomBar.transform, "通常画面", new Color(0.58f, 0.34f, 0.42f), 82, () =>
             {
                 if (_taskbar != null) _taskbar.SetTaskbarMode(false, applyOsWindowChange: true);
             });
@@ -1299,7 +1330,7 @@ namespace EbiHakoniwa.Presentation
         }
 
         private bool _showInvitations;
-        private bool OfferInvitation => _sim.StandardGrowth &&
+        private bool OfferInvitation => _sim != null && _sim.StandardGrowth &&
             _sim.Shrimp.Count + _sim.Factory.Queue.Count >= _sim.GetCurrentSoftPopCap() &&
             _sim.Shrimp.Count + _sim.Factory.Queue.Count < 100;
 
@@ -1725,7 +1756,7 @@ namespace EbiHakoniwa.Presentation
             if (_sim == null || _topSummaryText == null) return;
             string speedLabel = _sim.SimSpeed <= 0f ? "⏸" : $"{_sim.SimSpeed:F0}x";
             string goalText = _sim.GetNextColonyGoalSummary();
-            string sky = $"{_sim.GetTimeOfDayLabel()}/{_sim.GetWeatherLabel()}";
+            string sky = $"{_sim.GetSeasonLabel()}・{_sim.GetTimeOfDayLabel()}/{_sim.GetWeatherLabel()}";
             _topSummaryText.text = $"えび:{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()}(上限{_sim.GetCurrentSoftPopCap()}) | 満足:{_sim.AverageSatisfaction:F0}% | {goalText} | {_sim.Day}日({sky}・{speedLabel})";
             _topResourcesText.text =
                 $"木:{_sim.GetTotalStock("lumber")} 粉:{_sim.GetTotalStock("koromo_flour")} " +
@@ -1737,6 +1768,8 @@ namespace EbiHakoniwa.Presentation
                 string clr = _sim.IsStageCleared ? "★クリア済" : $"目標{_sim.Shrimp.Count}/{_sim.CurrentStage.clearTargetPopulation}";
                 _taskbarMiniText.text = $"水郷 | { _sim.Shrimp.Count }体(満足{_sim.AverageSatisfaction:F0}%) | 木:{_sim.GetTotalStock("lumber")} | {clr} ({speedLabel})";
             }
+            if (_taskbarHighlightText != null)
+                _taskbarHighlightText.text = _sim.GetTaskbarHighlightLine();
 
             if (_guidanceBanner != null && _guidanceText != null)
             {

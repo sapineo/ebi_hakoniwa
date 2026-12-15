@@ -121,7 +121,7 @@ namespace EbiHakoniwa.Simulation
                 double minutes = Math.Ceiling((TimeForPopulation(limit + 1) - SettlementSeconds) / (60 * SettlementRate()));
                 reason = $"次の定住枠まであと約{(int)minutes / 60}時間{(int)minutes % 60}分（等速）";
             }
-            return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　経過 {VillageSeconds / DaySeconds:0.0}日\n" +
+            return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　季節 {GetSeasonLabel()}　経過 {VillageSeconds / DaySeconds:0.0}日\n" +
                 $"{reason}\n遠征帰還＋0.5　改築1件＋0.5（3件まで）\n改築後は温室・水車と堆肥循環でさらに加速\n水質 {WaterFlow.AverageWaterQuality:F0}%　満足度 {AverageSatisfaction:F0}%";
         }
 
@@ -176,8 +176,11 @@ namespace EbiHakoniwa.Simulation
         public string Newspaper()
         {
             var text = new StringBuilder();
+            text.AppendLine($"【{GetSeasonLabel()}・{Day}日目】");
             text.AppendLine(string.IsNullOrEmpty(VillageNews) ? "次のお留守番から、村で起きたことをお届けします。" : VillageNews);
             text.AppendLine(StandardGrowth ? GrowthReport() : GetPopulationCapBreakdownText());
+            if (NaturalPathsFormedCount > 0 || FriendMovesCount > 0 || DriftBottlesFoundCount > 0 || ShrimpTrainsFormedCount > 0)
+                text.AppendLine($"\n村の暮らし　小道 {NaturalPathsFormedCount}マス　仲良し引っ越し {FriendMovesCount}回　漂流瓶 {DriftBottlesFoundCount}個　えび列車 {ShrimpTrainsFormedCount}回");
             text.AppendLine($"\n遠征のお土産　海塩 {GetTotalStock("sea_salt")}　薬草 {GetTotalStock("wild_herb")}");
             foreach (string type in new[] { "house", "dining", "rest" })
             {

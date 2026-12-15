@@ -142,6 +142,14 @@ namespace EbiHakoniwa.Simulation
         Starry = 3
     }
 
+    public enum SeasonKind
+    {
+        Spring = 0,
+        Summer = 1,
+        Autumn = 2,
+        Winter = 3
+    }
+
     public class ColonyMilestoneDef
     {
         public string Id;

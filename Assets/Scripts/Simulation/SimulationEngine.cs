@@ -171,6 +171,7 @@ namespace EbiHakoniwa.Simulation
             Ecosystem.Reset();
             Expeditions.Reset();
             Policy = new AutomationPolicy();
+            ResetVillageDrama();
 
             Buildings.Clear();
             _buildingById.Clear();
@@ -1308,6 +1309,7 @@ namespace EbiHakoniwa.Simulation
                 sh.CurrentLayer = Map.Waterways.TravelLayer(tx, ty, sh.IsCarrying);
                 Map.Waterways.RecordAgentPresence(tx, ty, sh.CurrentLayer, dt);
             }
+            UpdateShrimpTrains();
 
             WaterFlow.Tick(this, dt);
             RefreshCachedBuildingFlagsAndDecay(dt);
@@ -1325,6 +1327,7 @@ namespace EbiHakoniwa.Simulation
                 _aiStartCursor = (_aiStartCursor + 1) % count;
 
             UpdateColonyMetricsAndClearCondition(dt);
+            TickVillageDrama(dt);
         }
 
         private void UpdateColonyMetricsAndClearCondition(float dt)
@@ -1824,7 +1827,8 @@ namespace EbiHakoniwa.Simulation
                 }
                 float express = s.CurrentLayer == WaterwayLayer.Underground ? 1.8f :
                     s.CurrentLayer == WaterwayLayer.Elevated ? 1.35f : 1f;
-                terrainMult = baseWaterway * congestion * loverBonus * flowMult * express;
+                float trainBonus = s.IsInShrimpTrain ? 1.12f : 1.0f;
+                terrainMult = baseWaterway * congestion * loverBonus * flowMult * express * trainBonus;
             }
             else
             {
@@ -3185,6 +3189,13 @@ namespace EbiHakoniwa.Simulation
                 settlementSeconds = SettlementSeconds,
                 villageNews = VillageNews,
                 villageGarden = GardenStory,
+                naturalPathsFormedCount = NaturalPathsFormedCount,
+                friendMovesCount = FriendMovesCount,
+                driftBottlesFoundCount = DriftBottlesFoundCount,
+                shrimpTrainsFormedCount = ShrimpTrainsFormedCount,
+                activeEventHeadline = ActiveEventHeadline,
+                activeEventTimer = ActiveEventTimer,
+                dramaEventCooldown = _dramaEventCooldown,
                 day = Day,
                 timeOfDay = TimeOfDay,
                 simSpeed = SimSpeed,
@@ -3654,6 +3665,16 @@ namespace EbiHakoniwa.Simulation
                 SettlementSeconds = Math.Max(SettlementSeconds, TimeForPopulation(Shrimp.Count + Factory.Queue.Count));
             VillageNews = data.villageNews ?? "";
             GardenStory = data.villageGarden ?? "";
+            NaturalPathsFormedCount = Math.Max(0, data.naturalPathsFormedCount);
+            FriendMovesCount = Math.Max(0, data.friendMovesCount);
+            DriftBottlesFoundCount = Math.Max(0, data.driftBottlesFoundCount);
+            ShrimpTrainsFormedCount = Math.Max(0, data.shrimpTrainsFormedCount);
+            ActiveEventHeadline = data.activeEventHeadline ?? string.Empty;
+            ActiveEventTimer = Math.Max(0f, data.activeEventTimer);
+            _dramaEventCooldown = data.dramaEventCooldown > 0f ? data.dramaEventCooldown : 240f;
+            _dramaAccum = 0f;
+            _friendMoveAccum = 0f;
+            _trainNoticeCooldown = 0f;
             Day = Math.Max(1, data.day);
             TimeOfDay = data.timeOfDay;
             SimSpeed = data.hasSimSpeed
