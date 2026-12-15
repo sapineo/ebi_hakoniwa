@@ -711,7 +711,8 @@ namespace EbiHakoniwa.Simulation
                         if (s.Simulated + 0.001 < s.PhaseAEnd)
                         {
                             Pathfinder.MaxFreshSearchesPerTick = Math.Max(s.OrigPathBudget, s.OrigPathBudget * 2);
-                            float step = (float)Math.Min(0.20, s.PhaseAEnd - s.Simulated);
+                            // Match normal simulation while early construction and routing decisions dominate growth.
+                            float step = (float)Math.Min(0.10, s.PhaseAEnd - s.Simulated);
                             if (step < 0.001f) { s.Simulated = s.PhaseAEnd; continue; }
                             Tick(step);
                             s.Simulated += step;
@@ -777,6 +778,7 @@ namespace EbiHakoniwa.Simulation
                             }
                             s.MacroRemain = (float)(s.BlockRemain - sampleSec);
                             s.MaxMacroChunks = 64;
+                            SettleConstructionHauls();
                             s.MacroPhase = 2;
                         }
                     }
@@ -912,9 +914,7 @@ namespace EbiHakoniwa.Simulation
                         int need = cost.amount - b.GetDelivered(cost.resourceId);
                         if (need > 0)
                         {
-                            // Do not charge twice for materials reserved or carried across the sampling boundary.
-                            int pending = IncomingAmount(b.InstanceId, cost.resourceId);
-                            int took = ConsumeFromColonyStock(cost.resourceId, Math.Max(0, need - pending));
+                            int took = ConsumeFromColonyStock(cost.resourceId, need);
                             if (took > 0)
                             {
                                 b.AddDelivered(cost.resourceId, took);
@@ -2334,6 +2334,22 @@ namespace EbiHakoniwa.Simulation
             return total;
         }
 
+        private void SettleConstructionHauls()
+        {
+            foreach (var sh in Shrimp)
+            {
+                bool pickup = sh.ActivityState == ShrimpActivityState.MovingToPickup;
+                if (!pickup && sh.ActivityState != ShrimpActivityState.MovingToDeliver) continue;
+                var site = GetBuilding(pickup ? sh.PendingAmount : sh.TargetBuildingId);
+                if (site == null || (site.State != BuildingState.Planned && site.State != BuildingState.UnderConstruction))
+                    continue;
+
+                // The macro pass draws uncollected stock itself. Carried stock has already left the warehouse.
+                if (pickup) ResetToIdle(sh, "建築資材の予約を解除");
+                else FinishDelivery(sh);
+            }
+        }
+
         private bool TryDispatchConstruction(ShrimpAgent s)
         {
             for (int i = 0; i < Buildings.Count; i++)
@@ -2344,10 +2360,14 @@ namespace EbiHakoniwa.Simulation
                 if (!Config.Buildings.TryGetValue(b.DefId, out var def)) continue;
 
                 if (!CanAccessBuilding(s.GridPos, b)) continue;
-                var needed = b.GetNextNeededConstructionMaterial(def);
-                if (needed != null)
+                bool allDelivered = true;
+                for (int c = 0; c < (def.buildCost?.Count ?? 0); c++)
                 {
-                    int remaining = needed.amount - IncomingAmount(b.InstanceId, needed.resourceId);
+                    var needed = def.buildCost[c];
+                    int missing = needed.amount - b.GetDelivered(needed.resourceId);
+                    if (missing <= 0) continue;
+                    allDelivered = false;
+                    int remaining = missing - IncomingAmount(b.InstanceId, needed.resourceId);
                     if (remaining <= 0) continue;
                     int amount = Math.Min(GetCarryCapacity(s), remaining);
                     var wh = FindNearestActiveBuilding(
@@ -2371,7 +2391,7 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                 }
-                else
+                if (allDelivered)
                 {
                     // All materials delivered -> perform construction work
                     if (Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, 2))
@@ -2489,7 +2509,7 @@ namespace EbiHakoniwa.Simulation
 
         public void SetBuildingEnabled(BuildingInstance building, bool enabled)
         {
-            if (building.IsEnabled == enabled) return;
+            if (building == null || building.IsEnabled == enabled) return;
             building.IsEnabled = enabled;
             BuildingLayoutVersion++;
         }

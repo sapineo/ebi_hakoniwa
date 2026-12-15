@@ -29,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全54件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全57件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -59,9 +59,15 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（54件）
+### EditMode 自動テスト（57件）
+
+成長テストの出力先は `Logs/growth_3_to_10_log.txt`。追跡中のプレビューは更新しない。
 
 再評価時は次の条件を確認する。
+
+- `OfflineMacro_SettlesReservedAndCarriedMaterialsOnce` で最初の30分（0.1秒刻み）と30秒のサンプル直後に、受取前の予約と運搬中の荷物を用意する。最初のマクロ処理で建物が完成し、消費量が建設費と一致することを確認する。
+- `Construction_ReservesStoneWhileLastLumberIsInTransit` で最後の木材と石材の同時予約を確認する。
+- `Factory_PausePreservesQueueAndRejectsNewOrders` で工場停止時の注文保持、受付停止、再開後の生産を確認する。
 
 - `CoastalPort_OpensInEitherConstructionOrder` で港と水路の両方の建設順、切断直後の出航拒否、再接続直後の出航と帰還を検証する。施設の稼働切替には `SetBuildingEnabled` を使い、水路の接続情報を更新する。
 - `Pathfinder_SkipsSealedEntranceUntilMapChanges` と `Mama_SelectsAffordableRecipeAfterReservingMeals` で入口の到達性と食料確保後の生産選択を検証する。

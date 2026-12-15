@@ -24,7 +24,7 @@ namespace EbiHakoniwa.Simulation
 
         public FactoryVisualState GetVisualState(SimulationEngine sim, int factoryBuildingId)
         {
-            if (sim == null) return FactoryVisualState.Idle;
+            if (sim == null || sim.GetBuilding(factoryBuildingId)?.IsEnabled != true) return FactoryVisualState.Idle;
             for (int i = 0; i < Queue.Count; i++)
             {
                 if (Queue[i].FactoryBuildingId == factoryBuildingId)
@@ -68,7 +68,7 @@ namespace EbiHakoniwa.Simulation
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
                 var b = sim.Buildings[i];
-                if (b.DefId != "factory" || b.State != BuildingState.Active) continue;
+                if (b.DefId != "factory" || b.State != BuildingState.Active || !b.IsEnabled) continue;
                 int qCount = 0;
                 float rem = 0f;
                 for (int q = 0; q < Queue.Count; q++)
@@ -113,7 +113,7 @@ namespace EbiHakoniwa.Simulation
                 failureReason = "稼働中のえび生産工場が見つかりません。";
                 return false;
             }
-            if (factory.State != BuildingState.Active)
+            if (factory.State != BuildingState.Active || !factory.IsEnabled)
             {
                 failureReason = "えび生産工場が稼働状態ではありません。";
                 return false;
@@ -204,7 +204,7 @@ namespace EbiHakoniwa.Simulation
                     continue;
 
                 var factory = sim.GetBuilding(order.FactoryBuildingId);
-                if (factory == null || factory.State != BuildingState.Active)
+                if (factory == null || factory.State != BuildingState.Active || !factory.IsEnabled)
                     continue;
 
                 order.ProgressSec += effectiveDt;

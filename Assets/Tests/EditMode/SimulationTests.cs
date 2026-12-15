@@ -365,7 +365,7 @@ namespace EbiHakoniwa.Tests
                 sb.AppendLine($"resource={r.id},stock={sim.GetTotalStock(r.id)},gathered={rec.Gathered},processed={rec.Processed},consumed={rec.Consumed}");
             }
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            string logPath = Path.Combine(projectRoot, "ArtSource", "Previews", "growth_3_to_10_log.txt");
+            string logPath = Path.Combine(projectRoot, "Logs", "growth_3_to_10_log.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(logPath));
             File.WriteAllText(logPath, sb.ToString());
             Debug.Log($"[GROWTH_3_TO_10]\n{sb}");
@@ -1909,6 +1909,80 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(16, sim.GetTotalStock("koromo_flour"));
         }
 
+        [Test]
+        public void OfflineMacro_SettlesReservedAndCarriedMaterialsOnce()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.BeginOfflineProgress(3600);
+            // Stop after the first 1800 seconds and 30-second sample, before the first macro chunk.
+            Assert.IsFalse(sim.StepOfflineProgress(18000 + 60));
+            var site = sim.PlaceBuildingImmediate("house", 31, 28, BuildingState.UnderConstruction);
+            var wh = sim.Buildings.Find(b => b.DefId == "warehouse");
+            var pickup = sim.Shrimp[0];
+            var carrier = sim.Shrimp[1];
+            int before = wh.GetStored("lumber");
+            int consumed = sim.FlowStats["lumber"].Consumed;
+            Assert.AreEqual(3, wh.RemoveStored("lumber", 3));
+            carrier.ActivityState = ShrimpActivityState.MovingToDeliver;
+            carrier.TargetBuildingId = site.InstanceId;
+            carrier.CarriedResourceId = "lumber";
+            carrier.CarriedAmount = 3;
+            Assert.IsTrue(sim.Reservations.TryReserveStock(wh.InstanceId, "lumber", pickup.Id, 3, wh.GetStored("lumber")));
+            pickup.ActivityState = ShrimpActivityState.MovingToPickup;
+            pickup.TargetBuildingId = wh.InstanceId;
+            pickup.PendingAmount = site.InstanceId;
+            pickup.PendingResourceId = "lumber";
+
+            Assert.IsFalse(sim.StepOfflineProgress(1));
+            Assert.AreEqual(BuildingState.Active, site.State);
+            Assert.AreEqual(6, site.GetDelivered("lumber"));
+            Assert.AreEqual(before - 6, wh.GetStored("lumber"));
+            Assert.AreEqual(consumed + 6, sim.FlowStats["lumber"].Consumed);
+            Assert.AreEqual(0, sim.Reservations.GetReservedStock(wh.InstanceId, "lumber"));
+            Assert.IsFalse(carrier.IsCarrying);
+            Assert.AreEqual(ShrimpActivityState.Idle, pickup.ActivityState);
+        }
+
+        [Test]
+        public void Construction_ReservesStoneWhileLastLumberIsInTransit()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var site = sim.PlaceBuildingImmediate("factory", 24, 24, BuildingState.UnderConstruction);
+            Assert.IsNotNull(site);
+            site.AddDelivered("lumber", 15);
+            foreach (var sh in sim.Shrimp)
+            {
+                sh.IdleWaitTimer = 0;
+                sh.AssignedJob = JobType.Build;
+            }
+            sim.Tick(0.1f);
+            var wh = sim.Buildings.Find(b => b.DefId == "warehouse");
+            Assert.AreEqual(1, sim.Reservations.GetReservedStock(wh.InstanceId, "lumber"));
+            Assert.Greater(sim.Reservations.GetReservedStock(wh.InstanceId, "raw_stone"), 0);
+            Assert.AreEqual(0f, site.BuildProgress);
+        }
+
+        [Test]
+        public void Factory_PausePreservesQueueAndRejectsNewOrders()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Factory.FindBestActiveFactory(sim);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimpAutoFactory(sim, "ebifly", out var error), error);
+            sim.Factory.Tick(sim, 1f);
+            var order = sim.Factory.Queue[0];
+            float elapsed = order.ProgressSec;
+            sim.SetBuildingEnabled(null, false);
+            sim.SetBuildingEnabled(factory, false);
+            Assert.IsNull(sim.Factory.FindBestActiveFactory(sim));
+            Assert.IsFalse(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "ebifly", out _));
+            sim.Factory.Tick(sim, order.DurationSec);
+            Assert.AreEqual(elapsed, order.ProgressSec);
+            Assert.AreEqual(1, sim.Factory.Queue.Count);
+            sim.SetBuildingEnabled(factory, true);
+            sim.Factory.Tick(sim, order.DurationSec - elapsed);
+            Assert.AreEqual(1, sim.Factory.TotalProducedCount);
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void CoastalPort_OpensInEitherConstructionOrder(bool canalFirst)
@@ -1930,6 +2004,10 @@ namespace EbiHakoniwa.Tests
             var explorer = sim.Shrimp.Find(a => a.SpeciesId == "explorer_ebi");
             Assert.IsNotNull(explorer);
             Assert.IsTrue(sim.WaterFlow.ConnectedEdges.Contains(ExpeditionDirection.North));
+            sim.SetBuildingEnabled(port, false);
+            Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id,
+                ExpeditionDirection.North, ExpeditionScale.Short, out _));
+            sim.SetBuildingEnabled(port, true);
             // y=4 is already coastal. Remove the segment touching the port.
             Assert.IsTrue(sim.TryRemoveWaterway(33, 4, WaterwayLayer.Surface));
             Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id,

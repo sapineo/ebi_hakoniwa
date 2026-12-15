@@ -1768,7 +1768,7 @@ namespace EbiHakoniwa.Presentation
                 if (b != null && _sim.Config.Buildings.TryGetValue(b.DefId, out var def))
                 {
                     _inspectorPanel.SetActive(true);
-                    _inspectorTitle.text = $"{def.name} [{BuildingStateToJapanese(b.State)}]";
+                    _inspectorTitle.text = $"{def.name} [{BuildingStateToJapanese(b.State == BuildingState.Active && !b.IsEnabled ? BuildingState.Paused : b.State)}]";
                     string extra = "";
                     if (b.State == BuildingState.Planned || b.State == BuildingState.UnderConstruction)
                     {
@@ -1812,7 +1812,7 @@ namespace EbiHakoniwa.Presentation
                             ToggleModal(_expeditionModal);
                         });
                     }
-                    else if (b.State == BuildingState.Active || b.State == BuildingState.Paused)
+                    if (b.State == BuildingState.Active || b.State == BuildingState.Paused)
                     {
                         CreateButton(_inspectorActions, b.IsEnabled ? "停止" : "再開", new Color(0.45f, 0.40f, 0.32f), 70, () =>
                         {
