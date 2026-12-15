@@ -43,6 +43,7 @@ namespace EbiHakoniwa.Simulation
         private readonly WaterwayCell[,] _cells;
         private readonly int[,] _occupancy;
         private readonly float[] _surfaceOffRoadHeat;
+        private readonly int[] _surfaceFootsteps;
 
         public WaterwayNetwork(int width, int height)
         {
@@ -52,6 +53,7 @@ namespace EbiHakoniwa.Simulation
             _cells = new WaterwayCell[LayerCount, total];
             _occupancy = new int[LayerCount, total];
             _surfaceOffRoadHeat = new float[total];
+            _surfaceFootsteps = new int[total];
         }
 
         public WaterwayLayer TravelLayer(int x, int y, bool carrying)
@@ -178,16 +180,42 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
-        public void RecordAgentPresence(int x, int y, WaterwayLayer layer, float dt)
+        public void RecordAgentPresence(int x, int y, WaterwayLayer layer, float dt, bool isMoving = true)
         {
             if (!InBounds(x, y)) return;
             int li = LayerToIndex(layer);
             int idx = y * Width + x;
             _occupancy[li, idx]++;
-            if (layer == WaterwayLayer.Surface && !_cells[li, idx].HasWaterway)
+            if (isMoving && layer == WaterwayLayer.Surface && !_cells[li, idx].HasWaterway)
             {
                 _surfaceOffRoadHeat[idx] = Mathf.Min(20f, _surfaceOffRoadHeat[idx] + dt * 2.5f);
             }
+        }
+
+        public void RecordOffRoadFootstep(int x, int y, int steps = 1)
+        {
+            if (steps <= 0 || !InBounds(x, y)) return;
+            if (HasWaterway(x, y, WaterwayLayer.Surface)) return;
+            int idx = y * Width + x;
+            _surfaceFootsteps[idx] = Math.Min(1000, _surfaceFootsteps[idx] + steps);
+        }
+
+        public int GetOffRoadFootsteps(int x, int y)
+        {
+            if (!InBounds(x, y)) return 0;
+            return _surfaceFootsteps[y * Width + x];
+        }
+
+        public void ClearOffRoadFootsteps(int x, int y)
+        {
+            if (!InBounds(x, y)) return;
+            _surfaceFootsteps[y * Width + x] = 0;
+        }
+
+        public void SetOffRoadFootsteps(int x, int y, int steps)
+        {
+            if (!InBounds(x, y)) return;
+            _surfaceFootsteps[y * Width + x] = Mathf.Clamp(steps, 0, 1000);
         }
 
         public int GetOccupancy(int x, int y, WaterwayLayer layer = WaterwayLayer.Surface)

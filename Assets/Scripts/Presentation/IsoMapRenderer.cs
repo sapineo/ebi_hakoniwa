@@ -312,7 +312,7 @@ namespace EbiHakoniwa.Presentation
             SyncAmbientTimeAndWeather();
         }
 
-        private Color ComputeAmbientTint(out Color skyColor)
+        private Color ComputeAmbientTint(out Color skyColor, out Color natureTint)
         {
             float tod = _sim.TimeOfDay;
             Color nightSky = new Color(0.10f, 0.14f, 0.24f, 1f);
@@ -372,22 +372,42 @@ namespace EbiHakoniwa.Presentation
                 baseTint = Color.Lerp(baseTint, new Color(0.84f, 0.90f, 0.98f, 1f), 0.25f);
             }
 
-            Color seasonTint = Color.white;
+            Color terrainSeason = Color.white;
+            Color natureSeason = Color.white;
+            Color skySeason = skyColor;
             switch (_sim.CurrentSeason)
             {
-                case SeasonKind.Spring: seasonTint = new Color(1.02f, 0.99f, 1.01f, 1f); break;
-                case SeasonKind.Summer: seasonTint = new Color(1.03f, 1.02f, 0.97f, 1f); break;
-                case SeasonKind.Autumn: seasonTint = new Color(1.04f, 0.96f, 0.89f, 1f); break;
-                case SeasonKind.Winter: seasonTint = new Color(0.92f, 0.96f, 1.04f, 1f); break;
+                case SeasonKind.Spring:
+                    terrainSeason = new Color(1.00f, 0.98f, 0.92f, 1f);
+                    natureSeason = new Color(1.00f, 0.88f, 0.96f, 1f);
+                    skySeason = new Color(0.24f, 0.30f, 0.40f, 1f);
+                    break;
+                case SeasonKind.Summer:
+                    terrainSeason = new Color(0.95f, 1.00f, 0.86f, 1f);
+                    natureSeason = new Color(0.86f, 1.00f, 0.80f, 1f);
+                    skySeason = new Color(0.14f, 0.30f, 0.46f, 1f);
+                    break;
+                case SeasonKind.Autumn:
+                    terrainSeason = new Color(1.00f, 0.78f, 0.56f, 1f);
+                    natureSeason = new Color(1.00f, 0.62f, 0.36f, 1f);
+                    skySeason = new Color(0.38f, 0.22f, 0.16f, 1f);
+                    break;
+                case SeasonKind.Winter:
+                    terrainSeason = new Color(0.72f, 0.84f, 1.00f, 1f);
+                    natureSeason = new Color(0.68f, 0.84f, 1.00f, 1f);
+                    skySeason = new Color(0.16f, 0.24f, 0.38f, 1f);
+                    break;
             }
-            baseTint = Color.Lerp(baseTint, baseTint * seasonTint, 0.35f);
-            return baseTint;
+            skyColor = Color.Lerp(skyColor, skySeason, 0.45f);
+            Color terrainTint = baseTint * terrainSeason;
+            natureTint = baseTint * natureSeason;
+            return terrainTint;
         }
 
         private void SyncAmbientTimeAndWeather()
         {
             if (_cam == null || _sim == null) return;
-            Color tint = ComputeAmbientTint(out Color skyColor);
+            Color terrainTint = ComputeAmbientTint(out Color skyColor, out Color natureTint);
             _cam.backgroundColor = skyColor;
 
             if (_tileRenderers != null)
@@ -395,7 +415,7 @@ namespace EbiHakoniwa.Presentation
                 for (int i = 0; i < _tileRenderers.Length; i++)
                 {
                     var tr = _tileRenderers[i];
-                    if (tr != null && tr.enabled) tr.color = tint;
+                    if (tr != null && tr.enabled) tr.color = terrainTint;
                 }
             }
             if (_natureRenderers != null)
@@ -403,7 +423,7 @@ namespace EbiHakoniwa.Presentation
                 for (int i = 0; i < _natureRenderers.Length; i++)
                 {
                     var nr = _natureRenderers[i];
-                    if (nr != null && nr.enabled) nr.color = tint;
+                    if (nr != null && nr.enabled) nr.color = natureTint;
                 }
             }
         }

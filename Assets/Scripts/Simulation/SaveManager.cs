@@ -73,6 +73,7 @@ namespace EbiHakoniwa.Simulation
         public int x;
         public int y;
         public float heat;
+        public int footsteps;
     }
 
     [Serializable]
@@ -173,6 +174,9 @@ namespace EbiHakoniwa.Simulation
         public string activeEventHeadline;
         public float activeEventTimer;
         public float dramaEventCooldown;
+        public float dramaAccum;
+        public float friendMoveAccum;
+        public float trainNoticeCooldown;
         public int day;
         public float timeOfDay;
         public float simSpeed;

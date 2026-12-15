@@ -1307,7 +1307,12 @@ namespace EbiHakoniwa.Simulation
                 int tx = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.x), 0, Map.Width - 1);
                 int ty = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.y), 0, Map.Height - 1);
                 sh.CurrentLayer = Map.Waterways.TravelLayer(tx, ty, sh.IsCarrying);
-                Map.Waterways.RecordAgentPresence(tx, ty, sh.CurrentLayer, dt);
+                bool isMoving = !sh.IsImmobilized && (sh.Motion == ShrimpMotion.Walk || sh.Motion == ShrimpMotion.Carry);
+                bool steppedNewTile = isMoving && sh.LastPresenceTile.x >= 0 && (sh.LastPresenceTile.x != tx || sh.LastPresenceTile.y != ty);
+                sh.LastPresenceTile = new Vector2Int(tx, ty);
+                Map.Waterways.RecordAgentPresence(tx, ty, sh.CurrentLayer, dt, isMoving);
+                if (steppedNewTile && sh.CurrentLayer == WaterwayLayer.Surface && !Map.Waterways.HasWaterway(tx, ty, WaterwayLayer.Surface))
+                    Map.Waterways.RecordOffRoadFootstep(tx, ty);
             }
             UpdateShrimpTrains();
 
@@ -3196,6 +3201,9 @@ namespace EbiHakoniwa.Simulation
                 activeEventHeadline = ActiveEventHeadline,
                 activeEventTimer = ActiveEventTimer,
                 dramaEventCooldown = _dramaEventCooldown,
+                dramaAccum = _dramaAccum,
+                friendMoveAccum = _friendMoveAccum,
+                trainNoticeCooldown = _trainNoticeCooldown,
                 day = Day,
                 timeOfDay = TimeOfDay,
                 simSpeed = SimSpeed,
@@ -3262,8 +3270,9 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                     float heat = Map.Waterways.GetOffRoadHeat(x, y);
-                    if (heat > 0.05f)
-                        data.offRoadHeat.Add(new SavedHeatTile { x = x, y = y, heat = heat });
+                    int steps = Map.Waterways.GetOffRoadFootsteps(x, y);
+                    if (heat > 0.001f || steps > 0)
+                        data.offRoadHeat.Add(new SavedHeatTile { x = x, y = y, heat = heat, footsteps = steps });
                 }
             }
 
@@ -3451,7 +3460,11 @@ namespace EbiHakoniwa.Simulation
                 {
                     var ht = data.offRoadHeat[i];
                     if (ht != null)
+                    {
                         Map.Waterways.SetOffRoadHeat(ht.x, ht.y, ht.heat);
+                        if (ht.footsteps > 0)
+                            Map.Waterways.SetOffRoadFootsteps(ht.x, ht.y, ht.footsteps);
+                    }
                 }
             }
 
@@ -3572,6 +3585,9 @@ namespace EbiHakoniwa.Simulation
                     IdleWaitTimer = ss.idleWaitTimer,
                     StuckTimer = ss.stuckTimer,
                     IsFavorite = ss.isFavorite,
+                    LastPresenceTile = new Vector2Int(
+                        Mathf.Clamp(Mathf.RoundToInt(ss.gridX), 0, Map.Width - 1),
+                        Mathf.Clamp(Mathf.RoundToInt(ss.gridY), 0, Map.Height - 1)),
                     ActivityState = ss.isImmobilized ? ShrimpActivityState.Immobilized : (ShrimpActivityState)ss.activityState
                 };
                 if (ss.pathPacked != null && ss.pathPacked.Count > 0)
@@ -3672,9 +3688,9 @@ namespace EbiHakoniwa.Simulation
             ActiveEventHeadline = data.activeEventHeadline ?? string.Empty;
             ActiveEventTimer = Math.Max(0f, data.activeEventTimer);
             _dramaEventCooldown = data.dramaEventCooldown > 0f ? data.dramaEventCooldown : 240f;
-            _dramaAccum = 0f;
-            _friendMoveAccum = 0f;
-            _trainNoticeCooldown = 0f;
+            _dramaAccum = Mathf.Max(0f, data.dramaAccum);
+            _friendMoveAccum = Mathf.Max(0f, data.friendMoveAccum);
+            _trainNoticeCooldown = Mathf.Max(0f, data.trainNoticeCooldown);
             Day = Math.Max(1, data.day);
             TimeOfDay = data.timeOfDay;
             SimSpeed = data.hasSimSpeed
@@ -3720,6 +3736,7 @@ namespace EbiHakoniwa.Simulation
             WaterFlow.RestoreDerivedState(this);
             Ecosystem.RecomputeDerivedFlags(this);
             RefreshCachedBuildingFlagsAndDecay(0f);
+            UpdateShrimpTrains();
         }
 
         private void RestoreShrimpStateAfterLoad(ShrimpAgent s, int savedReservedStock = 0)
@@ -3794,12 +3811,19 @@ namespace EbiHakoniwa.Simulation
                     // Re-establish target resource or slot reservation across save/load
                     if (s.ActivityState == ShrimpActivityState.MovingToPickup && !string.IsNullOrEmpty(s.PendingResourceId))
                     {
-                        int desired = savedReservedStock > 0 ? savedReservedStock : GetCarryCapacity(s);
-                        int availStock = s.PendingResourceId == "organic_waste"
-                            ? b.OrganicWasteBuffer
-                            : (s.PendingResourceId == "compost" ? b.CompostReadyBuffer : b.GetStored(s.PendingResourceId));
-                        int take = Math.Min(desired, availStock);
-                        if (take > 0) Reservations.TryReserveStock(b.InstanceId, s.PendingResourceId, s.Id, take, availStock);
+                        if (s.PendingAmount == 0)
+                        {
+                            Reservations.TryReserveBuildingSlot(b.InstanceId, s.Id, 1);
+                        }
+                        else
+                        {
+                            int desired = savedReservedStock > 0 ? savedReservedStock : GetCarryCapacity(s);
+                            int availStock = s.PendingResourceId == "organic_waste"
+                                ? b.OrganicWasteBuffer
+                                : (s.PendingResourceId == "compost" ? b.CompostReadyBuffer : b.GetStored(s.PendingResourceId));
+                            int take = Math.Min(desired, availStock);
+                            if (take > 0) Reservations.TryReserveStock(b.InstanceId, s.PendingResourceId, s.Id, take, availStock);
+                        }
                     }
                     else if (s.ActivityState == ShrimpActivityState.MovingToEat && s.PendingResourceId != "wild_forage" && s.PendingAmount > 0)
                     {

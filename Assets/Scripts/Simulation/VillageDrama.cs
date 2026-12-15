@@ -17,7 +17,7 @@ namespace EbiHakoniwa.Simulation
         private float _friendMoveAccum;
         private float _dramaEventCooldown = 240f;
         private float _trainNoticeCooldown;
-        private int[] _canalTileFirstShrimp;
+        private int[] _canalTileMoveCount;
 
         private static readonly Vector2Int[] DramaCardinalDirs =
         {
@@ -27,7 +27,9 @@ namespace EbiHakoniwa.Simulation
             new Vector2Int(0, -1),
         };
 
-        public SeasonKind CurrentSeason => (SeasonKind)(((Math.Max(1, Day) - 1) / 7) % 4);
+        public SeasonKind CurrentSeason => StandardGrowth
+            ? (SeasonKind)((int)(Math.Max(0.0, VillageSeconds) / (7.0 * DaySeconds)) % 4)
+            : (SeasonKind)(((Math.Max(1, Day) - 1) / 7) % 4);
 
         public string GetSeasonLabel()
         {
@@ -92,11 +94,12 @@ namespace EbiHakoniwa.Simulation
         /// </summary>
         public bool TryFormDesirePathNow()
         {
+            const int DesirePathStepThreshold = 8;
             int w = Map.Width;
             int h = Map.Height;
             int bestX = -1;
             int bestY = -1;
-            float bestHeat = 8.999f;
+            int bestSteps = DesirePathStepThreshold - 1;
 
             for (int y = 0; y < h; y++)
             {
@@ -107,10 +110,10 @@ namespace EbiHakoniwa.Simulation
                         continue;
                     if (Map.Waterways.HasWaterway(x, y, WaterwayLayer.Surface))
                         continue;
-                    float heat = Map.Waterways.GetOffRoadHeat(x, y);
-                    if (heat >= 9.0f && heat > bestHeat)
+                    int steps = Map.Waterways.GetOffRoadFootsteps(x, y);
+                    if (steps >= DesirePathStepThreshold && steps > bestSteps)
                     {
-                        bestHeat = heat;
+                        bestSteps = steps;
                         bestX = x;
                         bestY = y;
                     }
@@ -120,6 +123,7 @@ namespace EbiHakoniwa.Simulation
             if (bestX < 0) return false;
 
             Map.SetTerrain(bestX, bestY, TerrainType.Road, 0);
+            Map.Waterways.ClearOffRoadFootsteps(bestX, bestY);
             Map.Waterways.SetOffRoadHeat(bestX, bestY, 0f);
             NaturalPathsFormedCount++;
             if (NaturalPathsFormedCount == 1)
@@ -173,25 +177,27 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        private static bool IsMovingOnFoot(ShrimpAgent sh) =>
+            !sh.IsImmobilized &&
+            sh.ActivityState != ShrimpActivityState.OnExpedition &&
+            (sh.Motion == ShrimpMotion.Walk || sh.Motion == ShrimpMotion.Carry);
+
         private void UpdateShrimpTrains()
         {
             int w = Map.Width;
             int h = Map.Height;
             int len = w * h;
             int totalSlots = WaterwayNetwork.LayerCount * len;
-            if (_canalTileFirstShrimp == null || _canalTileFirstShrimp.Length != totalSlots)
-                _canalTileFirstShrimp = new int[totalSlots];
+            if (_canalTileMoveCount == null || _canalTileMoveCount.Length != totalSlots)
+                _canalTileMoveCount = new int[totalSlots];
 
-            for (int i = 0; i < _canalTileFirstShrimp.Length; i++)
-                _canalTileFirstShrimp[i] = -1;
+            Array.Clear(_canalTileMoveCount, 0, _canalTileMoveCount.Length);
 
-            bool hasTrain = false;
             for (int i = 0; i < Shrimp.Count; i++)
             {
                 var sh = Shrimp[i];
                 sh.IsInShrimpTrain = false;
-                if (sh.ActivityState == ShrimpActivityState.OnExpedition || sh.IsImmobilized || sh.Motion == ShrimpMotion.Idle)
-                    continue;
+                if (!IsMovingOnFoot(sh)) continue;
 
                 int tx = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.x), 0, w - 1);
                 int ty = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.y), 0, h - 1);
@@ -199,34 +205,41 @@ namespace EbiHakoniwa.Simulation
                     continue;
 
                 int layerBase = WaterwayNetwork.LayerToIndex(sh.CurrentLayer) * len;
-                int selfIdx = layerBase + ty * w + tx;
-                int other = _canalTileFirstShrimp[selfIdx];
-                if (other >= 0)
-                {
-                    sh.IsInShrimpTrain = true;
-                    Shrimp[other].IsInShrimpTrain = true;
-                    hasTrain = true;
-                }
-                else
+                _canalTileMoveCount[layerBase + ty * w + tx]++;
+            }
+
+            bool hasTrain = false;
+            for (int i = 0; i < Shrimp.Count; i++)
+            {
+                var sh = Shrimp[i];
+                if (!IsMovingOnFoot(sh)) continue;
+
+                int tx = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.x), 0, w - 1);
+                int ty = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.y), 0, h - 1);
+                if (!Map.Waterways.HasWaterway(tx, ty, sh.CurrentLayer))
+                    continue;
+
+                int layerBase = WaterwayNetwork.LayerToIndex(sh.CurrentLayer) * len;
+                bool hasBuddy = _canalTileMoveCount[layerBase + ty * w + tx] >= 2;
+                if (!hasBuddy)
                 {
                     for (int d = 0; d < DramaCardinalDirs.Length; d++)
                     {
                         int nx = tx + DramaCardinalDirs[d].x;
                         int ny = ty + DramaCardinalDirs[d].y;
-                        if (!Map.InBounds(nx, ny)) continue;
-                        int neighborOther = _canalTileFirstShrimp[layerBase + ny * w + nx];
-                        if (neighborOther >= 0)
+                        if (Map.InBounds(nx, ny) && _canalTileMoveCount[layerBase + ny * w + nx] >= 1)
                         {
-                            sh.IsInShrimpTrain = true;
-                            Shrimp[neighborOther].IsInShrimpTrain = true;
-                            hasTrain = true;
+                            hasBuddy = true;
                             break;
                         }
                     }
                 }
 
-                if (_canalTileFirstShrimp[selfIdx] < 0)
-                    _canalTileFirstShrimp[selfIdx] = i;
+                if (hasBuddy)
+                {
+                    sh.IsInShrimpTrain = true;
+                    hasTrain = true;
+                }
             }
 
             if (hasTrain && _trainNoticeCooldown <= 0f)

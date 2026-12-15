@@ -29,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常75件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常77件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -59,11 +59,11 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（通常75件＋長期2件）
+### EditMode 自動テスト（通常77件＋長期2件）
 
 通常プレイでは `GameBootstrap` から `useStagePace: true` を渡す。`stages.json` の `standard_30day` は `VillageProgress.cs` の成長曲線を使う。短時間の回帰テストと撮影は従来ペースで、設定名は `fast_verify`。通常実行で長期2件は明示実行専用として除外される。
 
-- マイルストーン3（`VillageDrama.cs`）: 季節（`CurrentSeason`: 7日ごとに春/夏/秋/冬）、自然な小道化（`TryFormDesirePathNow`、`TerrainType.Road` も建設可能）、親友の空きベッド引っ越し（`TryMigrateCloseFriendNow`）、水路上の「えび列車」（`UpdateShrimpTrains`・移動速度1.12倍・キラキラ演出）、ほのぼの村イベント（漂流瓶・大潮の恵み・演奏会・巨大えび遠望）、常駐ミニHUDライブハイライト＆「注目」追跡切替（`GetTaskbarHighlightLine` / `PickNextSpotlightShrimpId`）、および `Pathfinder.FindPath` の到達不能ゴール事前早期終了を実装。Save v3 に任意項目 `naturalPathsFormedCount`、`friendMovesCount`、`driftBottlesFoundCount`、`shrimpTrainsFormedCount`、`activeEventHeadline`、`activeEventTimer`、`dramaEventCooldown` を追加済み。
+- マイルストーン3（`VillageDrama.cs`）: 季節（`CurrentSeason`: 本番 `StandardGrowth` は `VillageSeconds` の7日周期、検証モードは `Day` の7日周期）、実歩数ベース（8歩）＆移動中のみ熱量加算の小道化（`RecordOffRoadFootstep` / `TryFormDesirePathNow`、`TerrainType.Road` も建設可能）、親友の空きベッド引っ越し（`TryMigrateCloseFriendNow`）、2パス・順序非依存＆歩行/運搬限定の「えび列車」（`UpdateShrimpTrains`・移動速度1.12倍・キラキラ演出）、ほのぼの村イベント（漂流瓶・大潮の恵み・演奏会・巨大えび遠望）、常駐専用 `ConstantPixelSize` スケーリング（540px幅基準・12px表示）・ライブハイライト＆「注目」追跡切替（`GetTaskbarHighlightLine` / `PickNextSpotlightShrimpId`）、出力回収予約・低熱量・歩数・ドラマタイマーのリロード整合復元、および `Pathfinder.FindPath` の到達不能ゴール事前早期終了を実装。Save v3 に任意項目 `naturalPathsFormedCount`、`friendMovesCount`、`driftBottlesFoundCount`、`shrimpTrainsFormedCount`、`activeEventHeadline`、`activeEventTimer`、`dramaEventCooldown`、`dramaAccum`、`friendMoveAccum`、`trainNoticeCooldown` と `SavedHeatTile.footsteps` を追加済み。
 - 手動の特別招致は `SimulationEngine.TryInvite` で定住進捗と生産予約をまとめて処理する。自動管理からは呼ばない。費用・生活施設・保存復元は `Village_InviteIsAtomicAndHonorsServices` で検証する。
 - 水路の変更は `WaterwayNetwork` のメソッドを通す。水門の順流を変えると `RoutingVersion` が更新され、次の探索で経路キャッシュが破棄される。
 

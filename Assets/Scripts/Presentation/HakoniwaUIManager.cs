@@ -82,6 +82,7 @@ namespace EbiHakoniwa.Presentation
         private bool _gateMode;
         private int _waterwayFlowDirIdx; // 0=Off, 1=East, 2=South, 3=West, 4=North
         private bool _lastIsPortrait;
+        private bool _lastIsTaskbarLayout;
 
         private GameObject _buildDrawer;
         private GameObject _buildConfirmBar;
@@ -212,6 +213,7 @@ namespace EbiHakoniwa.Presentation
                 _waterwayBar.SetActive(false);
                 _cameraCtrl.CenterOnGrid(31.5f, 30.8f, 3.0f);
             }
+            ApplySafeAreaIfChanged(true);
             RefreshTopBar();
         }
 
@@ -396,11 +398,24 @@ namespace EbiHakoniwa.Presentation
         private void ApplyResponsiveLayout(bool force = false)
         {
             bool isPortrait = Screen.height > Screen.width;
-            if (!force && isPortrait == _lastIsPortrait) return;
+            bool isTaskbar = _taskbar != null && _taskbar.IsTaskbarMode;
+            if (!force && isPortrait == _lastIsPortrait && isTaskbar == _lastIsTaskbarLayout) return;
             _lastIsPortrait = isPortrait;
+            _lastIsTaskbarLayout = isTaskbar;
+
+            if (isTaskbar)
+            {
+                if (_canvasScaler != null)
+                {
+                    _canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                    _canvasScaler.scaleFactor = Mathf.Clamp(Screen.width / 540f, 1f, 2f);
+                }
+                return;
+            }
 
             if (_canvasScaler != null)
             {
+                _canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
                 _canvasScaler.referenceResolution = isPortrait ? new Vector2(720f, 1280f) : new Vector2(1280f, 720f);
                 _canvasScaler.matchWidthOrHeight = 0.5f;
             }
@@ -932,12 +947,14 @@ namespace EbiHakoniwa.Presentation
             trt.anchorMin = new Vector2(0f, 1f);
             trt.anchorMax = new Vector2(1f, 1f);
             trt.pivot = new Vector2(0.5f, 1f);
-            trt.sizeDelta = new Vector2(0f, 26f);
+            trt.sizeDelta = new Vector2(0f, 24f);
             var tickHlg = topTicker.AddComponent<HorizontalLayoutGroup>();
             tickHlg.padding = new RectOffset(8, 8, 2, 2);
             tickHlg.childControlWidth = true;
             tickHlg.childControlHeight = true;
-            _taskbarHighlightText = CreateText(topTicker.transform, "HighlightTxt", "季節:春 | 仲良し:0組", 12, new Color(1f, 0.94f, 0.68f), 400, 22f);
+            _taskbarHighlightText = CreateText(topTicker.transform, "HighlightTxt", "季節:春 | 仲良し:0組", 12, new Color(1f, 0.94f, 0.68f), 400, 20f);
+            _taskbarHighlightText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _taskbarHighlightText.verticalOverflow = VerticalWrapMode.Truncate;
             _taskbarHighlightText.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
             var bottomBar = CreatePanel(_taskbarMiniHud.transform, "TaskbarBar", new Color(0.08f, 0.13f, 0.19f, 0.90f));
@@ -945,19 +962,21 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.sizeDelta = new Vector2(0f, 44f);
+            rt.sizeDelta = new Vector2(0f, 34f);
 
             var hlg = bottomBar.AddComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(8, 8, 4, 4);
-            hlg.spacing = 6;
+            hlg.padding = new RectOffset(6, 6, 3, 3);
+            hlg.spacing = 4;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
 
-            _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "水郷 | 3体 | 満足:85%", 13, Color.white, 210);
+            _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "3体 満85% 木24 3/20 1x", 12, Color.white, 190, 28f);
+            _taskbarMiniText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _taskbarMiniText.verticalOverflow = VerticalWrapMode.Truncate;
             _taskbarMiniText.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
-            CreateButton(bottomBar.transform, "注目", new Color(0.46f, 0.36f, 0.22f), 52, () =>
+            var btnSpot = CreateButton(bottomBar.transform, "注目", new Color(0.46f, 0.36f, 0.22f), 46, () =>
             {
                 int nextId = _sim.PickNextSpotlightShrimpId(_cameraCtrl.FollowShrimpId);
                 if (nextId >= 0)
@@ -965,24 +984,31 @@ namespace EbiHakoniwa.Presentation
                     _cameraCtrl.SetFollowShrimp(nextId);
                     _renderer.SelectedShrimpId = nextId;
                 }
-            });
-            CreateButton(bottomBar.transform, "1x/4x", new Color(0.22f, 0.44f, 0.34f), 60, () =>
+            }, 28f);
+            btnSpot.GetComponentInChildren<Text>().fontSize = 12;
+
+            var btnSpeed = CreateButton(bottomBar.transform, "1x/4x", new Color(0.22f, 0.44f, 0.34f), 50, () =>
             {
                 _sim.SimSpeed = _sim.SimSpeed >= 3.5f ? 1f : 4f;
                 RefreshTopBar();
-            });
-            CreateButton(bottomBar.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 54, () =>
+            }, 28f);
+            btnSpeed.GetComponentInChildren<Text>().fontSize = 12;
+
+            var btnAuto = CreateButton(bottomBar.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 46, () =>
             {
                 bool next = !(_sim.Policy.AllowAutoBuild && _sim.Policy.AllowAutoWaterway && _sim.Policy.AllowAutoProduce);
                 _sim.Policy.AllowAutoBuild = next;
                 _sim.Policy.AllowAutoWaterway = next;
                 _sim.Policy.AllowAutoProduce = next;
                 RefreshTopBar();
-            });
-            CreateButton(bottomBar.transform, "通常画面", new Color(0.58f, 0.34f, 0.42f), 82, () =>
+            }, 28f);
+            btnAuto.GetComponentInChildren<Text>().fontSize = 12;
+
+            var btnNormal = CreateButton(bottomBar.transform, "通常", new Color(0.58f, 0.34f, 0.42f), 50, () =>
             {
                 if (_taskbar != null) _taskbar.SetTaskbarMode(false, applyOsWindowChange: true);
-            });
+            }, 28f);
+            btnNormal.GetComponentInChildren<Text>().fontSize = 12;
             _taskbarMiniHud.SetActive(false);
         }
 
@@ -1765,8 +1791,8 @@ namespace EbiHakoniwa.Presentation
 
             if (_taskbarMiniText != null)
             {
-                string clr = _sim.IsStageCleared ? "★クリア済" : $"目標{_sim.Shrimp.Count}/{_sim.CurrentStage.clearTargetPopulation}";
-                _taskbarMiniText.text = $"水郷 | { _sim.Shrimp.Count }体(満足{_sim.AverageSatisfaction:F0}%) | 木:{_sim.GetTotalStock("lumber")} | {clr} ({speedLabel})";
+                string clr = _sim.IsStageCleared ? "★クリア" : $"{_sim.Shrimp.Count}/{_sim.CurrentStage.clearTargetPopulation}";
+                _taskbarMiniText.text = $"{_sim.Shrimp.Count}体 満{_sim.AverageSatisfaction:F0}% 木{_sim.GetTotalStock("lumber")} {clr} {speedLabel}";
             }
             if (_taskbarHighlightText != null)
                 _taskbarHighlightText.text = _sim.GetTaskbarHighlightLine();

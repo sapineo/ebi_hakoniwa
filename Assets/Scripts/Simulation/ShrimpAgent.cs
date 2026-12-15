@@ -58,6 +58,7 @@ namespace EbiHakoniwa.Simulation
         public int SocialTargetShrimpId = -1;
         public bool IsFavorite;
         public bool IsInShrimpTrain;
+        public Vector2Int LastPresenceTile = new Vector2Int(-1, -1);
         public readonly List<string> Memories = new List<string>();
         public readonly List<string> MilestoneMemories = new List<string>();
         public readonly List<string> MilestoneKeys = new List<string>();

@@ -37,6 +37,7 @@ namespace EbiHakoniwa.Presentation
         private string _captureScaleCompPath;
         private string _captureShowcaseDir;
         private string _captureStage1Dir;
+        private string _captureMilestone3Dir;
         private string _perfSuiteCsvPath;
         private float _captureDelaySec = 2.0f;
         private bool _captureTriggered;
@@ -152,6 +153,8 @@ namespace EbiHakoniwa.Presentation
                     StartCoroutine(CaptureScaleComparisonRoutine());
                 else if (!string.IsNullOrEmpty(_captureStage1Dir))
                     StartCoroutine(CaptureStage1DirRoutine());
+                else if (!string.IsNullOrEmpty(_captureMilestone3Dir))
+                    StartCoroutine(CaptureMilestone3DirRoutine());
                 else if (!string.IsNullOrEmpty(_captureShowcaseDir))
                     StartCoroutine(CaptureShowcaseDirRoutine());
                 else
@@ -187,6 +190,11 @@ namespace EbiHakoniwa.Presentation
                 else if (args[i] == "-captureStage1Dir")
                 {
                     _captureStage1Dir = args[i + 1];
+                    _isCaptureMode = true;
+                }
+                else if (args[i] == "-captureMilestone3Dir")
+                {
+                    _captureMilestone3Dir = args[i + 1];
                     _isCaptureMode = true;
                 }
                 else if (args[i] == "-runPerfSuite")
@@ -576,6 +584,55 @@ namespace EbiHakoniwa.Presentation
             yield return null;
             yield return null;
             yield return SaveFramePng(Path.Combine(_captureStage1Dir, "stage1_taskbar_mode.png"));
+
+            Application.Quit();
+        }
+
+        private IEnumerator CaptureMilestone3DirRoutine()
+        {
+            if (_captureTriggered) yield break;
+            _captureTriggered = true;
+            _disableAutoSimInUpdate = true;
+
+            Directory.CreateDirectory(_captureMilestone3Dir);
+            Sim.InitializeNewWorld(1001);
+
+            if (Screen.width <= 600)
+            {
+                Sim.TriggerCozyVillageEvent();
+                _ui.OpenCaptureView("taskbar");
+                _renderer.RefreshAfterWorldReset();
+                _renderer.SyncVisuals();
+                yield return null;
+                yield return null;
+                yield return null;
+                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "taskbar_540x148.png"));
+            }
+            else
+            {
+                _cameraCtrl.CenterOnGrid(27.5f, 31.5f, 5.5f);
+                var data = Sim.CaptureSaveData();
+                data.timeOfDay = 0.50f;
+
+                data.day = 1;
+                Sim.RestoreFromSaveData(data);
+                _renderer.RefreshAfterWorldReset();
+                _renderer.SyncVisuals();
+                yield return new WaitForSecondsRealtime(0.30f);
+                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "season_spring.png"));
+
+                data.day = 15;
+                Sim.RestoreFromSaveData(data);
+                _renderer.SyncVisuals();
+                yield return new WaitForSecondsRealtime(0.30f);
+                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "season_autumn.png"));
+
+                data.day = 22;
+                Sim.RestoreFromSaveData(data);
+                _renderer.SyncVisuals();
+                yield return new WaitForSecondsRealtime(0.30f);
+                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, "season_winter.png"));
+            }
 
             Application.Quit();
         }

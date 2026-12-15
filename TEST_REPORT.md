@@ -5,6 +5,17 @@
 
 > **誠実性ルールに基づく区分**: 実測・目視で確認した項目と、未実施の項目（Android実機テスト・Steamworks連携・本番ドット絵差し替え等）を明確に分離しています。
 
+## マイルストーン3 独立レビュー指摘修正の検証（2026-12-15）
+
+- **Unity EditMode 自動テスト**: 通常 **77件合格 / 失敗 0 / コンパイル警告 0**（`Explicit` 長期2件は除外、所要 `59.85秒`、Simulation/Tests 最終編集時点で実行）。
+- **追加・強化テスト**: 滞在のみで小道化せず8歩で道になる検証 (`VillageDrama_DesirePathFormsFromTrafficAndAllowsBuilding`)、左・右・中央順のえび列車全体検出と睡眠中除外 (`VillageDrama_ShrimpTrainIsOrderIndependentAndIgnoresSleeping`)、本番7日実時間周期の四季遷移 (`VillageDrama_StandardGrowthSeasonCyclesWeeklyOverMonth`)。
+- **性能・安定性指標**: `[NATURAL100]` `100/100体 / 満足度98.1% / 水質92.1% / 行動不能0`、`[SUSTAIN100]` `100体 / 満足度98.2% / 水質92.1% / 行動不能0`、`[OFFLINE_PROF]` `1h 2.31s (80体) / 24h 4.48s (80体)`、`[POP100_PERF]` `0.230 ms/tick`、`[RELOAD_PARITY]` 連続 `40体・建物42` / 再開 `41体・建物41`。
+- **開発ビルド**: Windows x64 (`Succeeded, errors: 0`) および Android ARM64 APK (`Succeeded, errors: 0`、`Builds/Android/EbiHakoniwa.apk` `43,996,263 bytes`、Presentation最終調整後に両方再ビルド成功)。
+- **実画面キャプチャ目視確認 (`Logs/Milestone3Verify/`)**:
+  - `taskbar_540x148.png`: 横幅540px環境で `ConstantPixelSize` (`scaleFactor=1.0`) による12px文字の明瞭な表示と、上部ハイライト・下部4ボタン（`注目`/`1x/4x`/`自動`/`通常`）の非重複を確認（注: キャプチャ時は枠あり起動のため高さは720px、実プレイ時の枠なし `540×148` Win32 ドックは `TaskbarOverlayController` 経由）。
+  - `season_spring.png` / `season_autumn.png` / `season_winter.png`: RGB平均 `[160.7, 170.0, 97.0]` (春・1日) / `[160.7, 138.1, 64.2]` (秋・15日) / `[120.0, 148.7, 103.6]` (冬・22日) と TopBar 表示・地形/樹木の明確な色味変化を確認。
+- **未実施項目**: 実デスクトップ上の Win32 枠なし `540×148` ドック実操作、長期 `Explicit` 2件の本修正後再実行、Android 実機動作試験。
+
 ## マイルストーン3の検証（2026-12-15）
 
 - **Unity EditMode 自動テスト**: 通常 **75件合格 / 失敗 0 / コンパイル警告 0**（`Explicit` 長期2件は除外、所要 `59.82秒`）。

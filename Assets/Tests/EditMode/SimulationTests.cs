@@ -2473,13 +2473,91 @@ namespace EbiHakoniwa.Tests
         {
             var sim = new SimulationEngine(_config, 1001);
             sim.Map.SetTerrain(30, 25, TerrainType.Grass);
-            sim.Map.Waterways.SetOffRoadHeat(30, 25, 10f);
+            for (int i = 0; i < sim.Shrimp.Count; i++)
+            {
+                sim.Shrimp[i].GridPos = i == 0 ? new Vector2(30, 25) : new Vector2(31, 31);
+                sim.Shrimp[i].ActivityState = ShrimpActivityState.Idle;
+                sim.Shrimp[i].Motion = ShrimpMotion.Idle;
+                sim.Shrimp[i].IdleWaitTimer = 999f;
+                sim.Shrimp[i].Hunger = 0f;
+                sim.Shrimp[i].Fatigue = 0f;
+            }
+            for (int t = 0; t < 120; t++)
+                sim.Tick(0.1f);
 
+            Assert.AreEqual(0f, sim.Map.Waterways.GetOffRoadHeat(30, 25), 0.001f);
+            Assert.AreEqual(0, sim.Map.Waterways.GetOffRoadFootsteps(30, 25));
+            Assert.IsFalse(sim.TryFormDesirePathNow(), "Standing idle must not wear a desire path.");
+
+            sim.Map.Waterways.RecordOffRoadFootstep(30, 25, 8);
             Assert.IsTrue(sim.TryFormDesirePathNow());
             Assert.AreEqual(TerrainType.Road, sim.Map.GetTile(30, 25).Terrain);
             Assert.AreEqual(1, sim.NaturalPathsFormedCount);
             Assert.IsTrue(sim.Map.CanPlaceBuilding(30, 25, 1, 1),
                 "Natural desire path tiles (Road) must remain buildable for future expansion.");
+        }
+
+        [Test]
+        public void VillageDrama_ShrimpTrainIsOrderIndependentAndIgnoresSleeping()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            for (int x = 26; x <= 30; x++)
+            {
+                sim.Map.SetTerrain(x, 25, TerrainType.Grass);
+                sim.Map.SetWaterway(x, 25, WaterwayLayer.Surface, true);
+            }
+            for (int x = 26; x <= 27; x++)
+            {
+                sim.Map.SetTerrain(x, 27, TerrainType.Grass);
+                sim.Map.SetWaterway(x, 27, WaterwayLayer.Surface, true);
+            }
+
+            // Order [left, right, center] reproduced the old single-pass neighbor exclusion bug.
+            var left = sim.Shrimp[0];
+            var right = sim.Shrimp[1];
+            var center = sim.Shrimp[2];
+            left.GridPos = new Vector2(26, 25);
+            right.GridPos = new Vector2(28, 25);
+            center.GridPos = new Vector2(27, 25);
+            foreach (var sh in new[] { left, right, center })
+            {
+                sh.ActivityState = ShrimpActivityState.Wandering;
+                sh.Motion = ShrimpMotion.Walk;
+                sh.Path.Clear();
+                sh.Path.Add(new Vector2Int(30, 25));
+                sh.PathIndex = 0;
+            }
+
+            var sleeperA = sim.CreateShrimp("ebifly", new Vector2(26, 27));
+            var sleeperB = sim.CreateShrimp("ebifly", new Vector2(27, 27));
+            foreach (var sl in new[] { sleeperA, sleeperB })
+            {
+                sl.ActivityState = ShrimpActivityState.Sleeping;
+                sl.Motion = ShrimpMotion.Sleep;
+                sl.ActionTimer = 10f;
+            }
+
+            sim.Tick(0.1f);
+
+            Assert.IsTrue(left.IsInShrimpTrain);
+            Assert.IsTrue(center.IsInShrimpTrain);
+            Assert.IsTrue(right.IsInShrimpTrain);
+            Assert.IsFalse(sleeperA.IsInShrimpTrain);
+            Assert.IsFalse(sleeperB.IsInShrimpTrain);
+        }
+
+        [Test]
+        public void VillageDrama_StandardGrowthSeasonCyclesWeeklyOverMonth()
+        {
+            var sim = new SimulationEngine(_config, 1001, useStagePace: true);
+            Assert.IsTrue(sim.StandardGrowth);
+            var d = sim.CaptureSaveData();
+
+            d.villageSeconds = 0.0; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Spring, sim.CurrentSeason);
+            d.villageSeconds = 7.0 * 86400.0; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Summer, sim.CurrentSeason);
+            d.villageSeconds = 14.0 * 86400.0; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Autumn, sim.CurrentSeason);
+            d.villageSeconds = 21.0 * 86400.0; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Winter, sim.CurrentSeason);
+            d.villageSeconds = 28.0 * 86400.0; sim.RestoreFromSaveData(d); Assert.AreEqual(SeasonKind.Spring, sim.CurrentSeason);
         }
 
         [Test]
