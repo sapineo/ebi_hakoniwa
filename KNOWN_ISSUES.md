@@ -1,4 +1,4 @@
-# KNOWN_ISSUES.md — 既知の問題・改善事項（Stage 1 監査修正反映版）
+# KNOWN_ISSUES.md — 既知の問題・改善事項（1ヶ月100体生態系 マイルストーン1反映版）
 
 最終更新: 2026-12-15
 
@@ -31,13 +31,19 @@
      - `TryRelocateBuilding` / `TryDemolishBuilding`（最後の工場/倉庫は保護、50%/100%資材返還）と装飾3種（`ころも灯籠`/`水辺の花壇`/`えび記念像`、満足度最大 `+6%`）を追加。
      - えび追跡カメラ (`FollowShrimpId`)・お気に入り (`IsFavorite`)・昼夜/天候（`朝/昼/夕/夜`＋`晴れ/そよ風/小雨/星空` の環境色変化）・クリア後3段階マイルストーン（`賑わいの水郷` / `仲良しコロニー` / `えびの理想郷`、自動人口上限 `40→50→60` 拡張）を実装。
 
+9. **1ヶ月100体生態系基盤（マイルストーン1: 優先度#1〜#3・施設連鎖#4・遠征#5・発見図鑑#9）実装** → **基盤実装・自動テスト合格済み**:
+   - `ECOSYSTEM_ROADMAP.md` にて全12優先度の長期設計を整理。
+   - **人口100体スケール性能＆ライフライン基盤**: `Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks`（100体・600tick、`0.319ms/tick`、行動不能0体）を確認。
+   - **水流物理＆ライフライン施設8種**: `bathhouse`, `cold_bath`, `water_purifier`, `waste_station`, `compost_works`, `clinic`, `waterwheel`, `expedition_port` および `WaterFlowSystem` / `EcosystemDiscoverySystem` / `ExpeditionSystem` を実装。
+   - **Save v3 拡張**: `flowX`/`flowY`、`hygiene`/`totonouBuffTimer`/`visitedHotBathRecently`、`colonyWaste`/`discoveredCodex`/`activeExpeditions` の往復永続化を確認。
+
 ---
 
 ## 現時点の既知の問題・次期課題
 
-### 高〜中優先度（ゲーム魅力・長期バランス・UI）
-1. **1ヶ月放置相当の長期バランス曲線の実機/長期検証未実施**
-   - `stages.json` の `progressionPaceScale` は工場・作業速度・専門職間隔へ反映済みだが、実際の1ヶ月想定バランス値の設計・長時間連続稼働検証は未実施。
+### 高〜中優先度（マイルストーン2〜3・長期バランス・UI）
+1. **1ヶ月放置相当の長期バランス実走と上位システム（マイルストーン2〜3）未実装**
+   - `stages.json` の `progressionPaceScale` および `MamaReadiness`（人口42体以上で水質/衛生/満足度/行動不能確認）は導入済みだが、実際の1ヶ月長期放置曲線チューニングおよびマイルストーン2〜3項目（地下・高架水路解放、上位施設改築、えびの自然道/村改造・引っ越し、えび列車・逆流イベント・巨大えび・環境楽器）は `ECOSYSTEM_ROADMAP.md` に沿った次段階実装対象。
 2. **魅力・愛着・常駐モード専用観察演出の拡充余地**
    - 装飾3種・施設移設/撤去・追跡カメラ・お気に入り・昼夜天候・クリア後マイルストーンは実装済み。常駐モード専用の観察演出（ハイライト表示・通知ダイジェスト等）や季節演出・次ステージ遷移は次段階。
 3. **グラフィック・視認性・世界観UIの磨き込み**

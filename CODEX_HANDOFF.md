@@ -9,10 +9,13 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 ## 1. プロジェクト方針・現在の到達点
 - **販売目標**: Steam 向け販売（デスクワークしながらWindowsタスクバー常駐で眺めて遊べる＋開いてガッツリ管理もできる箱庭ゲーム）。長期バランスとしては「1ヶ月ほど放置で到達し、手動介入・強化・水路最適化で大きく短縮可能」な成長曲線を `stages.json` の `progressionPaceScale` で調整可能にしている。
 - **グラフィック方針**: ドット絵の本番生成（PixelLab MCP）は**一旦保留**。まずゲームシステム（Stage 1「ころも水郷の村」）を仮素材＋既存 PixelLab 素材で完全動作させ、後から `Tools/asset_pipeline/` 経由で論理アセットID単位で差し替える。
-- **完了している Stage 1 コアシステム**:
-  - ステージ定義と固定文化テーマ（大きな文明進化なし・人口 & 平均満足度 & 行動不能0のクリア判定）
-  - 住民の不死＋体力0 / 不満MAX による `Immobilized`（行動不能・デッドロックせず時間経過/住居/管理者ケアで復帰）
-  - 水路システム（3層データ構造 `Underground / Surface / Elevated`＋Stage 1地上水路UI＋通過人数による渋滞減速・色/警告表示・経路回避・地上移動速度低下 `0.40x`）
+- **長期生態系ロードマップ**: [ECOSYSTEM_ROADMAP.md](ECOSYSTEM_ROADMAP.md) に全12優先度の「1ヶ月で100体のえびが快適に暮らす独自生態系」設計を定義済み。マイルストーン1（人口100体負荷・水流温度/水質/湯けむり霧/中空環状ループ・ライフライン8施設・遠征えび2種/8方角マップ端遠征・えびの知恵ぶくろ12種）を実装・テスト済み。
+- **完了しているコアシステム**:
+  - ステージ定義と固定文化テーマ（Stage 1 クリア判定＋クリア後ランク・知恵ぶくろ発見連動で自動人口上限 `40→100` 拡張）
+  - 住民の不死＋体力0 / 不満MAX による `Immobilized`（`clinic` で回復速度2倍）
+  - 水路システム（3層データ構造 `Underground / Surface / Elevated`＋Stage 1地上水路UI＋通過渋滞・水流向き (`FlowDirX`/`FlowDirY`)・水温/水質拡散・湯けむり霧・2-core中空環状水路）
+  - 生態系＆施設連鎖（`WaterFlowSystem` / `EcosystemDiscoverySystem`: 温冷交代浴「ととのう」、水車動力+40%、温室水耕+35%、食堂→ごみ→堆肥→農地+35%循環、回転ころも寿司、水上えびの島）
+  - マップ端遠征（`ExpeditionSystem`: 遠征港＋探検えび/運搬えび、8方角・途中手紙・安全帰還・北端温水による雪解け航路開通）
   - 専門職えび（`commander_ebi` 指揮官えび / `traffic_ebi` 交通えび / `mama_ebi` ままえび）の早期生産レシピと自動行動、および各機能のプレイヤーON/OFF禁止トグル（`AutomationPolicy`）
   - 種族別・同種族全体共有の 3段階強化ツリー（`UpgradeTreeSystem` + `upgrade_trees.json`）
   - Windows タスクバー常駐コンパクトモード（`TaskbarOverlayController` + `TaskbarMiniHud`、常駐時24FPS省電力・開始直前のウィンドウ位置記録）
@@ -26,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全40件) | ロジック変更・機能追加時は必ずテスト追加＆全件合格を維持 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全46件) | ロジック変更・機能追加時は必ずテスト追加＆全件合格を維持（100体負荷 `[POP100_PERF]` `0.319ms/tick`） |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -41,14 +44,14 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
    - `clearTargetPopulation` (`20`), `clearTargetSatisfaction` (`80.0`), `clearHoldSeconds` (`8.0`)
    - `offWaterwaySpeedFactor` (`0.40`), `waterwayBaseSpeedFactor` (`1.65`), `waterwayCongestionCapacity` (`2`), `waterwayCostLumber` (`1`)
 2. **`species.json` (`SpeciesDefList`)**
-   - `role` フィールド追加: `"Worker"` / `"Commander"` / `"Traffic"` / `"Mama"`
-   - 登録済み 8種: `ebifly`, `commander_ebi`, `traffic_ebi`, `mama_ebi`, `sakuraebi`, `black_tiger`, `kurumaebi`, `ise_ebi`
-3. **`factory_recipes.json` (`RecipeDefList`)**
-   - `commander_ebi` (`6/6/1`), `traffic_ebi` (`8/8/2`), `mama_ebi` (`10/10/2`) を早期アンロック可能レシピとして追加済み
-4. **`upgrade_trees.json` (`UpgradeTreeDefList`)**
-   - 種族別強化ノード20件 (`id`, `speciesId`, `tier`, `prerequisiteId`, `costs[]`, `moveSpeedBonusPct`, `workSpeedBonusPct`, `carryCapacityBonus`, `staminaDrainReductionPct`, `satisfactionBonus`, `autoCooldownReductionPct`, `congestionResistancePct`)
+   - `role` (`"Worker"` / `"Commander"` / `"Traffic"` / `"Mama"`) および `canExpedition` (`bool`) フィールド
+   - 登録済み 10種: `ebifly`, `commander_ebi`, `traffic_ebi`, `mama_ebi`, `sakuraebi`, `black_tiger`, `kurumaebi`, `ise_ebi`, `explorer_ebi`, `carrier_ebi`
+3. **`factory_recipes.json` (`RecipeDefList`) & `buildings.json` (`BuildingDefList`)**
+   - `explorer_ebi` / `carrier_ebi` の生産レシピと生態系施設8種（`bathhouse`, `cold_bath`, `water_purifier`, `waste_station`, `compost_works`, `clinic`, `waterwheel`, `expedition_port`）を追加
+4. **`upgrade_trees.json` (`UpgradeTreeDefList`) & Save v3 拡張**
+   - 強化ノード20件。Save v3 (`SaveManager.cs`) に `SavedWaterwayTile.flowX/flowY`、`SavedShrimpData.hygiene/totonouBuffTimer/visitedHotBathRecently`、`SaveDataV1.colonyWaste/discoveredCodex/activeExpeditions/completedExpeditionsCount/nextExpeditionId` を加算互換追加済み
 5. **`asset_manifest.json`**
-   - 合計 307 エントリ（うち既存 PixelLab 生成物 `55` 件は `is_pixellab_generated: true` を厳密保全、Stage 1 追加仮素材・装飾3種は `local_provisional_placeholder`）。
+   - 合計 **`371` エントリ**（うち既存 PixelLab 生成物 **`55` 件**は `is_pixellab_generated: true` を厳密保全、Stage 1・生態系追加仮素材は `local_provisional_placeholder`）。
 
 ---
 
@@ -56,7 +59,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（40件）
+### EditMode 自動テスト（46件）
 ```powershell
 $p = Start-Process -FilePath "C:\Program Files\Unity20200101\6000.3.28f1\Editor\Unity.exe" -ArgumentList "-batchmode -nographics -projectPath c:\Users\PLAYER10\Projects\Ebi_hakoniwa -runTests -testPlatform EditMode -testResults c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\editmode_results.xml -logFile c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\UnityEditModeTest.log" -Wait -PassThru
 $p.ExitCode
@@ -92,4 +95,4 @@ python Tools\asset_pipeline\generate_stage1_placeholders.py
    - `Assets/Resources/Sprites/` の既存 `pixellab_*` ファイルと `asset_manifest.json` の `is_pixellab_generated: true` (55件) を上書き・削除しない。
    - `C:\Users\PLAYER10\Projects\EbiEscape` は引き続き **完全 Read-Only**。
    - APIキー・トークンを Git 管理対象に絶対に含めない。
-   - コミット前には必ず `EditMode` 全テスト (`40/40`+) の合格を確認すること。
+   - コミット前には必ず `EditMode` 全テスト (`46/46`+) の合格を確認すること。

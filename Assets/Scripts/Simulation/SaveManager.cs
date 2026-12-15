@@ -45,6 +45,8 @@ namespace EbiHakoniwa.Simulation
         public int x;
         public int y;
         public int layer;
+        public int flowX;
+        public int flowY;
     }
 
     [Serializable]
@@ -100,6 +102,9 @@ namespace EbiHakoniwa.Simulation
         public int currentLayer;
         public float happiness;
         public float workSkill;
+        public float hygiene = 100f;
+        public float totonouBuffTimer;
+        public bool visitedHotBathRecently;
         public int currentSocialKind;
         public int socialTargetShrimpId = -1;
         public float socialCooldown;
@@ -156,6 +161,9 @@ namespace EbiHakoniwa.Simulation
         public int totalProducedCount;
         public int aiStartCursor;
         public uint rngState = 2026u;
+        public float colonyWaste;
+        public int completedExpeditionsCount;
+        public int nextExpeditionId = 1;
         public AutomationPolicy automationPolicy = new AutomationPolicy();
 
         public List<SavedTileOverride> tileOverrides = new List<SavedTileOverride>();
@@ -163,6 +171,8 @@ namespace EbiHakoniwa.Simulation
         public List<SavedHeatTile> offRoadHeat = new List<SavedHeatTile>();
         public List<string> unlockedUpgrades = new List<string>();
         public List<string> claimedColonyMilestones = new List<string>();
+        public List<string> discoveredCodex = new List<string>();
+        public List<ExpeditionRecord> activeExpeditions = new List<ExpeditionRecord>();
         public List<SavedBuildingData> buildings = new List<SavedBuildingData>();
         public List<SavedShrimpData> shrimp = new List<SavedShrimpData>();
         public List<FactoryOrder> factoryOrders = new List<FactoryOrder>();

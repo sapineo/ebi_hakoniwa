@@ -78,6 +78,7 @@ namespace EbiHakoniwa.Presentation
         private GameObject _loadingOverlay;
         private RectTransform _loadingFillRt;
         private Text _loadingText;
+        private int _waterwayFlowDirIdx; // 0=Off, 1=East, 2=South, 3=West, 4=North
         private bool _lastIsPortrait;
 
         private GameObject _buildDrawer;
@@ -147,10 +148,25 @@ namespace EbiHakoniwa.Presentation
                 bool removed = _sim.TryRemoveWaterway(tile.x, tile.y, WaterwayLayer.Surface);
                 ShowToast(removed ? $"({tile.x},{tile.y}) の水路を撤去しました" : "このマスに水路はありません");
             }
+            else if (_waterwayFlowDirIdx > 0 && _sim.Map.Waterways.HasWaterway(tile.x, tile.y, WaterwayLayer.Surface))
+            {
+                sbyte dx = _waterwayFlowDirIdx == 1 ? (sbyte)1 : (_waterwayFlowDirIdx == 3 ? (sbyte)-1 : (sbyte)0);
+                sbyte dy = _waterwayFlowDirIdx == 2 ? (sbyte)1 : (_waterwayFlowDirIdx == 4 ? (sbyte)-1 : (sbyte)0);
+                if (_sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out string ferr))
+                    ShowToast($"({tile.x},{tile.y}) の水流を設定しました");
+                else
+                    ShowToast(ferr);
+            }
             else
             {
                 if (_sim.TryPlaceWaterway(tile.x, tile.y, WaterwayLayer.Surface, out string err))
                 {
+                    if (_waterwayFlowDirIdx > 0)
+                    {
+                        sbyte dx = _waterwayFlowDirIdx == 1 ? (sbyte)1 : (_waterwayFlowDirIdx == 3 ? (sbyte)-1 : (sbyte)0);
+                        sbyte dy = _waterwayFlowDirIdx == 2 ? (sbyte)1 : (_waterwayFlowDirIdx == 4 ? (sbyte)-1 : (sbyte)0);
+                        _sim.TrySetWaterwayFlow(tile.x, tile.y, dx, dy, out _);
+                    }
                     _renderer.RefreshWaterwaySprites();
                     ShowToast($"({tile.x},{tile.y}) に水路を敷設しました（木材-{_sim.CurrentStage.waterwayCostLumber}）");
                     RefreshTopBar();
@@ -582,7 +598,7 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMax = new Vector2(0.5f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
             rt.anchoredPosition = new Vector2(0f, 76f);
-            rt.sizeDelta = new Vector2(560f, 54f);
+            rt.sizeDelta = new Vector2(648f, 54f);
 
             var hlg = _waterwayBar.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(10, 10, 6, 6);
@@ -591,22 +607,30 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlHeight = true;
 
             _waterwayModeLabel = CreateText(_waterwayBar.transform, "Label", "地上水路: 敷設モード", 14, Color.white, 175);
-            CreateButton(_waterwayBar.transform, "敷設", new Color(0.20f, 0.58f, 0.80f), 74, () =>
+            CreateButton(_waterwayBar.transform, "敷設", new Color(0.20f, 0.58f, 0.80f), 68, () =>
             {
                 _cameraCtrl.EnterWaterwayMode(false);
                 RefreshWaterwayBarLabel();
             });
-            CreateButton(_waterwayBar.transform, "撤去", new Color(0.68f, 0.34f, 0.28f), 74, () =>
+            CreateButton(_waterwayBar.transform, "撤去", new Color(0.68f, 0.34f, 0.28f), 68, () =>
             {
                 _cameraCtrl.EnterWaterwayMode(true);
                 RefreshWaterwayBarLabel();
             });
-            CreateButton(_waterwayBar.transform, "渋滞色", new Color(0.36f, 0.44f, 0.56f), 76, () =>
+            CreateButton(_waterwayBar.transform, "水流向き", new Color(0.28f, 0.54f, 0.58f), 82, () =>
+            {
+                _waterwayFlowDirIdx = (_waterwayFlowDirIdx + 1) % 5;
+                _cameraCtrl.EnterWaterwayMode(false);
+                string[] labels = { "なし", "東→", "南↓", "西←", "北↑" };
+                ShowToast($"水路の水流方向: {labels[_waterwayFlowDirIdx]}");
+                RefreshWaterwayBarLabel();
+            });
+            CreateButton(_waterwayBar.transform, "渋滞色", new Color(0.36f, 0.44f, 0.56f), 74, () =>
             {
                 _renderer.ShowWaterwayCongestion = !_renderer.ShowWaterwayCongestion;
                 ShowToast(_renderer.ShowWaterwayCongestion ? "水路渋滞表示: ON" : "水路渋滞表示: OFF");
             });
-            CreateButton(_waterwayBar.transform, "閉じる", new Color(0.36f, 0.36f, 0.40f), 76, () =>
+            CreateButton(_waterwayBar.transform, "閉じる", new Color(0.36f, 0.36f, 0.40f), 72, () =>
             {
                 _cameraCtrl.ExitWaterwayMode();
                 _waterwayBar.SetActive(false);
@@ -617,9 +641,10 @@ namespace EbiHakoniwa.Presentation
         private void RefreshWaterwayBarLabel()
         {
             if (_waterwayModeLabel == null) return;
+            string[] flowTags = { "", "[流:東]", "[流:南]", "[流:西]", "[流:北]" };
             _waterwayModeLabel.text = _cameraCtrl.IsWaterwayRemoveMode
                 ? "地上水路: 撤去モード"
-                : $"地上水路: 敷設 (木材x{_sim.CurrentStage.waterwayCostLumber})";
+                : $"水路敷設{flowTags[_waterwayFlowDirIdx]} (木x{_sim.CurrentStage.waterwayCostLumber})";
         }
 
         private void BuildUpgradeModal()
@@ -1186,6 +1211,22 @@ namespace EbiHakoniwa.Presentation
                 sb.AppendLine();
             }
 
+            sb.AppendLine($"【えびの知恵ぶくろ ({_sim.Ecosystem.DiscoveredCodex.Count}/{EcosystemDiscoverySystem.CodexCatalog.Length})】");
+            if (_sim.Ecosystem.DiscoveredCodex.Count == 0)
+            {
+                sb.AppendLine("・水路の工夫や施設配置の組み合わせで不思議な発見が生まれます。");
+            }
+            else
+            {
+                for (int i = 0; i < EcosystemDiscoverySystem.CodexCatalog.Length; i++)
+                {
+                    var ce = EcosystemDiscoverySystem.CodexCatalog[i];
+                    if (_sim.Ecosystem.DiscoveredCodex.Contains(ce.Id))
+                        sb.AppendLine($"・[発見] {ce.Title}: {ce.Description}");
+                }
+            }
+            sb.AppendLine();
+
             sb.AppendLine("【発展マイルストーン】");
             for (int i = 0; i < SimulationEngine.PostClearMilestones.Length; i++)
             {
@@ -1364,7 +1405,8 @@ namespace EbiHakoniwa.Presentation
             _topSummaryText.text = $"えび:{_sim.Shrimp.Count}/{_sim.GetTotalHousingCapacity()} | 満足:{_sim.AverageSatisfaction:F0}% | {goalText} | {_sim.Day}日({sky}・{speedLabel})";
             _topResourcesText.text =
                 $"木:{_sim.GetTotalStock("lumber")} 粉:{_sim.GetTotalStock("koromo_flour")} " +
-                $"水:{_sim.GetTotalStock("purupuru_water")} 晶:{_sim.GetTotalStock("life_crystal")} 水路:{_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)}";
+                $"水:{_sim.GetTotalStock("purupuru_water")} 晶:{_sim.GetTotalStock("life_crystal")} " +
+                $"水路:{_sim.Map.Waterways.CountActiveWaterways(WaterwayLayer.Surface)} 水質:{_sim.WaterFlow.AverageWaterQuality:F0}% 知恵:{_sim.Ecosystem.DiscoveredCodex.Count}/12";
 
             if (_taskbarMiniText != null)
             {
@@ -1497,6 +1539,10 @@ namespace EbiHakoniwa.Presentation
                     {
                         extra = $"生産キュー: {_sim.Factory.Queue.Count}件 / 累計: {_sim.Factory.TotalProducedCount}体";
                     }
+                    else if (b.DefId == "expedition_port")
+                    {
+                        extra = $"接続航路: {_sim.WaterFlow.ConnectedEdges.Count}方面 / 遠征中: {_sim.Expeditions.ActiveExpeditions.Count}組 / 完了: {_sim.Expeditions.CompletedExpeditionsCount}回";
+                    }
                     _inspectorBody.text = $"{def.description}\n位置: ({b.GridX}, {b.GridY})\n{extra}";
 
                     int bid = b.InstanceId;
@@ -1506,6 +1552,50 @@ namespace EbiHakoniwa.Presentation
                         {
                             RefreshFactoryContent();
                             ToggleModal(_factoryModal);
+                        });
+                    }
+                    else if (b.DefId == "expedition_port" && b.State == BuildingState.Active)
+                    {
+                        CreateButton(_inspectorActions, "遠征出発", new Color(0.24f, 0.56f, 0.72f), 74, () =>
+                        {
+                            ShrimpAgent candidate = null;
+                            for (int si = 0; si < _sim.Shrimp.Count; si++)
+                            {
+                                var sh = _sim.Shrimp[si];
+                                if (!sh.IsImmobilized && sh.ActivityState != ShrimpActivityState.OnExpedition &&
+                                    _sim.Config.Species.TryGetValue(sh.SpeciesId, out var spd) && spd.canExpedition)
+                                {
+                                    candidate = sh;
+                                    break;
+                                }
+                            }
+                            if (candidate == null)
+                            {
+                                ShowToast("遠征可能な「探検えび」「運搬えび」が待機していません。");
+                                return;
+                            }
+                            ExpeditionDirection chosenDir = ExpeditionDirection.North;
+                            bool hasRoute = false;
+                            foreach (var d in _sim.WaterFlow.ConnectedEdges)
+                            {
+                                chosenDir = d;
+                                hasRoute = true;
+                                break;
+                            }
+                            if (!hasRoute)
+                            {
+                                ShowToast("マップ端まで水路を接続すると遠征に出発できます。");
+                                return;
+                            }
+                            if (_sim.Expeditions.TryDispatchExpedition(_sim, candidate.Id, chosenDir, ExpeditionScale.Short, out string exErr))
+                            {
+                                ShowToast($"{candidate.Name}が{ExpeditionSystem.GetDirectionLabel(chosenDir)}へ出発！（5分）");
+                                RefreshInspector();
+                            }
+                            else
+                            {
+                                ShowToast(exErr);
+                            }
                         });
                     }
                     else if (b.State == BuildingState.Active || b.State == BuildingState.Paused)

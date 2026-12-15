@@ -1623,5 +1623,250 @@ namespace EbiHakoniwa.Tests
                 if (File.Exists(tmp)) File.Delete(tmp);
             }
         }
+
+        [Test]
+        public void Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            // Prepare cleared grass pads & lifelines for 100 shrimp
+            for (int y = 24; y <= 38; y++)
+                for (int x = 24; x <= 40; x++)
+                    if (!sim.Map.GetTile(x, y).HasBuilding && sim.Map.GetTile(x, y).Terrain != TerrainType.Road)
+                        sim.Map.SetTerrain(x, y, TerrainType.Grass, 0);
+            sim.Map.RebuildNodeIndices();
+
+            sim.PlaceBuildingImmediate("dining", 25, 25, BuildingState.Active);
+            sim.PlaceBuildingImmediate("dining", 35, 25, BuildingState.Active);
+            sim.PlaceBuildingImmediate("recreation", 25, 34, BuildingState.Active);
+            sim.PlaceBuildingImmediate("bathhouse", 35, 34, BuildingState.Active);
+            sim.PlaceBuildingImmediate("waste_station", 26, 28, BuildingState.Active);
+            sim.PlaceBuildingImmediate("water_purifier", 30, 26, BuildingState.Active);
+            sim.PlaceBuildingImmediate("clinic", 35, 30, BuildingState.Active);
+            sim.AddToAnyWarehouse("koromo_flour", 300);
+            sim.AddToAnyWarehouse("purupuru_water", 300);
+
+            sim.SetPopulationForBenchmark(100);
+            Assert.AreEqual(100, sim.Shrimp.Count);
+
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < 600; i++)
+                sim.Tick(0.1f);
+            sw.Stop();
+
+            double msPerTick = sw.Elapsed.TotalMilliseconds / 600.0;
+            Debug.Log($"[POP100_PERF] ticks=600 totalMs={sw.Elapsed.TotalMilliseconds:F1} msPerTick={msPerTick:F3}ms avgSat={sim.AverageSatisfaction:F1}% imm={sim.ImmobilizedCount}");
+            Assert.Less(msPerTick, 10.0, $"100 shrimp simulation tick should stay under 10ms/tick (got {msPerTick:F2}ms).");
+            Assert.AreEqual(100, sim.Shrimp.Count, "Residents must never die at 100 population.");
+        }
+
+        [Test]
+        public void WaterFlow_TemperatureQualityMist_GreenhouseAndWaterwheelPower()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            // Build a canal line with warm bath on west and cold bath + purifier + waterwheel + mill + farm
+            for (int x = 24; x <= 38; x++)
+            {
+                if (!sim.Map.GetTile(x, 26).HasBuilding)
+                    sim.Map.SetTerrain(x, 26, TerrainType.Grass, 0);
+                sim.Map.SetWaterway(x, 26, WaterwayLayer.Surface, true);
+                sim.Map.Waterways.SetFlowDirection(x, 26, 1, 0, WaterwayLayer.Surface);
+            }
+            for (int x = 24; x <= 38; x++)
+            {
+                sim.Map.SetTerrain(x, 24, TerrainType.Grass, 0);
+                sim.Map.SetTerrain(x, 25, TerrainType.Grass, 0);
+                sim.Map.SetTerrain(x, 27, TerrainType.Grass, 0);
+            }
+            sim.Map.RebuildNodeIndices();
+
+            var bath = sim.PlaceBuildingImmediate("bathhouse", 25, 25, BuildingState.Active);      // warms (25..26, 26)
+            var farm = sim.PlaceBuildingImmediate("farm", 27, 24, BuildingState.Active);           // touches (27..28, 26) warm clean -> greenhouse
+            var purifier = sim.PlaceBuildingImmediate("water_purifier", 27, 27, BuildingState.Active);
+            var cold = sim.PlaceBuildingImmediate("cold_bath", 30, 25, BuildingState.Active);      // cools (30, 26) -> meets warm -> mist!
+            var wheel = sim.PlaceBuildingImmediate("waterwheel", 34, 25, BuildingState.Active);    // touches (34, 26) -> powers mill
+            var mill = sim.PlaceBuildingImmediate("mill", 35, 25, BuildingState.Active);
+
+            Assert.IsNotNull(bath);
+            Assert.IsNotNull(farm);
+            Assert.IsNotNull(purifier);
+            Assert.IsNotNull(cold);
+            Assert.IsNotNull(wheel);
+            Assert.IsNotNull(mill);
+
+            for (int i = 0; i < 4; i++)
+                sim.WaterFlow.ForceEvaluate(sim);
+
+            Assert.GreaterOrEqual(sim.Map.Waterways.GetCell(26, 26).WaterTemp, 65f, "Bathhouse must heat adjacent/downstream canal.");
+            Assert.LessOrEqual(sim.Map.Waterways.GetCell(30, 26).WaterTemp, 35f, "Cold bath must cool adjacent canal.");
+            Assert.IsTrue(sim.WaterFlow.IsMistDetected, "Warm and cold water confluence should create Mist.");
+            Assert.IsTrue(sim.WaterFlow.GreenhouseFarmIds.Contains(farm.InstanceId), "Warm clean canal adjacent to farm should activate greenhouse.");
+            Assert.IsTrue(sim.WaterFlow.PoweredBuildingIds.Contains(mill.InstanceId), "Waterwheel on canal should power adjacent mill.");
+            Assert.GreaterOrEqual(sim.Map.Waterways.GetCell(28, 26).WaterQuality, 80f, "Purifier must sustain clean canal quality.");
+        }
+
+        [Test]
+        public void FacilityChains_SaunaTotonou_WasteCompostCycle_AndCanalLoopDiscovery()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            for (int y = 24; y <= 30; y++)
+                for (int x = 24; x <= 32; x++)
+                    if (!sim.Map.GetTile(x, y).HasBuilding && sim.Map.GetTile(x, y).Terrain != TerrainType.Road)
+                        sim.Map.SetTerrain(x, y, TerrainType.Grass, 0);
+            sim.Map.RebuildNodeIndices();
+
+            // Closed rectangular canal loop (3x4 perimeter = 10 tiles >= 8)
+            for (int x = 25; x <= 28; x++)
+            {
+                sim.Map.SetWaterway(x, 25, WaterwayLayer.Surface, true);
+                sim.Map.SetWaterway(x, 27, WaterwayLayer.Surface, true);
+            }
+            sim.Map.SetWaterway(25, 26, WaterwayLayer.Surface, true);
+            sim.Map.SetWaterway(28, 26, WaterwayLayer.Surface, true);
+
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("bathhouse", 24, 24, BuildingState.Active));
+            var cold = sim.PlaceBuildingImmediate("cold_bath", 26, 24, BuildingState.Active);
+            Assert.IsNotNull(cold);
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("dining", 29, 25, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("waste_station", 29, 27, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("compost_works", 30, 27, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("farm", 25, 28, BuildingState.Active));
+
+            // Tick past 1s evaluation interval
+            for (int i = 0; i < 15; i++) sim.Tick(0.1f);
+            Assert.IsTrue(sim.WaterFlow.IsCanalLoopDetected);
+            Assert.IsTrue(sim.Map.Waterways.GetCell(25, 25).IsLoopTile);
+            Assert.IsTrue(sim.Ecosystem.IsWasteCycleActive);
+            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("chain_sauna"));
+            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
+            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("pattern_canal_loop"));
+
+            // Verify alternating hot -> cold bath finishes with TotonouBuffTimer > 0
+            var sh = sim.Shrimp[0];
+            sh.VisitedHotBathRecently = true;
+            sh.TargetBuildingId = cold.InstanceId;
+            sh.ActivityState = ShrimpActivityState.Sleeping;
+            sh.ActionTimer = 0.2f;
+            for (int i = 0; i < 5; i++) sim.Tick(0.1f);
+            Assert.Greater(sh.TotonouBuffTimer, 60f, "Alternating hot + cold bath should grant Totonou buff.");
+            Assert.IsFalse(sh.VisitedHotBathRecently);
+
+            // Persist Codex & Totonou across save/load
+            string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_codex_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmp));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
+                Assert.IsTrue(loaded.Ecosystem.DiscoveredCodex.Contains("pattern_canal_loop"));
+                Assert.IsTrue(loaded.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
+                Assert.Greater(loaded.GetShrimp(sh.Id).TotonouBuffTimer, 60f);
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+            }
+        }
+
+        [Test]
+        public void MapEdgeExpedition_DispatchLetterReturn_AndWarmWaterNorthThaw()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            // Connect surface waterway all the way to North map rim (x=32, y=1..28) and warm it via bathhouse at y=3
+            for (int y = 1; y <= 28; y++)
+            {
+                sim.Map.SetTerrain(32, y, TerrainType.Grass, 0);
+                sim.Map.SetWaterway(32, y, WaterwayLayer.Surface, true);
+                sim.Map.Waterways.SetFlowDirection(32, y, 0, -1, WaterwayLayer.Surface);
+            }
+            sim.Map.SetTerrain(30, 3, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(31, 3, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(36, 29, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(37, 29, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(36, 30, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(37, 30, TerrainType.Grass, 0);
+            sim.Map.RebuildNodeIndices();
+
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("bathhouse", 30, 3, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("expedition_port", 36, 29, BuildingState.Active));
+
+            for (int i = 0; i < 6; i++)
+                sim.WaterFlow.ForceEvaluate(sim);
+            sim.Ecosystem.Tick(sim, 1.1f);
+
+            Assert.IsTrue(sim.WaterFlow.ConnectedEdges.Contains(ExpeditionDirection.North));
+            Assert.IsTrue(sim.WaterFlow.IsNorthRouteThawed, "Warm canal reaching North edge should thaw North route.");
+            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("edge_north_thaw"));
+
+            // Worker shrimp cannot go on expedition; explorer_ebi can
+            Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, sim.Shrimp[0].Id, ExpeditionDirection.North, ExpeditionScale.Short, out _));
+            var explorer = sim.CreateShrimp("explorer_ebi", new Vector2(34f, 31f));
+            Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North, ExpeditionScale.Short, out string expErr), expErr);
+            Assert.AreEqual(ShrimpActivityState.OnExpedition, explorer.ActivityState);
+
+            int startCrystal = sim.GetTotalStock("life_crystal");
+
+            // Advance 160s -> halfway letter + test save/load mid-expedition
+            for (int i = 0; i < 320; i++) sim.Tick(0.5f);
+            Assert.IsTrue(sim.EventLog.Exists(e => e.Contains("手紙")), "Mid-expedition letter should appear in EventLog.");
+
+            string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_exp_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmp));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
+                Assert.AreEqual(1, loaded.Expeditions.ActiveExpeditions.Count);
+                Assert.AreEqual(ShrimpActivityState.OnExpedition, loaded.GetShrimp(explorer.Id).ActivityState);
+
+                // Finish remaining expedition time -> safe return with thawed bonus resources
+                for (int i = 0; i < 320; i++) loaded.Tick(0.5f);
+                Assert.AreEqual(0, loaded.Expeditions.ActiveExpeditions.Count);
+                Assert.AreEqual(1, loaded.Expeditions.CompletedExpeditionsCount);
+                Assert.AreNotEqual(ShrimpActivityState.OnExpedition, loaded.GetShrimp(explorer.Id).ActivityState);
+                Assert.Greater(loaded.GetTotalStock("life_crystal"), startCrystal);
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+            }
+        }
+
+        [Test]
+        public void MamaReadiness_GatesHighPopGrowthOnWaterQualityAndWaste()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            for (int i = 0; i < 40; i++)
+                sim.CreateShrimp("ebifly", new Vector2(30f + (i % 4), 31f));
+            for (int h = 0; h < 9; h++)
+                sim.PlaceBuildingImmediate("house", 25 + h, 25, BuildingState.Active);
+
+            // Simulate high colony waste > 75 -> Mama pauses expansion
+            sim.Ecosystem.ColonyWaste = 82f;
+            Assert.IsFalse(sim.Ecosystem.EvaluateMamaReadiness(sim, out string reason));
+            StringAssert.Contains("衛生", reason);
+
+            // Clean waste & ensure high water quality + satisfaction -> ready again
+            sim.Ecosystem.ColonyWaste = 10f;
+            sim.WaterFlow.ForceEvaluate(sim);
+            for (int i = 0; i < sim.Shrimp.Count; i++) sim.Shrimp[i].Dissatisfaction = 5f;
+            sim.Tick(0.1f);
+            Assert.IsTrue(sim.Ecosystem.EvaluateMamaReadiness(sim, out string okMsg), okMsg);
+        }
+
+        [Test]
+        public void EcosystemSoftPopCap_ExpandsUpTo100WithDiscoveriesAndRanks()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            Assert.AreEqual(40, sim.GetCurrentSoftPopCap());
+            sim.ClaimedColonyMilestones.Add("rank_canal_town");
+            sim.ClaimedColonyMilestones.Add("rank_harmony_village");
+            Assert.AreEqual(60, sim.GetCurrentSoftPopCap());
+
+            for (int i = 0; i < 8; i++)
+                sim.Ecosystem.UnlockDiscovery(sim, EcosystemDiscoverySystem.CodexCatalog[i].Id);
+
+            Assert.AreEqual(100, sim.GetCurrentSoftPopCap(),
+                "Post-clear ranks + 8 codex discoveries must expand autonomous soft cap to 100.");
+        }
     }
 }

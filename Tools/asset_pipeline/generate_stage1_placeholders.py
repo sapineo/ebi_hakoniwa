@@ -48,6 +48,22 @@ ROLE_SPECIES: Dict[str, Tuple[Dict[str, Tuple[int, int, int, int]], Tuple[int, i
         },
         (252, 134, 178, 255),  # Pink mama kerchief badge
     ),
+    "explorer_ebi": (
+        {
+            **SPECIES_PALETTES["ebifly"],
+            "ribbon": (76, 208, 134, 255),
+            "hair": (246, 232, 184, 255),
+        },
+        (72, 204, 126, 255),   # Emerald explorer compass cap
+    ),
+    "carrier_ebi": (
+        {
+            **SPECIES_PALETTES["ebifly"],
+            "ribbon": (222, 148, 72, 255),
+            "hair": (212, 196, 174, 255),
+        },
+        (214, 142, 68, 255),   # Ochre heavy carrier headband
+    ),
 }
 
 
@@ -314,11 +330,85 @@ def generate_decor_sprites(manifest: Dict) -> None:
         )
 
 
+def generate_ecosystem_buildings(manifest: Dict) -> None:
+    bldg_dir = os.path.join(SPRITE_ROOT, "Buildings")
+    os.makedirs(bldg_dir, exist_ok=True)
+
+    specs = [
+        ("bldg_bathhouse", (220, 140, 96, 255), (255, 196, 130, 255), "steam"),
+        ("bldg_cold_bath", (86, 178, 228, 255), (168, 234, 255, 255), "pool"),
+        ("bldg_water_purifier", (72, 196, 178, 255), (144, 240, 226, 255), "tank"),
+        ("bldg_waste_station", (134, 142, 120, 255), (190, 196, 164, 255), "bins"),
+        ("bldg_compost_works", (118, 164, 82, 255), (174, 214, 118, 255), "leaf"),
+        ("bldg_clinic", (242, 244, 248, 255), (232, 86, 94, 255), "cross"),
+        ("bldg_waterwheel", (156, 112, 68, 255), (218, 174, 108, 255), "wheel"),
+        ("bldg_expedition_port", (128, 156, 206, 255), (242, 204, 102, 255), "sail"),
+    ]
+
+    for lid, base_col, accent_col, motif in specs:
+        im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        # Isometric base platform
+        d.polygon([(8, 42), (32, 30), (56, 42), (32, 54)], fill=(120, 126, 136, 255), outline=(42, 46, 54, 255))
+        # Building body
+        d.rectangle([16, 20, 48, 42], fill=base_col, outline=(42, 46, 54, 255))
+        d.polygon([(13, 22), (32, 10), (51, 22)], fill=accent_col, outline=(42, 46, 54, 255))
+        # Distinct motif icon
+        if motif == "cross":
+            d.rectangle([29, 25, 35, 37], fill=accent_col)
+            d.rectangle([26, 28, 38, 34], fill=accent_col)
+        elif motif == "wheel":
+            d.ellipse([22, 22, 42, 42], outline=(245, 220, 150, 255), width=2)
+            d.line([(32, 22), (32, 42)], fill=(245, 220, 150, 255), width=2)
+            d.line([(22, 32), (42, 32)], fill=(245, 220, 150, 255), width=2)
+        elif motif == "sail":
+            d.polygon([(32, 10), (46, 24), (32, 26)], fill=(255, 250, 232, 255), outline=(72, 62, 44, 255))
+        elif motif == "steam":
+            d.ellipse([23, 27, 41, 38], fill=(255, 166, 110, 255), outline=(90, 50, 30, 255))
+        elif motif == "pool":
+            d.ellipse([22, 27, 42, 39], fill=(116, 222, 255, 255), outline=(36, 90, 130, 255))
+        elif motif == "tank":
+            d.ellipse([25, 23, 39, 39], fill=accent_col, outline=(36, 82, 76, 255))
+        else:
+            d.rectangle([24, 27, 40, 38], fill=accent_col, outline=(46, 54, 42, 255))
+
+        fpath = os.path.join(bldg_dir, f"{lid}.png")
+        im.save(fpath, "PNG")
+        rel = os.path.relpath(fpath, PROJECT_ROOT).replace("\\", "/")
+        params = {"bldg_id": lid, "size": [64, 64]}
+        upsert_entry(
+            manifest,
+            {
+                "logical_asset_id": lid,
+                "category": "building",
+                "prototype_image": None,
+                "generator_tool": "local_provisional_placeholder",
+                "generation_params": params,
+                "params_hash": compute_params_hash(params),
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "job_id": f"placeholder_{lid}",
+                "direction": "iso",
+                "motion": "static",
+                "frame_count": 1,
+                "frame_width": 64,
+                "frame_height": 64,
+                "resolution": "64x64",
+                "pivot": {"x": 0.5, "y": 0.25},
+                "file_path": rel,
+                "cost_credits": 0,
+                "validation_result": "ok",
+                "adoption_status": "provisional_placeholder",
+                "is_pixellab_generated": False,
+            },
+        )
+
+
 def main() -> None:
     manifest = load_manifest()
     generate_waterway_tiles(manifest)
     generate_stage1_fx(manifest)
     generate_decor_sprites(manifest)
+    generate_ecosystem_buildings(manifest)
     generate_role_shrimp(manifest)
     save_manifests(manifest)
     items = manifest.get("assets", [])

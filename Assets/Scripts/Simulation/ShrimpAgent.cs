@@ -48,6 +48,9 @@ namespace EbiHakoniwa.Simulation
         public bool IsImmobilized;
         public float Happiness = 85f;
         public float WorkSkill = 1.0f;
+        public float Hygiene = 100f;
+        public float TotonouBuffTimer;
+        public bool VisitedHotBathRecently;
         public WaterwayLayer CurrentLayer = WaterwayLayer.Surface;
         public float RoleActionCooldown;
         public float SocialCooldown;

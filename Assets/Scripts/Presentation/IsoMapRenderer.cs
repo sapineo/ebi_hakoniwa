@@ -419,7 +419,17 @@ namespace EbiHakoniwa.Presentation
                             }
                             else
                             {
-                                wsr.color = Color.white;
+                                var wCell = _sim.Map.Waterways.GetCell(x, y, WaterwayLayer.Surface);
+                                if (wCell.HasMist)
+                                    wsr.color = new Color(0.78f, 1.0f, 0.98f, 1f);
+                                else if (wCell.WaterQuality < 50f)
+                                    wsr.color = new Color(0.74f, 0.78f, 0.60f, 1f);
+                                else if (wCell.WaterTemp >= 65f)
+                                    wsr.color = new Color(1.0f, 0.87f, 0.70f, 1f);
+                                else if (wCell.WaterTemp <= 35f)
+                                    wsr.color = new Color(0.72f, 0.93f, 1.0f, 1f);
+                                else
+                                    wsr.color = Color.white;
                                 if (jsr != null) jsr.enabled = false;
                             }
                         }
@@ -812,6 +822,11 @@ namespace EbiHakoniwa.Presentation
                 }
 
                 var agent = _sim.Shrimp[i];
+                if (agent.ActivityState == ShrimpActivityState.OnExpedition)
+                {
+                    if (sv.Body.gameObject.activeSelf) sv.Body.gameObject.SetActive(false);
+                    continue;
+                }
                 Vector2 wp = IsoMath.GridToWorld(agent.GridPos);
                 bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
                 if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);

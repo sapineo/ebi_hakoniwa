@@ -95,6 +95,32 @@
       "carryCapacity": 4,
       "prototypePath": "Prototypes/ise_ebi_proto",
       "unlockedByDefault": true
+    },
+    {
+      "id": "explorer_ebi",
+      "name": "探検えび",
+      "role": "Worker",
+      "canExpedition": true,
+      "description": "未知の航路や遠征先を安全に巡り、お土産と資材を持ち帰る遠征専用えび。",
+      "assetPrefix": "shrimp_explorer_ebi",
+      "moveSpeed": 2.65,
+      "workSpeed": 1.1,
+      "carryCapacity": 3,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
+    },
+    {
+      "id": "carrier_ebi",
+      "name": "運搬えび",
+      "role": "Worker",
+      "canExpedition": true,
+      "description": "遠征で大量の資材を持ち帰り、村の物流も支える頼もしい輸送えび。",
+      "assetPrefix": "shrimp_carrier_ebi",
+      "moveSpeed": 2.35,
+      "workSpeed": 1.05,
+      "carryCapacity": 5,
+      "prototypePath": "Prototypes/ebifly_proto",
+      "unlockedByDefault": true
     }
   ]
 }

@@ -103,7 +103,27 @@ namespace EbiHakoniwa.Simulation
         MovingToRecreation = 14,
         Recreating = 15,
         Immobilized = 16,
-        MovingToSocial = 17
+        MovingToSocial = 17,
+        OnExpedition = 18
+    }
+
+    public enum ExpeditionDirection
+    {
+        North = 0,
+        East = 1,
+        South = 2,
+        West = 3,
+        NorthEast = 4,
+        SouthEast = 5,
+        SouthWest = 6,
+        NorthWest = 7
+    }
+
+    public enum ExpeditionScale
+    {
+        Short = 0,   // 5m
+        Medium = 1,  // 30m
+        Long = 2     // 2h
     }
 
     public enum SocialActivityKind
@@ -206,6 +226,7 @@ namespace EbiHakoniwa.Simulation
         public int carryCapacity;
         public string prototypePath;
         public bool unlockedByDefault;
+        public bool canExpedition;
 
         public SpeciesRole ParsedRole
         {

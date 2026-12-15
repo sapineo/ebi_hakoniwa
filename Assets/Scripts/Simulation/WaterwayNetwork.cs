@@ -8,6 +8,13 @@ namespace EbiHakoniwa.Simulation
         public bool HasWaterway;
         public bool IsRampUp;
         public bool IsRampDown;
+        public sbyte FlowDirX;
+        public sbyte FlowDirY;
+        public float FlowSpeed;
+        public float WaterQuality;
+        public float WaterTemp;
+        public bool HasMist;
+        public bool IsLoopTile;
     }
 
     /// <summary>
@@ -56,9 +63,68 @@ namespace EbiHakoniwa.Simulation
             if (!InBounds(x, y)) return;
             int li = LayerToIndex(layer);
             int idx = y * Width + x;
+            bool wasActive = _cells[li, idx].HasWaterway;
             _cells[li, idx].HasWaterway = active;
             _cells[li, idx].IsRampUp = active && isRampUp;
             _cells[li, idx].IsRampDown = active && isRampDown;
+            if (active && !wasActive)
+            {
+                _cells[li, idx].FlowSpeed = 1.0f;
+                _cells[li, idx].WaterQuality = 85f;
+                _cells[li, idx].WaterTemp = 50f;
+                _cells[li, idx].HasMist = false;
+                _cells[li, idx].IsLoopTile = false;
+            }
+            else if (!active)
+            {
+                _cells[li, idx].FlowDirX = 0;
+                _cells[li, idx].FlowDirY = 0;
+                _cells[li, idx].FlowSpeed = 0f;
+                _cells[li, idx].WaterQuality = 0f;
+                _cells[li, idx].WaterTemp = 0f;
+                _cells[li, idx].HasMist = false;
+                _cells[li, idx].IsLoopTile = false;
+            }
+        }
+
+        public void SetFlowDirection(int x, int y, sbyte dx, sbyte dy, WaterwayLayer layer = WaterwayLayer.Surface)
+        {
+            if (!InBounds(x, y)) return;
+            int li = LayerToIndex(layer);
+            int idx = y * Width + x;
+            if (!_cells[li, idx].HasWaterway) return;
+            _cells[li, idx].FlowDirX = dx;
+            _cells[li, idx].FlowDirY = dy;
+        }
+
+        public void SetWaterProperties(int x, int y, float quality, float temp, bool hasMist, bool isLoop, float flowSpeed, WaterwayLayer layer = WaterwayLayer.Surface)
+        {
+            if (!InBounds(x, y)) return;
+            int li = LayerToIndex(layer);
+            int idx = y * Width + x;
+            if (!_cells[li, idx].HasWaterway) return;
+            _cells[li, idx].WaterQuality = Mathf.Clamp(quality, 0f, 100f);
+            _cells[li, idx].WaterTemp = Mathf.Clamp(temp, 0f, 100f);
+            _cells[li, idx].HasMist = hasMist;
+            _cells[li, idx].IsLoopTile = isLoop;
+            _cells[li, idx].FlowSpeed = Mathf.Max(0.25f, flowSpeed);
+        }
+
+        public float GetAverageWaterQuality(WaterwayLayer layer = WaterwayLayer.Surface)
+        {
+            int li = LayerToIndex(layer);
+            int len = Width * Height;
+            float sum = 0f;
+            int count = 0;
+            for (int i = 0; i < len; i++)
+            {
+                if (_cells[li, i].HasWaterway)
+                {
+                    sum += _cells[li, i].WaterQuality;
+                    count++;
+                }
+            }
+            return count > 0 ? sum / count : 85f;
         }
 
         public void BeginOccupancyFrame(float decayDt)

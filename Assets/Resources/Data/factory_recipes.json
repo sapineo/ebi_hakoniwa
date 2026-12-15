@@ -79,6 +79,26 @@
         { "resourceId": "purupuru_water", "amount": 16 },
         { "resourceId": "life_crystal", "amount": 8 }
       ]
+    },
+    {
+      "speciesId": "explorer_ebi",
+      "displayName": "探検えび 生産（マップ外遠征対応）",
+      "productionTimeSec": 8.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 10 },
+        { "resourceId": "purupuru_water", "amount": 10 },
+        { "resourceId": "life_crystal", "amount": 3 }
+      ]
+    },
+    {
+      "speciesId": "carrier_ebi",
+      "displayName": "運搬えび 生産（大量輸送・遠征対応）",
+      "productionTimeSec": 9.0,
+      "ingredients": [
+        { "resourceId": "koromo_flour", "amount": 12 },
+        { "resourceId": "purupuru_water", "amount": 10 },
+        { "resourceId": "life_crystal", "amount": 4 }
+      ]
     }
   ]
 }

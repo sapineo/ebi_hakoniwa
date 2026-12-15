@@ -80,6 +80,7 @@ namespace EbiHakoniwa.Simulation
             int underConst = 0;
             int lumbermills = 0, farms = 0, mills = 0, waterworks = 0, refineries = 0, quarries = 0;
             int dining = 0, rest = 0, recreation = 0, warehouses = 0;
+            int bathhouses = 0, wasteStations = 0, purifiers = 0, clinics = 0, composts = 0;
 
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
@@ -98,6 +99,11 @@ namespace EbiHakoniwa.Simulation
                     case "rest": rest++; break;
                     case "recreation": recreation++; break;
                     case "warehouse": warehouses++; break;
+                    case "bathhouse": bathhouses++; break;
+                    case "waste_station": wasteStations++; break;
+                    case "water_purifier": purifiers++; break;
+                    case "clinic": clinics++; break;
+                    case "compost_works": composts++; break;
                 }
             }
 
@@ -139,6 +145,11 @@ namespace EbiHakoniwa.Simulation
             else if (refineries < targetRefineries && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
             else if (dining < targetDining && lumberStock >= 8) pickDefId = "dining";
             else if (recreation < targetRecreation && lumberStock >= 10) pickDefId = "recreation";
+            else if (wasteStations == 0 && sim.Shrimp.Count >= 42 && lumberStock >= 6) pickDefId = "waste_station";
+            else if (bathhouses == 0 && sim.Shrimp.Count >= 44 && lumberStock >= 8 && stoneStock >= 6) pickDefId = "bathhouse";
+            else if (purifiers == 0 && sim.Shrimp.Count >= 46 && lumberStock >= 8 && stoneStock >= 8) pickDefId = "water_purifier";
+            else if (clinics == 0 && sim.Shrimp.Count >= 48 && lumberStock >= 9 && stoneStock >= 4) pickDefId = "clinic";
+            else if (composts == 0 && sim.Shrimp.Count >= 50 && lumberStock >= 7 && stoneStock >= 3) pickDefId = "compost_works";
             else if (housingCap < demandHousingCap && lumberStock >= 6)
                 pickDefId = "house";
 
@@ -251,17 +262,17 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            int softColonyCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
+            int baseStageCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
+            int softColonyCap = HasEcosystemEngagement(sim) ? sim.GetCurrentSoftPopCap() : baseStageCap;
             if (sim.Shrimp.Count + sim.Factory.Queue.Count >= softColonyCap)
             {
                 LastMamaNote = "村の定住規模に到達（維持中）";
                 return;
             }
 
-            int cap = sim.GetTotalHousingCapacity();
-            if (sim.Shrimp.Count + sim.Factory.Queue.Count >= cap)
+            if (!sim.Ecosystem.EvaluateMamaReadiness(sim, out string blockReason))
             {
-                LastMamaNote = "住居枠空き待ち";
+                LastMamaNote = blockReason;
                 return;
             }
 
@@ -289,11 +300,12 @@ namespace EbiHakoniwa.Simulation
             if (string.IsNullOrEmpty(targetSpecies) || !sim.Config.Recipes.TryGetValue(targetSpecies, out var rec))
                 return;
 
-            // Require surplus buffer (+4 flour & +4 water beyond recipe cost) so living residents stay fed
+            // Require surplus buffer (+4 early, +16 at pop >= 40) so living residents stay fed
+            int stapleSafety = sim.Shrimp.Count >= 40 ? 16 : 4;
             for (int i = 0; i < rec.ingredients.Count; i++)
             {
                 var ing = rec.ingredients[i];
-                int safety = (ing.resourceId == "koromo_flour" || ing.resourceId == "purupuru_water") ? 4 : 0;
+                int safety = (ing.resourceId == "koromo_flour" || ing.resourceId == "purupuru_water") ? stapleSafety : 0;
                 if (sim.GetTotalStock(ing.resourceId) < ing.amount + safety)
                 {
                     LastMamaNote = $"余剰資材待ち ({sim.Config.GetResourceName(ing.resourceId)})";
@@ -308,6 +320,30 @@ namespace EbiHakoniwa.Simulation
                 LastMamaNote = $"余剰資材で「{spName}」を生産予約";
                 mama.StatusText = $"{spName}の誕生を手配！";
             }
+        }
+
+        private static bool HasEcosystemEngagement(SimulationEngine sim)
+        {
+            if (sim.Ecosystem.DiscoveredCodex.Count >= 2)
+                return true;
+            for (int i = 0; i < sim.Buildings.Count; i++)
+            {
+                var b = sim.Buildings[i];
+                if (b.State != BuildingState.Active) continue;
+                switch (b.DefId)
+                {
+                    case "bathhouse":
+                    case "cold_bath":
+                    case "water_purifier":
+                    case "waste_station":
+                    case "compost_works":
+                    case "clinic":
+                    case "waterwheel":
+                    case "expedition_port":
+                        return true;
+                }
+            }
+            return false;
         }
 
         private static string PickNextMamaSpecies(SimulationEngine sim)

@@ -27,6 +27,9 @@ namespace EbiHakoniwa.Simulation
         public readonly FactorySystem Factory = new FactorySystem();
         public readonly UpgradeTreeSystem Upgrades = new UpgradeTreeSystem();
         public readonly AutomationSystem Automation = new AutomationSystem();
+        public readonly WaterFlowSystem WaterFlow = new WaterFlowSystem();
+        public readonly EcosystemDiscoverySystem Ecosystem = new EcosystemDiscoverySystem();
+        public readonly ExpeditionSystem Expeditions = new ExpeditionSystem();
         public AutomationPolicy Policy { get; set; } = new AutomationPolicy();
         public readonly SimDebugSettings DebugSettings = new SimDebugSettings();
 
@@ -153,6 +156,9 @@ namespace EbiHakoniwa.Simulation
             Factory.TotalProducedCount = 0;
             Upgrades.ClearAll();
             Automation.ResetStats();
+            WaterFlow.Reset();
+            Ecosystem.Reset();
+            Expeditions.Reset();
             Policy = new AutomationPolicy();
 
             Buildings.Clear();
@@ -428,7 +434,23 @@ namespace EbiHakoniwa.Simulation
                 if (ClaimedColonyMilestones.Contains(PostClearMilestones[i].Id))
                     cap += PostClearMilestones[i].SoftPopCapBonus;
             }
+            if (ClaimedColonyMilestones.Count > 0)
+                cap += Math.Min(40, (Ecosystem.DiscoveredCodex.Count / 2) * 10);
             return cap;
+        }
+
+        public bool TrySetWaterwayFlow(int gx, int gy, sbyte dx, sbyte dy, out string error)
+        {
+            if (!Map.InBounds(gx, gy) || !Map.Waterways.HasWaterway(gx, gy, WaterwayLayer.Surface))
+            {
+                error = "地上水路が敷設されたマスを指定してください。";
+                return false;
+            }
+            Map.Waterways.SetFlowDirection(gx, gy, dx, dy, WaterwayLayer.Surface);
+            WaterFlow.ForceEvaluate(this);
+            WaterwayVersion++;
+            error = string.Empty;
+            return true;
         }
 
         public int CountCloseFriendPairs()
@@ -864,6 +886,9 @@ namespace EbiHakoniwa.Simulation
             // 3. Advance queued factory births & specialist automation cycles
             Factory.Tick(this, chunkSec);
             Automation.Tick(this, Math.Max(4f, chunkSec * 0.05f));
+            Expeditions.Tick(this, chunkSec);
+            WaterFlow.Tick(this, Math.Min(2f, chunkSec));
+            Ecosystem.Tick(this, Math.Min(10f, chunkSec));
 
             // 4. Resident steady-state nutrition & comfort convergence
             bool hasFlour = GetTotalStock("koromo_flour") > 0;
@@ -1112,8 +1137,7 @@ namespace EbiHakoniwa.Simulation
                     return !HasActiveBuilding("refinery")
                         ? "結晶精製所が未稼働のため生命結晶を作れません"
                         : "原石の採掘または結晶精製が追いついていません";
-                default:
-                    return $"{rName}の採集または運搬を待っています";
+                default: return $"{rName}の採集または運搬を待っています";
             }
         }
 
@@ -1153,17 +1177,21 @@ namespace EbiHakoniwa.Simulation
             Pathfinder.BeginTick();
             Map.TickResourceRegeneration(dt);
             Factory.Tick(this, dt);
+            Expeditions.Tick(this, dt);
 
             // Rebuild per-tile waterway occupancy counts & rolling off-road traffic heat
             Map.Waterways.BeginOccupancyFrame(dt);
             for (int i = 0; i < Shrimp.Count; i++)
             {
                 var sh = Shrimp[i];
+                if (sh.ActivityState == ShrimpActivityState.OnExpedition) continue;
                 int tx = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.x), 0, Map.Width - 1);
                 int ty = Mathf.Clamp(Mathf.RoundToInt(sh.GridPos.y), 0, Map.Height - 1);
                 Map.Waterways.RecordAgentPresence(tx, ty, sh.CurrentLayer, dt);
             }
 
+            WaterFlow.Tick(this, dt);
+            Ecosystem.Tick(this, dt);
             Automation.Tick(this, dt);
 
             // Rotate starting cursor so large populations share pathfinding budget fairly
@@ -1286,12 +1314,13 @@ namespace EbiHakoniwa.Simulation
             float restBonus = restCnt > 0 ? 5f * Mathf.Clamp01((restCnt * 18f) / pop) : 0f;
             float recBonus = recCnt > 0 ? 8f * Mathf.Clamp01((recCnt * 18f) / pop) : 0f;
             float decorBonus = Mathf.Min(6f, CountActiveDecorations() * 1.0f);
+            float totonouBonus = s.TotonouBuffTimer > 0f ? 8f : 0f;
             float upgBonus = mods.SatisfactionBonus;
             float traitBonus = 0f;
             if (s.Personality == ShrimpPersonality.Relaxed) traitBonus += 4f;
             if (s.Personality == ShrimpPersonality.Foodie && s.LastMealQuality == 2) traitBonus += 4f;
 
-            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + decorBonus + upgBonus + traitBonus, 25f, 100f);
+            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + decorBonus + totonouBonus + upgBonus + traitBonus, 25f, 100f);
         }
 
         private int CountActiveBuildingsByDef(string defId)
@@ -1315,8 +1344,15 @@ namespace EbiHakoniwa.Simulation
         private void TickShrimp(ShrimpAgent s, float dt)
         {
             s.AnimTime += dt;
+            if (s.ActivityState == ShrimpActivityState.OnExpedition)
+            {
+                s.Motion = ShrimpMotion.Idle;
+                return;
+            }
             if (s.SocialCooldown > 0f)
                 s.SocialCooldown = Mathf.Max(0f, s.SocialCooldown - dt);
+            if (s.TotonouBuffTimer > 0f)
+                s.TotonouBuffTimer = Mathf.Max(0f, s.TotonouBuffTimer - dt);
             var mods = Upgrades.GetModifiers(s.SpeciesId);
 
             if (!DebugSettings.FreezeNeeds)
@@ -1334,15 +1370,31 @@ namespace EbiHakoniwa.Simulation
                     ImmobilizeShrimp(s);
                 }
 
+                float totonouDrainFactor = s.TotonouBuffTimer > 0f ? 0.5f : 1.0f;
                 float hungerRate = s.Personality == ShrimpPersonality.Foodie ? 0.41f : 0.36f;
                 s.Hunger = Mathf.Min(100f, s.Hunger + dt * hungerRate);
                 if (!s.IsImmobilized && !isResting)
-                    s.Fatigue = Mathf.Min(100f, s.Fatigue + dt * 0.44f);
+                {
+                    s.Fatigue = Mathf.Min(100f, s.Fatigue + dt * 0.44f * totonouDrainFactor);
+                    if (Map.Waterways != null)
+                    {
+                        int ftx = Mathf.Clamp(Mathf.RoundToInt(s.GridPos.x), 0, Map.Width - 1);
+                        int fty = Mathf.Clamp(Mathf.RoundToInt(s.GridPos.y), 0, Map.Height - 1);
+                        var fCell = Map.Waterways.GetCell(ftx, fty, s.CurrentLayer);
+                        if (fCell.HasWaterway && fCell.IsLoopTile && (fCell.FlowDirX != 0 || fCell.FlowDirY != 0))
+                            s.Fatigue = Mathf.Max(0f, s.Fatigue - dt * 0.25f);
+                    }
+                }
+
+                float wasteHygieneLoss = (Ecosystem.ColonyWaste > 50f ? 0.20f : 0.08f) * dt;
+                if (!s.IsImmobilized && !isResting)
+                    s.Hygiene = Mathf.Max(15f, s.Hygiene - wasteHygieneLoss);
 
                 if (s.IsImmobilized)
                 {
-                    s.Stamina = Mathf.Min(100f, s.Stamina + dt * 4.5f);
-                    s.Fatigue = Mathf.Max(0f, s.Fatigue - dt * 3.5f);
+                    float clinicBoost = HasActiveBuilding("clinic") ? 2.0f : 1.0f;
+                    s.Stamina = Mathf.Min(100f, s.Stamina + dt * 4.5f * clinicBoost);
+                    s.Fatigue = Mathf.Max(0f, s.Fatigue - dt * 3.5f * clinicBoost);
                 }
                 else if (isResting)
                 {
@@ -1351,7 +1403,7 @@ namespace EbiHakoniwa.Simulation
                 else if (isWorking)
                 {
                     float drainTrait = s.Personality == ShrimpPersonality.Relaxed ? 0.85f : 1.0f;
-                    s.Stamina = Mathf.Max(0f, s.Stamina - dt * 0.45f * mods.StaminaDrainMultiplier * drainTrait);
+                    s.Stamina = Mathf.Max(0f, s.Stamina - dt * 0.45f * mods.StaminaDrainMultiplier * drainTrait * totonouDrainFactor);
                 }
                 else if (s.ActivityState == ShrimpActivityState.Idle || s.ActivityState == ShrimpActivityState.Wandering)
                 {
@@ -1515,6 +1567,30 @@ namespace EbiHakoniwa.Simulation
                     s.ActionTimer -= dt;
                     if (s.ActionTimer <= 0f)
                     {
+                        var sleptB = GetBuilding(s.TargetBuildingId);
+                        if (sleptB != null)
+                        {
+                            if (sleptB.DefId == "bathhouse")
+                            {
+                                s.Hygiene = 100f;
+                                s.VisitedHotBathRecently = true;
+                            }
+                            else if (sleptB.DefId == "cold_bath")
+                            {
+                                s.Hygiene = 100f;
+                                if (s.VisitedHotBathRecently)
+                                {
+                                    s.VisitedHotBathRecently = false;
+                                    s.TotonouBuffTimer = 180f;
+                                    Ecosystem.UnlockDiscovery(this, "chain_sauna");
+                                    s.AddMilestoneMemory(Day, "sauna_totonou", "温冷交代浴で「ととのう」を体験した");
+                                }
+                            }
+                            else
+                            {
+                                s.Hygiene = Mathf.Min(100f, s.Hygiene + 20f);
+                            }
+                        }
                         s.Fatigue = 0f;
                         s.Stamina = Mathf.Min(100f, s.Stamina + 55f);
                         s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 12f);
@@ -1615,7 +1691,19 @@ namespace EbiHakoniwa.Simulation
                 float congestion = Map.Waterways.GetCongestionSpeedMultiplier(tx, ty, s.CurrentLayer, cap, congRes);
                 float baseWaterway = CurrentStage != null ? CurrentStage.waterwayBaseSpeedFactor : 1.65f;
                 float loverBonus = s.Personality == ShrimpPersonality.WaterwayLover ? 1.18f : 1.0f;
-                terrainMult = baseWaterway * congestion * loverBonus;
+
+                var wCell = Map.Waterways.GetCell(tx, ty, s.CurrentLayer);
+                float flowMult = wCell.FlowSpeed > 0.2f ? wCell.FlowSpeed : 1.0f;
+                if ((wCell.FlowDirX != 0 || wCell.FlowDirY != 0) && s.PathIndex < s.Path.Count)
+                {
+                    Vector2 stepDir = (Vector2)s.Path[s.PathIndex] - s.GridPos;
+                    if (stepDir.sqrMagnitude > 0.001f)
+                    {
+                        float dot = stepDir.x * wCell.FlowDirX + stepDir.y * wCell.FlowDirY;
+                        if (dot > 0f) flowMult *= 1.20f;
+                    }
+                }
+                terrainMult = baseWaterway * congestion * loverBonus * flowMult;
             }
             else
             {
@@ -1707,8 +1795,10 @@ namespace EbiHakoniwa.Simulation
             // 1. Survival: Hunger
             if (s.Hunger >= 65f && TryDispatchEat(s)) return;
 
-            // 2. Survival: Fatigue
+            // 2. Survival: Fatigue / alternating sauna chain / Hygiene
+            if (s.VisitedHotBathRecently && s.TotonouBuffTimer <= 0f && HasActiveBuilding("cold_bath") && TryDispatchBath(s, "cold_bath")) return;
             if (s.Fatigue >= 72f && TryDispatchSleep(s)) return;
+            if (s.Hygiene <= 60f && HasActiveBuilding("bathhouse") && TryDispatchBath(s, "bathhouse")) return;
 
             // 3. Happiness / Caretaker assistance / Recreation
             if (s.Personality == ShrimpPersonality.Caretaker && s.SocialCooldown <= 0f && TryDispatchCaretakerHelp(s)) return;
@@ -2110,12 +2200,23 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
+        private bool TryDispatchBath(ShrimpAgent s, string bathDefId)
+        {
+            var bath = FindNearestActiveBuilding(s.GridPos, bathDefId);
+            if (bath == null || !Config.Buildings.TryGetValue(bath.DefId, out var def)) return false;
+            if (!Reservations.TryReserveBuildingSlot(bath.InstanceId, s.Id, Math.Max(1, def.userCapacity))) return false;
+            if (TryStartPathToBuilding(s, bath, ShrimpActivityState.MovingToSleep, $"{def.name}へリフレッシュ"))
+                return true;
+            Reservations.ReleaseAllForShrimp(s.Id);
+            return false;
+        }
+
         private bool TryDispatchSleep(ShrimpAgent s)
         {
             AssignHomeIfAvailable(s);
             BuildingInstance target = GetBuilding(s.HomeBuildingId);
             if (target == null || target.State != BuildingState.Active)
-                target = FindNearestActiveBuilding(s.GridPos, "house") ?? FindNearestActiveBuilding(s.GridPos, "rest");
+                target = FindNearestActiveBuilding(s.GridPos, "house") ?? FindNearestActiveBuilding(s.GridPos, "bathhouse") ?? FindNearestActiveBuilding(s.GridPos, "rest");
 
             if (target != null && Config.Buildings.TryGetValue(target.DefId, out var def))
             {
@@ -2408,7 +2509,13 @@ namespace EbiHakoniwa.Simulation
             if (def.category == "gather")
             {
                 s.Motion = ShrimpMotion.Gather;
-                b.ProductionProgress += dt * GetEffectiveWorkSpeed(s);
+                float envMult = 1.0f;
+                if (b.DefId == "farm")
+                {
+                    if (WaterFlow.GreenhouseFarmIds.Contains(b.InstanceId)) envMult += 0.35f;
+                    if (Ecosystem.IsWasteCycleActive) envMult += 0.35f;
+                }
+                b.ProductionProgress += dt * GetEffectiveWorkSpeed(s) * envMult;
                 if (b.ProductionProgress >= Math.Max(0.5f, def.processTimeSec))
                 {
                     b.ProductionProgress = 0f;
@@ -2436,7 +2543,8 @@ namespace EbiHakoniwa.Simulation
             }
 
             s.Motion = ShrimpMotion.Build;
-            b.ProductionProgress += dt * GetEffectiveWorkSpeed(s);
+            float procMult = WaterFlow.PoweredBuildingIds.Contains(b.InstanceId) ? 1.40f : 1.0f;
+            b.ProductionProgress += dt * GetEffectiveWorkSpeed(s) * procMult;
             if (b.ProductionProgress >= Math.Max(0.5f, def.processTimeSec))
             {
                 b.ProductionProgress = 0f;
@@ -2703,6 +2811,9 @@ namespace EbiHakoniwa.Simulation
                 totalProducedCount = Factory.TotalProducedCount,
                 aiStartCursor = _aiStartCursor,
                 rngState = _rngState,
+                colonyWaste = Ecosystem.ColonyWaste,
+                completedExpeditionsCount = Expeditions.CompletedExpeditionsCount,
+                nextExpeditionId = Expeditions.NextExpeditionId,
                 automationPolicy = new AutomationPolicy
                 {
                     AllowAutoBuild = Policy.AllowAutoBuild,
@@ -2733,7 +2844,17 @@ namespace EbiHakoniwa.Simulation
                     foreach (WaterwayLayer layer in new[] { WaterwayLayer.Underground, WaterwayLayer.Surface, WaterwayLayer.Elevated })
                     {
                         if (Map.Waterways.HasWaterway(x, y, layer))
-                            data.waterways.Add(new SavedWaterwayTile { x = x, y = y, layer = (int)layer });
+                        {
+                            var wc = Map.Waterways.GetCell(x, y, layer);
+                            data.waterways.Add(new SavedWaterwayTile
+                            {
+                                x = x,
+                                y = y,
+                                layer = (int)layer,
+                                flowX = wc.FlowDirX,
+                                flowY = wc.FlowDirY
+                            });
+                        }
                     }
                     float heat = Map.Waterways.GetOffRoadHeat(x, y);
                     if (heat > 0.05f)
@@ -2745,6 +2866,23 @@ namespace EbiHakoniwa.Simulation
                 data.unlockedUpgrades.Add(upgId);
             foreach (string msId in ClaimedColonyMilestones)
                 data.claimedColonyMilestones.Add(msId);
+            foreach (string cid in Ecosystem.DiscoveredCodex)
+                data.discoveredCodex.Add(cid);
+            for (int ei = 0; ei < Expeditions.ActiveExpeditions.Count; ei++)
+            {
+                var ex = Expeditions.ActiveExpeditions[ei];
+                data.activeExpeditions.Add(new ExpeditionRecord
+                {
+                    ExpeditionId = ex.ExpeditionId,
+                    ShrimpId = ex.ShrimpId,
+                    Direction = ex.Direction,
+                    Scale = ex.Scale,
+                    ElapsedSec = ex.ElapsedSec,
+                    DurationSec = ex.DurationSec,
+                    MidLetterSent = ex.MidLetterSent,
+                    IsThawedBonus = ex.IsThawedBonus
+                });
+            }
 
             foreach (var b in Buildings)
             {
@@ -2824,6 +2962,9 @@ namespace EbiHakoniwa.Simulation
                     currentLayer = (int)s.CurrentLayer,
                     happiness = s.Happiness,
                     workSkill = s.WorkSkill,
+                    hygiene = s.Hygiene,
+                    totonouBuffTimer = s.TotonouBuffTimer,
+                    visitedHotBathRecently = s.VisitedHotBathRecently,
                     currentSocialKind = (int)s.CurrentSocialKind,
                     socialTargetShrimpId = s.SocialTargetShrimpId,
                     socialCooldown = s.SocialCooldown,
@@ -2880,6 +3021,9 @@ namespace EbiHakoniwa.Simulation
             Pathfinder = new Pathfinder(Map);
             Reservations.ClearAll();
             Automation.ResetStats();
+            WaterFlow.Reset();
+            Ecosystem.Reset();
+            Expeditions.Reset();
 
             if (data.tileOverrides != null)
             {
@@ -2916,7 +3060,12 @@ namespace EbiHakoniwa.Simulation
                             Map.Waterways.SetWaterway(x, y, l, false);
 
                 foreach (var w in data.waterways)
-                    Map.SetWaterway(w.x, w.y, (WaterwayLayer)w.layer, true);
+                {
+                    var wl = (WaterwayLayer)w.layer;
+                    Map.SetWaterway(w.x, w.y, wl, true);
+                    if (w.flowX != 0 || w.flowY != 0)
+                        Map.Waterways.SetFlowDirection(w.x, w.y, (sbyte)w.flowX, (sbyte)w.flowY, wl);
+                }
             }
             WaterwayVersion++;
 
@@ -2990,6 +3139,9 @@ namespace EbiHakoniwa.Simulation
                     CurrentLayer = (WaterwayLayer)ss.currentLayer,
                     Happiness = ss.happiness,
                     WorkSkill = ss.workSkill > 0f ? ss.workSkill : 1.0f,
+                    Hygiene = ss.hygiene > 0f ? ss.hygiene : 100f,
+                    TotonouBuffTimer = ss.totonouBuffTimer,
+                    VisitedHotBathRecently = ss.visitedHotBathRecently,
                     CurrentSocialKind = (SocialActivityKind)ss.currentSocialKind,
                     SocialTargetShrimpId = ss.socialTargetShrimpId,
                     SocialCooldown = ss.socialCooldown,
@@ -3101,6 +3253,23 @@ namespace EbiHakoniwa.Simulation
                 for (int i = 0; i < data.eventLog.Count; i++)
                     EventLog.Add(data.eventLog[i]);
             }
+
+            Ecosystem.ColonyWaste = data.colonyWaste;
+            if (data.discoveredCodex != null)
+            {
+                for (int i = 0; i < data.discoveredCodex.Count; i++)
+                    if (!string.IsNullOrEmpty(data.discoveredCodex[i]))
+                        Ecosystem.DiscoveredCodex.Add(data.discoveredCodex[i]);
+            }
+            Expeditions.CompletedExpeditionsCount = data.completedExpeditionsCount;
+            Expeditions.NextExpeditionId = Math.Max(1, data.nextExpeditionId);
+            if (data.activeExpeditions != null)
+            {
+                for (int i = 0; i < data.activeExpeditions.Count; i++)
+                    if (data.activeExpeditions[i] != null)
+                        Expeditions.ActiveExpeditions.Add(data.activeExpeditions[i]);
+            }
+            WaterFlow.RestoreDerivedState(this);
         }
 
         private void RestoreShrimpStateAfterLoad(ShrimpAgent s, int savedReservedStock = 0)
@@ -3275,6 +3444,10 @@ namespace EbiHakoniwa.Simulation
                     }
                     break;
                 }
+
+                case ShrimpActivityState.OnExpedition:
+                    s.Motion = ShrimpMotion.Idle;
+                    break;
 
                 default:
                     s.ActivityState = ShrimpActivityState.Idle;

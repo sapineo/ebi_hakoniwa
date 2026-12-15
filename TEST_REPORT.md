@@ -1,4 +1,4 @@
-# TEST_REPORT.md — 動作検証結果（Stage 1・仮素材統合更新版）
+# TEST_REPORT.md — 動作検証結果（1ヶ月100体生態系・マイルストーン1統合更新版）
 
 実施日: 2026-12-15  
 対象バージョン: Unity `6000.3.28f1` (Unity 6.3 LTS)
@@ -11,12 +11,24 @@
 - **PixelLab 生成枠**: 前回実績（`35 / 40` 使用、残り `5 / 40`）から追加消費なし（`$0.00`）。
 - Stage 1 仮素材パイプライン実行:
   - `python Tools/asset_pipeline/generate_stage1_placeholders.py` — 終了コード `0`
-  - 地上水路16パターン（`tile_waterway_mask_00..15`）、専門職えび3種4方向シート（`commander_ebi`, `traffic_ebi`, `mama_ebi`）、状態エモート（`fx_immobilized`, `fx_jam`）、装飾3種（`bldg_decor_lantern`, `bldg_decor_flowerbed`, `bldg_decor_statue`）を追加生成。
-- マニフェスト総数: **`307` エントリ**（`is_pixellab_generated: true` の既存 PixelLab 資産 **`55` 件**を改変せず保全）。
+  - 地上水路16パターン、専門職えび3種、状態エモート、装飾3種に加え、**生態系施設8種**（`bathhouse`, `cold_bath`, `water_purifier`, `waste_station`, `compost_works`, `clinic`, `waterwheel`, `expedition_port`）と**遠征えび2種4方向シート**（`explorer_ebi`, `carrier_ebi`）を追加生成。
+- マニフェスト総数: **`371` エントリ**（`is_pixellab_generated: true` の既存 PixelLab 資産 **`55` 件**を改変せず保全）。
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
 - 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **40 / 40 全件合格（失敗 0 / スキップ 0 / 所要時間 28.653s）**
+- 結果: **46 / 46 全件合格（失敗 0 / スキップ 0 / 所要時間 51.487s）**
+  - 既存 40 件すべて合格（回帰なし）:
+    - `[OFFLINE_PROF]`: `1h pop=40 / bldg=37 / 粉185 / 水10 / 晶52 (6.64s)` → `24h pop=42 / bldg=40 / day=481 (9.14s)`
+    - `[RELOAD_PARITY]`: `continuous pop=26 / bldg=28 / 粉77` vs `reloaded pop=29 / bldg=30 / 粉98`
+    - `[PURE_IDLE_SAT]`: 後半平均 `66.9%`・ピーク `77.6%`・80%超過 **`0.0%`**
+    - `[PERF_BENCH]`: Pop=100 `0.320 ms/tick`、Pop=500 `2.643 ms/tick`
+  - **マイルストーン1 新規追加テスト 6 件すべて合格**:
+    28. `Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks` — **Passed** (`[POP100_PERF] ticks=600 totalMs=191.5 msPerTick=0.319ms avgSat=61.9% imm=0`)
+    29. `WaterFlow_TemperatureQualityMist_GreenhouseAndWaterwheelPower` — **Passed**（お風呂加温 `>=65`・水風呂冷却 `<=35`・湯けむり霧検知・温室水耕(`GreenhouseFarmIds`)・水車動力(`PoweredBuildingIds`)・浄水維持 `>=80`）
+    30. `FacilityChains_SaunaTotonou_WasteCompostCycle_AndCanalLoopDiscovery` — **Passed**（2-core中空環状水路検出・ごみ堆肥循環・温冷交互「ととのう」バフ付与＆Save v3 永続化）
+    31. `MapEdgeExpedition_DispatchLetterReturn_AndWarmWaterNorthThaw` — **Passed**（北端温水融雪 `edge_north_thaw`・遠征派遣・途中手紙ログ・セーブ復帰後の安全帰還＆資源持ち帰り）
+    32. `MamaReadiness_GatesHighPopGrowthOnWaterQualityAndWaste` — **Passed**（高人口帯42体以上で高ごみ濃度 `>75%` 時に自動増産を待機し改善後に再開）
+    33. `EcosystemSoftPopCap_ExpandsUpTo100WithDiscoveriesAndRanks` — **Passed**（クリア後ランク＋「えびの知恵ぶくろ」発見による自動人口上限 `40→60→100` 拡張）
   - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
   - **監査対応・無チート化＆第2〜5次監査回帰テスト 27 件**:
     1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）
@@ -48,11 +60,11 @@
     27. `PostClearMilestones_ExpandSoftPopCap_AndPersistFavoritesAndWeather` — **Passed**（`rank_canal_town`/`rank_harmony_village` 解放による上限 `40→60`・`IsFavorite` 永続化・昼夜天候）
 
 ### C. Windows x64 ビルド & Android APK 再ビルド
-- Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)
-- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,990,247` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
+- Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityWinBuild.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)
+- Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityAndroidBuild.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,996,263` bytes)
 
 ### D. Windows GPU 実画面 & Stage 1 UI 目視検証（第2次監査改修直後に撮影）
-`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み（※第3〜5次監査で追加した `GuidanceBanner`・`LoadingOverlay`・装飾/移設/追跡/お気に入り/昼夜演出の新規スクリーンショット再撮影は本レポート時点で未実施）:
+`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み（※第3〜5次監査および今回のマイルストーン1で追加した新施設8種・湯けむり/水路着色・知恵ぶくろUI・遠征UI・`LoadingOverlay` 等の新規スクリーンショット再撮影は未実施）:
 - 全景（地上水路・専門職3種・渋滞警告・行動不能表示・TopBar/BottomBar）: [ArtSource/Previews/stage1/stage1_overview.png](ArtSource/Previews/stage1/stage1_overview.png)
 - 種族別共有強化ツリーモーダル（解放済み＆次ティア強化ボタン）: [ArtSource/Previews/stage1/stage1_upgrades_modal.png](ArtSource/Previews/stage1/stage1_upgrades_modal.png)
 - 自律役割＆手動介入切替モーダル（660×470・4項目クリップなし）: [ArtSource/Previews/stage1/stage1_auto_modal.png](ArtSource/Previews/stage1/stage1_auto_modal.png)
