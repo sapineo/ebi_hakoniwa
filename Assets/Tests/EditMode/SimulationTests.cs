@@ -965,7 +965,7 @@ namespace EbiHakoniwa.Tests
 
             Assert.IsTrue(sim1h.IsStageCleared,
                 $"1h offline should clear cleanly! Pop={sim1h.Shrimp.Count}, Sat={sim1h.AverageSatisfaction:F1}%, Bldgs={sim1h.Buildings.Count}");
-            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 20);
+            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 24);
             Assert.Greater(sim24h.Day, sim1h.Day + 300, "24h offline must advance many days past 1h offline.");
             Assert.Greater(sim24h.Shrimp.Count, sim1h.Shrimp.Count, "24h offline should continue growing past 1h.");
             Assert.GreaterOrEqual(sim24h.Buildings.Count, sim1h.Buildings.Count);
@@ -992,6 +992,175 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(2, sim.Factory.Queue.Count);
             Assert.AreNotEqual(sim.Factory.Queue[0].FactoryBuildingId, sim.Factory.Queue[1].FactoryBuildingId,
                 "Auto factory routing must distribute consecutive orders across distinct active factories.");
+        }
+
+        [Test]
+        public void SaveManager_EmptyWorldV3_RejectedAsCorrupt_AndFallsBackToBackup()
+        {
+            string basePath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_emptyv3_{System.Guid.NewGuid():N}.json");
+            string bakPath = SaveManager.BackupPathFor(basePath);
+            try
+            {
+                // 1. Valid backup
+                var validSim = new SimulationEngine(_config, 1001);
+                Assert.IsTrue(SaveManager.SaveAtomic(validSim, basePath));
+                File.Move(basePath, bakPath);
+
+                // 2. Empty v3 save (0 buildings, 0 shrimp) in primary -> must fail semantic check and restore valid backup
+                File.WriteAllText(basePath, "{\"schemaVersion\":3,\"mapWidth\":64,\"mapHeight\":64,\"buildings\":[],\"shrimp\":[]}");
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, basePath, out var status, out string msg), msg);
+                Assert.AreEqual(SaveLoadStatus.LoadedFromBackup, status);
+                Assert.GreaterOrEqual(loaded.Shrimp.Count, 3);
+                Assert.IsNotNull(loaded.Buildings.Find(b => b.DefId == "factory"));
+
+                // 3. Without backup, empty v3 (or v3 without factory) must return FailedCorrupt
+                File.Delete(bakPath);
+                var loadedNoBak = new SimulationEngine(_config, 999);
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(loadedNoBak, basePath, out var status2, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, status2);
+
+                File.WriteAllText(basePath, "{\"schemaVersion\":3,\"mapWidth\":64,\"mapHeight\":64,\"buildings\":[{\"instanceId\":1,\"defId\":\"house\",\"gridX\":30,\"gridY\":30,\"state\":3}],\"shrimp\":[{\"id\":1,\"speciesId\":\"ebifly\",\"name\":\"えび#1\"}]}");
+                Assert.IsFalse(SaveManager.TryLoadWithStatus(loadedNoBak, basePath, out var status3, out _));
+                Assert.AreEqual(SaveLoadStatus.FailedCorrupt, status3);
+            }
+            finally
+            {
+                if (File.Exists(basePath)) File.Delete(basePath);
+                if (File.Exists(bakPath)) File.Delete(bakPath);
+            }
+        }
+
+        [Test]
+        public void OfflineProgress_PureIdleWithoutLumbermill_DoesNotGeneratePhantomLumber()
+        {
+            var sim1h = new SimulationEngine(_config, 1001);
+            int startLumber = sim1h.GetTotalStock("lumber");
+            int startFlour = sim1h.GetTotalStock("koromo_flour");
+            int startWater = sim1h.GetTotalStock("purupuru_water");
+            int startCrystal = sim1h.GetTotalStock("life_crystal");
+
+            sim1h.ApplyOfflineProgress(3600.0);
+            Assert.LessOrEqual(sim1h.GetTotalStock("lumber"), startLumber,
+                "Pure idle without lumbermill must never conjure phantom lumber over 1h offline.");
+            Assert.LessOrEqual(sim1h.GetTotalStock("koromo_flour"), startFlour);
+            Assert.LessOrEqual(sim1h.GetTotalStock("purupuru_water"), startWater);
+            Assert.LessOrEqual(sim1h.GetTotalStock("life_crystal"), startCrystal);
+
+            var sim24h = new SimulationEngine(_config, 1001);
+            sim24h.ApplyOfflineProgress(86400.0);
+            Assert.LessOrEqual(sim24h.GetTotalStock("lumber"), startLumber,
+                "Pure idle without lumbermill must never conjure phantom lumber over 24h offline.");
+            Assert.LessOrEqual(sim24h.GetTotalStock("life_crystal"), startCrystal);
+        }
+
+        [Test]
+        public void CommanderOnly_DoesNotOverbuildEmptyHouses()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var f = sim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsNotNull(f);
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, f.InstanceId, "commander_ebi", out string err), err);
+
+            // Simulate 1 real-equivalent hour at normal 0.1s ticks without mama_ebi
+            for (int i = 0; i < 36000; i++)
+                sim.Tick(0.1f);
+
+            int housingCap = sim.GetTotalHousingCapacity();
+            Assert.AreEqual(4, sim.Shrimp.Count, "Commander alone does not auto-spawn shrimp.");
+            Assert.LessOrEqual(housingCap, 9,
+                $"Commander-only must not overbuild empty houses for pop=4 (got cap={housingCap}).");
+        }
+
+        [Test]
+        public void Personalities_AffectBehavior_AndGenerateMemoriesAndSocializing()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            // Spawn enough shrimp to cover all 6 deterministic personalities
+            ShrimpAgent relaxed = null, hardworker = null, foodie = null, waterwayLover = null, caretaker = null, explorer = null;
+            for (int i = 0; i < 24; i++)
+            {
+                var a = sim.CreateShrimp("ebifly", new Vector2(31f, 31f));
+                switch (a.Personality)
+                {
+                    case ShrimpPersonality.Relaxed: relaxed ??= a; break;
+                    case ShrimpPersonality.Hardworker: hardworker ??= a; break;
+                    case ShrimpPersonality.Foodie: foodie ??= a; break;
+                    case ShrimpPersonality.WaterwayLover: waterwayLover ??= a; break;
+                    case ShrimpPersonality.Caretaker: caretaker ??= a; break;
+                    case ShrimpPersonality.Explorer: explorer ??= a; break;
+                }
+            }
+            Assert.IsNotNull(relaxed);
+            Assert.IsNotNull(hardworker);
+            Assert.IsNotNull(foodie);
+            Assert.IsNotNull(waterwayLover);
+            Assert.IsNotNull(caretaker);
+            Assert.IsNotNull(explorer);
+
+            // Hardworker has strictly higher work speed than Relaxed/Explorer at equal skill
+            relaxed.WorkSkill = 1.0f;
+            hardworker.WorkSkill = 1.0f;
+            Assert.Greater(sim.GetEffectiveWorkSpeed(hardworker), sim.GetEffectiveWorkSpeed(relaxed));
+
+            // WaterwayLover moves faster on waterways than normal personalities
+            Assert.IsTrue(sim.Map.Waterways.HasWaterway(32, 30, WaterwayLayer.Surface));
+            waterwayLover.GridPos = new Vector2(32f, 30f);
+            hardworker.GridPos = new Vector2(32f, 30f);
+            Assert.Greater(sim.GetEffectiveMoveSpeed(waterwayLover), sim.GetEffectiveMoveSpeed(hardworker));
+
+            // Caretaker can help an exhausted nearby peer
+            explorer.Fatigue = 85f;
+            explorer.Dissatisfaction = 60f;
+            explorer.GridPos = new Vector2(31f, 31f);
+            caretaker.Fatigue = 5f;
+            caretaker.Hunger = 5f;
+            caretaker.IdleWaitTimer = 0f;
+            caretaker.ActivityState = ShrimpActivityState.Idle;
+            caretaker.GridPos = new Vector2(32f, 31f);
+            for (int i = 0; i < 20; i++) sim.Tick(0.1f);
+            Assert.Less(explorer.Fatigue, 85f, "Caretaker should relieve a fatigued nearby peer.");
+            Assert.GreaterOrEqual(caretaker.Memories.Count, 1);
+            Assert.GreaterOrEqual(explorer.Memories.Count, 1);
+
+            // Memories persist through save/load
+            relaxed.AddMemory(sim.Day, "テストの思い出");
+            string tmpPath = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_mem_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmpPath));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmpPath, out _, out _));
+                var loadedRelaxed = loaded.GetShrimp(relaxed.Id);
+                Assert.IsNotNull(loadedRelaxed);
+                CollectionAssert.Contains(loadedRelaxed.Memories, "1日目: テストの思い出");
+            }
+            finally
+            {
+                if (File.Exists(tmpPath)) File.Delete(tmpPath);
+            }
+        }
+
+        [Test]
+        public void GuidanceHint_NamesMissingSupplyBuildings_WhenTrafficPlusMamaStalls()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.CreateShrimp("traffic_ebi", new Vector2(30f, 30f));
+            sim.CreateShrimp("mama_ebi", new Vector2(32f, 30f));
+
+            string hint = sim.GetColonyGuidanceHint();
+            StringAssert.Contains("木材加工所", hint);
+            StringAssert.Contains("農地", hint);
+            StringAssert.Contains("粉ひき小屋", hint);
+            StringAssert.Contains("水加工施設", hint);
+            StringAssert.Contains("結晶精製所", hint);
+            StringAssert.Contains("指揮官えび", hint);
+
+            // Once commander arrives (or supply chain is placed), the stall hint clears
+            sim.CreateShrimp("commander_ebi", new Vector2(31f, 30f));
+            string postCmdHint = sim.GetColonyGuidanceHint();
+            Assert.IsFalse(postCmdHint.Contains("自動発展に必要"),
+                $"Hint should no longer nag about missing supply buildings once Commander exists: {postCmdHint}");
         }
     }
 }

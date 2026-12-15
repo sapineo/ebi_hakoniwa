@@ -132,6 +132,7 @@ namespace EbiHakoniwa.Simulation
             {
                 var agent = CreateShrimp("ebifly", spawns[i]);
                 if (house != null) agent.HomeBuildingId = house.InstanceId;
+                agent.AddMemory(1, "ころも水郷の村へやってきた");
             }
         }
 
@@ -265,6 +266,19 @@ namespace EbiHakoniwa.Simulation
             {
                 if (Shrimp[i].SpeciesId == "commander_ebi") { hasCmd = true; break; }
             }
+
+            if (!hasCmd)
+            {
+                var missing = new List<string>(5);
+                if (!HasActiveOrPlanned("lumbermill")) missing.Add("木材加工所");
+                if (!HasActiveOrPlanned("farm")) missing.Add("農地");
+                if (!HasActiveOrPlanned("mill")) missing.Add("粉ひき小屋");
+                if (!HasActiveOrPlanned("waterworks")) missing.Add("水加工施設");
+                if (!HasActiveOrPlanned("refinery")) missing.Add("結晶精製所");
+                if (missing.Count > 0)
+                    return $"自動発展に必要: 「建築」から {string.Join("・", missing)} を建てるか、工場で「指揮官えび」を生産してください。";
+            }
+
             if (Shrimp.Count >= housingCap && !hasCmd)
                 return "住居が満杯です。「建築」→「えびの家」を建てると新しいえびを生産できます。";
             if (GetTotalStock("koromo_flour") == 0 && (!HasActiveBuilding("farm") || !HasActiveBuilding("mill")))
@@ -272,6 +286,13 @@ namespace EbiHakoniwa.Simulation
             if (!IsStageCleared && AverageSatisfaction < CurrentStage.clearTargetSatisfaction && !HasActiveBuilding("dining") && !HasActiveBuilding("recreation"))
                 return "満足度を80%以上に保つには、食事施設・娯楽施設の建設が効果的です。";
             return string.Empty;
+        }
+
+        private bool HasActiveOrPlanned(string defId)
+        {
+            for (int i = 0; i < Buildings.Count; i++)
+                if (Buildings[i].DefId == defId) return true;
+            return false;
         }
 
         public int ApplyOfflineProgress(double elapsedRealSeconds)
@@ -295,11 +316,11 @@ namespace EbiHakoniwa.Simulation
             double settleReserve = simTarget > 3600.0 ? 30.0 : 0.0;
             double mainTarget = simTarget - settleReserve;
 
-            // Phase A: Simulate first 1 hour (0..3600s at 0.5s)
+            // Phase A: Simulate first 1 hour (0..3600s at 0.25s) to closely match active 0.1s play
             double phaseAEnd = Math.Min(3600.0, mainTarget);
             while (simulated + 0.001 < phaseAEnd)
             {
-                float step = (float)Math.Min(0.5, phaseAEnd - simulated);
+                float step = (float)Math.Min(0.25, phaseAEnd - simulated);
                 if (step < 0.001f) break;
                 Tick(step);
                 simulated += step;
@@ -506,9 +527,13 @@ namespace EbiHakoniwa.Simulation
 
         private float EstimateMacroResourceRate(string resourceId)
         {
+            bool hasWorkers = (Shrimp.Count - ImmobilizedCount) > 0;
+            if (!hasWorkers) return 0f;
+
             switch (resourceId)
             {
-                case "lumber": return HasActiveBuilding("lumbermill") ? 0.06f : 0.005f;
+                // Strict chain parity: never fabricate processed resources without their required production building
+                case "lumber": return HasActiveBuilding("lumbermill") ? 0.06f : 0f;
                 case "koromo_flour": return (HasActiveBuilding("farm") && HasActiveBuilding("mill")) ? 0.08f : 0f;
                 case "purupuru_water": return HasActiveBuilding("waterworks") ? 0.08f : 0f;
                 case "life_crystal": return (HasActiveBuilding("refinery") && (HasActiveBuilding("quarry") || Shrimp.Count >= 4)) ? 0.025f : 0f;
@@ -578,6 +603,7 @@ namespace EbiHakoniwa.Simulation
             agent.Motion = ShrimpMotion.Idle;
             agent.StatusText = "生産工場から誕生！";
             string spName = Config.Species.TryGetValue(speciesId, out var spDef) ? spDef.name : speciesId;
+            agent.AddMemory(Day, $"生産工場で誕生した（{agent.GetPersonalityLabel()}）");
             AddEventLog($"{agent.Name}（{spName}）が誕生しました");
             return agent;
         }
@@ -861,8 +887,11 @@ namespace EbiHakoniwa.Simulation
             float restBonus = restCnt > 0 ? 5f * Mathf.Clamp01((restCnt * 18f) / pop) : 0f;
             float recBonus = recCnt > 0 ? 8f * Mathf.Clamp01((recCnt * 18f) / pop) : 0f;
             float upgBonus = mods.SatisfactionBonus;
+            float traitBonus = 0f;
+            if (s.Personality == ShrimpPersonality.Relaxed) traitBonus += 4f;
+            if (s.Personality == ShrimpPersonality.Foodie && s.LastMealQuality == 2) traitBonus += 4f;
 
-            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + upgBonus, 25f, 100f);
+            return Mathf.Clamp(baseComfort + homePart + mealPart + diningBonus + restBonus + recBonus + upgBonus + traitBonus, 25f, 100f);
         }
 
         private int CountActiveBuildingsByDef(string defId)
@@ -886,6 +915,8 @@ namespace EbiHakoniwa.Simulation
         private void TickShrimp(ShrimpAgent s, float dt)
         {
             s.AnimTime += dt;
+            if (s.SocialCooldown > 0f)
+                s.SocialCooldown = Mathf.Max(0f, s.SocialCooldown - dt);
             var mods = Upgrades.GetModifiers(s.SpeciesId);
 
             if (!DebugSettings.FreezeNeeds)
@@ -903,7 +934,8 @@ namespace EbiHakoniwa.Simulation
                     ImmobilizeShrimp(s);
                 }
 
-                s.Hunger = Mathf.Min(100f, s.Hunger + dt * 0.36f);
+                float hungerRate = s.Personality == ShrimpPersonality.Foodie ? 0.41f : 0.36f;
+                s.Hunger = Mathf.Min(100f, s.Hunger + dt * hungerRate);
                 if (!s.IsImmobilized && !isResting)
                     s.Fatigue = Mathf.Min(100f, s.Fatigue + dt * 0.44f);
 
@@ -918,7 +950,8 @@ namespace EbiHakoniwa.Simulation
                 }
                 else if (isWorking)
                 {
-                    s.Stamina = Mathf.Max(0f, s.Stamina - dt * 0.45f * mods.StaminaDrainMultiplier);
+                    float drainTrait = s.Personality == ShrimpPersonality.Relaxed ? 0.85f : 1.0f;
+                    s.Stamina = Mathf.Max(0f, s.Stamina - dt * 0.45f * mods.StaminaDrainMultiplier * drainTrait);
                 }
                 else if (s.ActivityState == ShrimpActivityState.Idle || s.ActivityState == ShrimpActivityState.Wandering)
                 {
@@ -930,9 +963,10 @@ namespace EbiHakoniwa.Simulation
                 float comfortCeiling = ComputeComfortCeiling(s, mods);
                 float minDisForEnv = Mathf.Clamp(100f - comfortCeiling, 0f, 75f);
 
-                if (!hasPersonalHome) disDelta += 0.42f;
-                if (s.Hunger >= 80f) disDelta += 1.05f;
-                if (s.Fatigue >= 85f) disDelta += 0.90f;
+                float disMult = s.Personality == ShrimpPersonality.Relaxed ? 0.72f : 1.0f;
+                if (!hasPersonalHome) disDelta += 0.42f * disMult;
+                if (s.Hunger >= 80f) disDelta += 1.05f * disMult;
+                if (s.Fatigue >= 85f) disDelta += 0.90f * disMult;
 
                 if (s.IsImmobilized)
                 {
@@ -952,7 +986,7 @@ namespace EbiHakoniwa.Simulation
                         else if (s.Dissatisfaction < minDisForEnv)
                         {
                             // Drifts gently up toward environmental dissatisfaction floor (e.g. prolonged wild_forage diet)
-                            disDelta += 0.35f;
+                            disDelta += 0.35f * disMult;
                         }
                     }
                 }
@@ -1070,7 +1104,7 @@ namespace EbiHakoniwa.Simulation
                     UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
                     {
                         s.ActivityState = ShrimpActivityState.Sleeping;
-                        s.ActionTimer = 2.6f;
+                        s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 3.25f : 2.6f;
                         s.Motion = ShrimpMotion.Sleep;
                         s.StatusText = "睡眠・休憩中";
                     });
@@ -1093,7 +1127,7 @@ namespace EbiHakoniwa.Simulation
                     UpdateMovement(s, dt, ShrimpMotion.Walk, () =>
                     {
                         s.ActivityState = ShrimpActivityState.Recreating;
-                        s.ActionTimer = 2.2f;
+                        s.ActionTimer = s.Personality == ShrimpPersonality.Relaxed ? 2.75f : 2.2f;
                         s.Motion = ShrimpMotion.Idle;
                         s.StatusText = "娯楽施設で交流中";
                     });
@@ -1126,15 +1160,16 @@ namespace EbiHakoniwa.Simulation
                 s.Motion = s.ActivityState == ShrimpActivityState.Idle ? ShrimpMotion.Idle : ShrimpMotion.Walk;
         }
 
-        private float GetEffectiveWorkSpeed(ShrimpAgent s)
+        public float GetEffectiveWorkSpeed(ShrimpAgent s)
         {
             float baseSpd = Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.workSpeed : 1.0f;
             var mods = Upgrades.GetModifiers(s.SpeciesId);
             float pace = Math.Max(0.1f, CurrentStage != null ? CurrentStage.progressionPaceScale : 1.0f);
-            return baseSpd * s.WorkSkill * mods.WorkSpeedMultiplier * DebugSettings.WorkSpeedMultiplier * pace;
+            float traitWork = s.Personality == ShrimpPersonality.Hardworker ? 1.20f : 1.0f;
+            return baseSpd * s.WorkSkill * mods.WorkSpeedMultiplier * DebugSettings.WorkSpeedMultiplier * pace * traitWork;
         }
 
-        private float GetEffectiveMoveSpeed(ShrimpAgent s)
+        public float GetEffectiveMoveSpeed(ShrimpAgent s)
         {
             float baseSpd = Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.moveSpeed : 2.4f;
             var mods = Upgrades.GetModifiers(s.SpeciesId);
@@ -1146,9 +1181,11 @@ namespace EbiHakoniwa.Simulation
             if (Map.Waterways != null && Map.Waterways.HasWaterway(tx, ty, s.CurrentLayer))
             {
                 int cap = CurrentStage != null ? Math.Max(1, CurrentStage.waterwayCongestionCapacity) : 2;
-                float congestion = Map.Waterways.GetCongestionSpeedMultiplier(tx, ty, s.CurrentLayer, cap, mods.CongestionResistance);
+                float congRes = mods.CongestionResistance + (s.Personality == ShrimpPersonality.WaterwayLover ? 0.25f : 0f);
+                float congestion = Map.Waterways.GetCongestionSpeedMultiplier(tx, ty, s.CurrentLayer, cap, congRes);
                 float baseWaterway = CurrentStage != null ? CurrentStage.waterwayBaseSpeedFactor : 1.65f;
-                terrainMult = baseWaterway * congestion;
+                float loverBonus = s.Personality == ShrimpPersonality.WaterwayLover ? 1.18f : 1.0f;
+                terrainMult = baseWaterway * congestion * loverBonus;
             }
             else
             {
@@ -1243,7 +1280,8 @@ namespace EbiHakoniwa.Simulation
             // 2. Survival: Fatigue
             if (s.Fatigue >= 72f && TryDispatchSleep(s)) return;
 
-            // 3. Happiness / Recreation
+            // 3. Happiness / Caretaker assistance / Recreation
+            if (s.Personality == ShrimpPersonality.Caretaker && s.SocialCooldown <= 0f && TryDispatchCaretakerHelp(s)) return;
             if (s.Happiness <= 40f && TryDispatchRecreation(s)) return;
 
             // 4. Work choices honoring assigned job
@@ -1284,8 +1322,94 @@ namespace EbiHakoniwa.Simulation
                 if (TryDispatchNaturalGather(s)) return;
             }
 
-            // 5. Gentle wander around plaza so colony looks alive
+            // 5. Spontaneous socializing between nearby idle shrimp
+            if (s.SocialCooldown <= 0f && TryDispatchPeerSocial(s)) return;
+
+            // 6. Gentle wander around plaza so colony looks alive
             TryDispatchWander(s);
+        }
+
+        private bool TryDispatchCaretakerHelp(ShrimpAgent caretaker)
+        {
+            ShrimpAgent needy = null;
+            float bestDistSq = 144f; // within 12 tiles
+            for (int i = 0; i < Shrimp.Count; i++)
+            {
+                var p = Shrimp[i];
+                if (p.Id == caretaker.Id) continue;
+                if (!p.IsImmobilized && p.Fatigue < 75f && p.Stamina > 30f) continue;
+                float dSq = (p.GridPos - caretaker.GridPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    needy = p;
+                }
+            }
+            if (needy == null) return false;
+
+            // Cheer & boost exhausted/immobilized teammate directly
+            caretaker.Facing = IsoMath.VectorToIsoDirection4(needy.GridPos - caretaker.GridPos, caretaker.Facing);
+            caretaker.ActivityState = ShrimpActivityState.Recreating;
+            caretaker.ActionTimer = 2.0f;
+            caretaker.Motion = ShrimpMotion.Idle;
+            caretaker.SocialCooldown = 35f;
+            caretaker.StatusText = $"{needy.Name}を励まし中";
+
+            needy.Stamina = Mathf.Min(100f, needy.Stamina + 30f);
+            needy.Fatigue = Mathf.Max(0f, needy.Fatigue - 22f);
+            needy.Dissatisfaction = Mathf.Max(0f, needy.Dissatisfaction - 20f);
+            needy.Happiness = needy.Satisfaction;
+            if (needy.IsImmobilized && needy.Stamina >= 20f && needy.Satisfaction >= 20f)
+            {
+                needy.IsImmobilized = false;
+                ResetToIdle(needy, $"{caretaker.Name}の応援で復活！");
+            }
+
+            caretaker.AddMemory(Day, $"{needy.Name}を励まして助けた");
+            needy.AddMemory(Day, $"{caretaker.Name}に助けてもらった");
+            return true;
+        }
+
+        private bool TryDispatchPeerSocial(ShrimpAgent s)
+        {
+            ShrimpAgent partner = null;
+            float bestDistSq = 20.25f; // within 4.5 tiles
+            for (int i = 0; i < Shrimp.Count; i++)
+            {
+                var p = Shrimp[i];
+                if (p.Id == s.Id || p.IsImmobilized || p.SocialCooldown > 0f) continue;
+                if (p.ActivityState != ShrimpActivityState.Idle && p.ActivityState != ShrimpActivityState.Wandering) continue;
+                float dSq = (p.GridPos - s.GridPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    partner = p;
+                }
+            }
+            if (partner == null) return false;
+
+            Reservations.ReleaseAllForShrimp(partner.Id);
+            partner.ClearTargetAndPath();
+
+            float chatDur = (s.Personality == ShrimpPersonality.Relaxed || partner.Personality == ShrimpPersonality.Relaxed) ? 2.8f : 2.2f;
+            s.Facing = IsoMath.VectorToIsoDirection4(partner.GridPos - s.GridPos, s.Facing);
+            partner.Facing = IsoMath.VectorToIsoDirection4(s.GridPos - partner.GridPos, partner.Facing);
+
+            s.ActivityState = ShrimpActivityState.Recreating;
+            s.ActionTimer = chatDur;
+            s.Motion = ShrimpMotion.Idle;
+            s.SocialCooldown = 48f;
+            s.StatusText = $"{partner.Name}とおしゃべり中";
+
+            partner.ActivityState = ShrimpActivityState.Recreating;
+            partner.ActionTimer = chatDur;
+            partner.Motion = ShrimpMotion.Idle;
+            partner.SocialCooldown = 48f;
+            partner.StatusText = $"{s.Name}とおしゃべり中";
+
+            s.AddMemory(Day, $"{partner.Name}とおしゃべりした");
+            partner.AddMemory(Day, $"{s.Name}とおしゃべりした");
+            return true;
         }
 
         private bool TryStartPathToBuilding(ShrimpAgent s, BuildingInstance b, ShrimpActivityState nextState, string status)
@@ -1380,9 +1504,12 @@ namespace EbiHakoniwa.Simulation
                 int gain = Config.Resources.TryGetValue(foodId, out var r) ? r.foodValue : 40;
                 s.Hunger = Mathf.Max(0f, s.Hunger - gain);
                 s.Stamina = Mathf.Min(100f, s.Stamina + 20f);
+                float disRelief = s.Personality == ShrimpPersonality.Foodie ? 26f : 18f;
                 float minDis = 100f - ComputeComfortCeiling(s);
-                s.Dissatisfaction = Mathf.Max(minDis, s.Dissatisfaction - 18f);
+                s.Dissatisfaction = Mathf.Max(minDis, s.Dissatisfaction - disRelief);
                 s.Happiness = s.Satisfaction;
+                if (s.Personality == ShrimpPersonality.Foodie && foodId == "koromo_flour" && s.Memories.Count < 6)
+                    s.AddMemory(Day, "おいしいころも粉をお腹いっぱい食べた");
             }
             else
             {
@@ -1610,6 +1737,7 @@ namespace EbiHakoniwa.Simulation
                 if (b.DefId == "house")
                     AssignHomelessShrimp();
                 AddEventLog($"{def.name}が完成しました");
+                s.AddMemory(Day, $"{def.name}を建てた");
                 s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.02f);
                 ResetToIdle(s, $"{def.name}が完成！");
             }
@@ -1858,10 +1986,11 @@ namespace EbiHakoniwa.Simulation
                 var nodes = Map.GetNodesForTerrain(targetTerrain);
                 if (nodes == null || nodes.Count == 0) continue;
 
-                // Pick up to 2 closest unreserved, adjacent-walkable candidate nodes in O(nodes) without pathfinding
+                // Explorer prefers farther unreserved nodes (>= 8 tiles) while standard workers take nearest
+                bool isExplorer = s.Personality == ShrimpPersonality.Explorer;
                 Vector2Int bestNode = new Vector2Int(-1, -1);
                 Vector2Int bestAdj = new Vector2Int(-1, -1);
-                int bestDist = int.MaxValue;
+                int bestDist = isExplorer ? -1 : int.MaxValue;
 
                 for (int i = 0; i < nodes.Count; i++)
                 {
@@ -1871,7 +2000,14 @@ namespace EbiHakoniwa.Simulation
                     if (Reservations.IsTileNodeReserved(node, 1, Map.Width)) continue;
 
                     int d = Math.Abs(node.x - start.x) + Math.Abs(node.y - start.y);
-                    if (d >= bestDist) continue;
+                    if (isExplorer)
+                    {
+                        if (d <= bestDist || d > 24) continue;
+                    }
+                    else
+                    {
+                        if (d >= bestDist) continue;
+                    }
 
                     var adj = Pathfinder.FindNearestWalkableAdjacent(node, start);
                     if (!adj.HasValue) continue;
@@ -1954,7 +2090,8 @@ namespace EbiHakoniwa.Simulation
             RecordFlow(resId, taken, 0, 0);
             s.CarriedResourceId = resId;
             s.CarriedAmount = taken;
-            s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.005f);
+            float skillGain = s.Personality == ShrimpPersonality.Explorer ? 0.0075f : 0.005f;
+            s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + skillGain);
             Reservations.ReleaseAllForShrimp(s.Id);
             s.ClearTargetAndPath();
 
@@ -2092,7 +2229,8 @@ namespace EbiHakoniwa.Simulation
                     isImmobilized = s.IsImmobilized,
                     currentLayer = (int)s.CurrentLayer,
                     happiness = s.Happiness,
-                    workSkill = s.WorkSkill
+                    workSkill = s.WorkSkill,
+                    memories = new List<string>(s.Memories)
                 });
             }
 
@@ -2229,6 +2367,11 @@ namespace EbiHakoniwa.Simulation
                     ActivityState = ss.isImmobilized ? ShrimpActivityState.Immobilized : (ShrimpActivityState)ss.activityState,
                     IdleWaitTimer = 0.05f
                 };
+                if (ss.memories != null)
+                {
+                    for (int m = 0; m < ss.memories.Count; m++)
+                        agent.Memories.Add(ss.memories[m]);
+                }
                 RestoreShrimpStateAfterLoad(agent);
                 Shrimp.Add(agent);
                 _shrimpById[agent.Id] = agent;

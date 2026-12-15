@@ -115,6 +115,9 @@ namespace EbiHakoniwa.Simulation
             int targetWarehouses = Math.Min(4, 1 + sim.GetTotalColonyStoredItems() / 220);
             int targetDining = Math.Min(3, 1 + sim.Shrimp.Count / 16);
             int targetRecreation = Math.Min(3, 1 + sim.Shrimp.Count / 18);
+            bool hasMama = CountSpeciesAndQueued(sim, "mama_ebi") > 0;
+            int softPopCap = Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40);
+            int demandHousingCap = Math.Min(softPopCap, sim.Shrimp.Count + pendingQueued + (hasMama ? 6 : 2));
 
             // Prioritize essential supply chain before burning lumber on surplus houses
             if (lumbermills == 0) pickDefId = "lumbermill";
@@ -122,7 +125,7 @@ namespace EbiHakoniwa.Simulation
             else if (farms == 0) pickDefId = "farm";
             else if (mills == 0) pickDefId = "mill";
             else if (waterworks == 0) pickDefId = "waterworks";
-            else if (housingCap < sim.Shrimp.Count + pendingQueued + 2 && lumberStock >= 6) pickDefId = "house";
+            else if (housingCap < demandHousingCap && lumberStock >= 6) pickDefId = "house";
             else if (quarries == 0) pickDefId = "quarry";
             else if (refineries == 0) pickDefId = "refinery";
             else if (dining == 0 && sim.Shrimp.Count >= 4) pickDefId = "dining";
@@ -136,7 +139,7 @@ namespace EbiHakoniwa.Simulation
             else if (refineries < targetRefineries && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
             else if (dining < targetDining && lumberStock >= 8) pickDefId = "dining";
             else if (recreation < targetRecreation && lumberStock >= 10) pickDefId = "recreation";
-            else if (housingCap < Math.Max(sim.CurrentStage.clearTargetPopulation + 16, 40) && lumberStock >= 6)
+            else if (housingCap < demandHousingCap && lumberStock >= 6)
                 pickDefId = "house";
 
             if (string.IsNullOrEmpty(pickDefId))

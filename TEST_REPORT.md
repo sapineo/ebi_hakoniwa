@@ -16,13 +16,13 @@
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
 - 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **26 / 26 全件合格（失敗 0 / スキップ 0 / 所要時間 5.074s）**
+- 結果: **31 / 31 全件合格（失敗 0 / スキップ 0 / 所要時間 11.508s）**
   - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
-  - **監査対応・無チート化＆第2次監査回帰テスト 13 件**:
+  - **監査対応・無チート化＆第2〜3次監査回帰テスト 18 件**:
     1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）
     2. `IdleSimulation_OneHour_StarterPatterns_NoStallNoHoarding` — **Passed**（1時間実時間相当で 完全放置=健康かつ満足度55〜76%帯維持 / 指揮官のみ=`koromo_flour<200`蓄積抑制 / 指揮官+まま＆まま+指揮官=両方クリア達成）
     3. `OfflineProgress_ScalesUpTo24Hours_AndRespectsPause` — **Passed**（10分・1時間・8時間・24時間比例進行・30秒収束予約で時刻一致・一時停止 `0x` 無進行）
-    4. `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` — **Passed**（1h `pop=20 / bldg=29 / 1.02s` → 24h `pop=40 / bldg=38 / 481日 / 1.60s`、食料水在庫維持）
+    4. `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` — **Passed**（`dt=0.25s` Phase A により 1h `pop=32 / bldg=31 / 2.97s` → 24h `pop=40 / bldg=37 / 481日 / 4.28s`、食料水在庫維持）
     5. `SaveLoad_ZeroWaterways_PauseState_AndActiveWorkState_Preserved` — **Passed**（水路全撤去維持・`0x`一時停止維持・運搬移動状態復元）
     6. `SaveManager_CorruptAndNewerVersion_ReturnsFailureAndQuarantines` — **Passed**（破損JSON/`schemaVersion=99` 拒否＋原本無傷退避）
     7. `SaveManager_UnsupportedPrimaryWithValidBackup_DoesNotFallbackOrOverwrite` — **Passed**（正常v3`.bak`共存時もv99メイン読込失敗時は即停止しサイレントダウングレード/上書き防止）
@@ -32,13 +32,18 @@
     11. `Factory_UnifiedHousingCap_FoodReserve_AndMultiFactoryParallel` — **Passed**（手動生産の住宅制限・食料予備保護・2工場同時並列生産）
     12. `Factory_AutoFactoryRouting_DistributesAcrossParallelFactories` — **Passed**（手動UI `TryEnqueueShrimpAutoFactory` による複数工場キュー自動分散）
     13. `TrafficShrimp_BuildsWaterwaysOnlyOnDemand` — **Passed**（無需要時0マス拡張・歩行負荷検知時ピンポイント敷設）
+    14. `SaveManager_EmptyWorldV3_RejectedAsCorrupt_AndFallsBackToBackup` — **Passed**（住民/建物0件や工場欠落のv3セーブを `FailedCorrupt` 拒否し有効 `.bak` から自動復旧）
+    15. `OfflineProgress_PureIdleWithoutLumbermill_DoesNotGeneratePhantomLumber` — **Passed**（完全放置1h/24hで製材所・施設未建設時の架空資源増加ゼロを確認）
+    16. `CommanderOnly_DoesNotOverbuildEmptyHouses` — **Passed**（指揮官のみ1時間放置で人口4体・住宅定員9以下を確認）
+    17. `Personalities_AffectBehavior_AndGenerateMemoriesAndSocializing` — **Passed**（6種性格の作業/水路/介助差・思い出記録・Save v3 永続化）
+    18. `GuidanceHint_NamesMissingSupplyBuildings_WhenTrafficPlusMamaStalls` — **Passed**（不足5施設名と指揮官えび誘導表示、解消後の自動消去）
 
 ### C. Windows x64 ビルド & Android APK 再ビルド
 - Windows (`BuildAndTestRunner.BuildWindows` / `Logs/UnityBuildWindows.log`): **Succeeded, errors: 0** — [Builds/Windows/EbiHakoniwa.exe](Builds/Windows/EbiHakoniwa.exe)
 - Android (`BuildAndTestRunner.BuildAndroidApk` / `Logs/UnityBuildAndroid.log`): **Succeeded, errors: 0** — [Builds/Android/EbiHakoniwa.apk](Builds/Android/EbiHakoniwa.apk) (`43,989,965` bytes、`TaskbarOverlayController` Win32 `#if` 分離によるコンパイルエラーゼロを確認)
 
-### D. Windows GPU 実画面 & Stage 1 UI 目視検証
-`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み:
+### D. Windows GPU 実画面 & Stage 1 UI 目視検証（第2次監査改修直後に撮影）
+`Builds/Windows/EbiHakoniwa.exe -captureStage1Dir ArtSource/Previews/stage1 -screen-width 1280 -screen-height 720 -screen-fullscreen 0` により実描画撮影し、`read_file` で全4枚を目視確認済み（※第3次監査で追加した `GuidanceBanner` とインスペクタ思い出表示の追加スクリーンショット再撮影は本レポート時点で未実施）:
 - 全景（地上水路・専門職3種・渋滞警告・行動不能表示・TopBar/BottomBar）: [ArtSource/Previews/stage1/stage1_overview.png](ArtSource/Previews/stage1/stage1_overview.png)
 - 種族別共有強化ツリーモーダル（解放済み＆次ティア強化ボタン）: [ArtSource/Previews/stage1/stage1_upgrades_modal.png](ArtSource/Previews/stage1/stage1_upgrades_modal.png)
 - 自律役割＆手動介入切替モーダル（660×470・4項目クリップなし）: [ArtSource/Previews/stage1/stage1_auto_modal.png](ArtSource/Previews/stage1/stage1_auto_modal.png)

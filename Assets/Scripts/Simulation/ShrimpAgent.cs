@@ -3,6 +3,16 @@ using UnityEngine;
 
 namespace EbiHakoniwa.Simulation
 {
+    public enum ShrimpPersonality
+    {
+        Relaxed = 0,       // のんびり屋
+        Hardworker = 1,    // 働き者
+        Foodie = 2,        // 食いしん坊
+        WaterwayLover = 3, // 水路マニア
+        Caretaker = 4,     // お世話好き
+        Explorer = 5       // 探検好き
+    }
+
     public class ShrimpAgent
     {
         public int Id;
@@ -34,6 +44,8 @@ namespace EbiHakoniwa.Simulation
         public float WorkSkill = 1.0f;
         public WaterwayLayer CurrentLayer = WaterwayLayer.Surface;
         public float RoleActionCooldown;
+        public float SocialCooldown;
+        public readonly List<string> Memories = new List<string>();
 
         public readonly List<Vector2Int> Path = new List<Vector2Int>(64);
         public int PathIndex;
@@ -45,12 +57,50 @@ namespace EbiHakoniwa.Simulation
 
         public bool IsCarrying => !string.IsNullOrEmpty(CarriedResourceId) && CarriedAmount > 0;
 
+        public ShrimpPersonality Personality
+        {
+            get
+            {
+                int hash = Id * 31 + (string.IsNullOrEmpty(SpeciesId) ? 0 : SpeciesId[0]);
+                if (hash < 0) hash = -hash;
+                return (ShrimpPersonality)(hash % 6);
+            }
+        }
+
         public string GetPersonalityLabel()
         {
-            string[] traits = { "のんびり屋", "働き者", "食いしん坊", "水路マニア", "お世話好き", "探検好き" };
-            int hash = Id * 31 + (string.IsNullOrEmpty(SpeciesId) ? 0 : SpeciesId[0]);
-            if (hash < 0) hash = -hash;
-            return traits[hash % traits.Length];
+            switch (Personality)
+            {
+                case ShrimpPersonality.Relaxed: return "のんびり屋";
+                case ShrimpPersonality.Hardworker: return "働き者";
+                case ShrimpPersonality.Foodie: return "食いしん坊";
+                case ShrimpPersonality.WaterwayLover: return "水路マニア";
+                case ShrimpPersonality.Caretaker: return "お世話好き";
+                case ShrimpPersonality.Explorer: return "探検好き";
+                default: return "のんびり屋";
+            }
+        }
+
+        public string GetPersonalityEffectSummary()
+        {
+            switch (Personality)
+            {
+                case ShrimpPersonality.Relaxed: return "のんびり屋（休憩長め・不満溜まりにくい）";
+                case ShrimpPersonality.Hardworker: return "働き者（作業速度+20%）";
+                case ShrimpPersonality.Foodie: return "食いしん坊（食事回復＆満足UP）";
+                case ShrimpPersonality.WaterwayLover: return "水路マニア（水路移動+18%・渋滞耐性）";
+                case ShrimpPersonality.Caretaker: return "お世話好き（疲れた仲間を助ける）";
+                case ShrimpPersonality.Explorer: return "探検好き（遠方採集・熟練+50%）";
+                default: return "のんびり屋";
+            }
+        }
+
+        public void AddMemory(int day, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            Memories.Add($"{day}日目: {text}");
+            if (Memories.Count > 12)
+                Memories.RemoveAt(0);
         }
 
         public string GetMealQualityLabel()

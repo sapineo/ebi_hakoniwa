@@ -72,6 +72,9 @@ namespace EbiHakoniwa.Presentation
         private Text _topResourcesText;
         private Text _toastText;
         private float _toastTimer;
+        private GameObject _guidanceBanner;
+        private RectTransform _guidanceBannerRt;
+        private Text _guidanceText;
         private bool _lastIsPortrait;
 
         private GameObject _buildDrawer;
@@ -306,6 +309,7 @@ namespace EbiHakoniwa.Presentation
             BuildShrimpListModal();
             BuildHelpModal();
             BuildInspectorPanel();
+            BuildGuidanceBanner();
             BuildToastBanner();
             BuildTaskbarMiniHud();
             ApplySafeAreaIfChanged(true);
@@ -363,6 +367,12 @@ namespace EbiHakoniwa.Presentation
             if (_statusPillRt != null)
                 _statusPillRt.anchoredPosition = new Vector2(-10f, isPortrait ? -102f : -64f);
 
+            if (_guidanceBannerRt != null)
+            {
+                _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -102f : -64f);
+                _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 36f) : new Vector2(580f, 30f);
+            }
+
             if (_bottomBarRt != null)
             {
                 if (isPortrait)
@@ -386,7 +396,7 @@ namespace EbiHakoniwa.Presentation
             if (_inspectorRt != null)
             {
                 _inspectorRt.anchoredPosition = isPortrait ? new Vector2(-10f, 72f) : new Vector2(-12f, 12f);
-                _inspectorRt.sizeDelta = isPortrait ? new Vector2(290f, 195f) : new Vector2(310f, 210f);
+                _inspectorRt.sizeDelta = isPortrait ? new Vector2(310f, 245f) : new Vector2(330f, 265f);
             }
 
             if (_buildDrawerRt != null)
@@ -1163,16 +1173,16 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(1f, 0f);
             rt.anchoredPosition = new Vector2(-12f, 12f);
-            rt.sizeDelta = new Vector2(310f, 210f);
+            rt.sizeDelta = new Vector2(330f, 265f);
 
-            _inspectorTitle = CreateText(_inspectorPanel.transform, "Title", "詳細情報", 15, new Color(1f, 0.9f, 0.55f), 286, 26);
+            _inspectorTitle = CreateText(_inspectorPanel.transform, "Title", "詳細情報", 15, new Color(1f, 0.9f, 0.55f), 306, 26);
             var trt = _inspectorTitle.GetComponent<RectTransform>();
             trt.anchorMin = new Vector2(0f, 1f);
             trt.anchorMax = new Vector2(1f, 1f);
             trt.pivot = new Vector2(0.5f, 1f);
             trt.anchoredPosition = new Vector2(0f, -8f);
 
-            _inspectorBody = CreateText(_inspectorPanel.transform, "Body", "", 13, Color.white, 286, 120);
+            _inspectorBody = CreateText(_inspectorPanel.transform, "Body", "", 13, Color.white, 306, 172);
             var brt = _inspectorBody.GetComponent<RectTransform>();
             brt.anchorMin = new Vector2(0f, 1f);
             brt.anchorMax = new Vector2(1f, 1f);
@@ -1195,6 +1205,20 @@ namespace EbiHakoniwa.Presentation
             _inspectorActions = actGo.transform;
 
             _inspectorPanel.SetActive(false);
+        }
+
+        private void BuildGuidanceBanner()
+        {
+            _guidanceBanner = CreatePanel(_normalHudGroup.transform, "GuidanceBanner", new Color(0.24f, 0.17f, 0.08f, 0.90f));
+            _guidanceBannerRt = _guidanceBanner.GetComponent<RectTransform>();
+            _guidanceBannerRt.anchorMin = new Vector2(0f, 1f);
+            _guidanceBannerRt.anchorMax = new Vector2(0f, 1f);
+            _guidanceBannerRt.pivot = new Vector2(0f, 1f);
+            _guidanceBannerRt.anchoredPosition = new Vector2(12f, -64f);
+            _guidanceBannerRt.sizeDelta = new Vector2(580f, 30f);
+            _guidanceText = CreateText(_guidanceBanner.transform, "Text", "", 12, new Color(1f, 0.93f, 0.70f), 564, 24);
+            _guidanceText.alignment = TextAnchor.MiddleLeft;
+            _guidanceBanner.SetActive(false);
         }
 
         private void BuildToastBanner()
@@ -1241,6 +1265,17 @@ namespace EbiHakoniwa.Presentation
                 string clr = _sim.IsStageCleared ? "★クリア済" : $"目標{_sim.Shrimp.Count}/{_sim.CurrentStage.clearTargetPopulation}";
                 _taskbarMiniText.text = $"水郷 | { _sim.Shrimp.Count }体(満足{_sim.AverageSatisfaction:F0}%) | 木:{_sim.GetTotalStock("lumber")} | {clr} ({speedLabel})";
             }
+
+            if (_guidanceBanner != null && _guidanceText != null)
+            {
+                bool isTaskbarMode = _taskbar != null && _taskbar.IsTaskbarMode;
+                string hint = _sim.GetColonyGuidanceHint();
+                bool show = !isTaskbarMode && !string.IsNullOrEmpty(hint);
+                if (_guidanceBanner.activeSelf != show)
+                    _guidanceBanner.SetActive(show);
+                if (show)
+                    _guidanceText.text = hint;
+            }
         }
 
         private void RefreshBuildConfirmLabel()
@@ -1266,11 +1301,21 @@ namespace EbiHakoniwa.Presentation
                     string spName = _sim.Config.Species.TryGetValue(s.SpeciesId, out var sp) ? sp.name : s.SpeciesId;
                     _inspectorTitle.text = $"{s.Name} ({spName}・{s.GetPersonalityLabel()})";
                     string carry = s.IsCarrying ? $"{_sim.Config.GetResourceName(s.CarriedResourceId)} x{s.CarriedAmount}" : "なし";
+                    string memLine = "";
+                    if (s.Memories != null && s.Memories.Count > 0)
+                    {
+                        int start = Mathf.Max(0, s.Memories.Count - 2);
+                        var recent = new List<string>();
+                        for (int mi = start; mi < s.Memories.Count; mi++)
+                            recent.Add(s.Memories[mi]);
+                        memLine = $"\n思い出: {string.Join(" / ", recent)}";
+                    }
                     _inspectorBody.text =
+                        $"性格特性: {s.GetPersonalityEffectSummary()}\n" +
                         $"状態: {s.StatusText}\n" +
                         $"担当: {JobToJapanese(s.AssignedJob)} / 熟練: {s.WorkSkill:F2} / 食: {s.GetMealQualityLabel()}\n" +
                         $"所持品: {carry}\n" +
-                        $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%";
+                        $"体力:{s.Stamina:F0}% 満足:{s.Satisfaction:F0}% 空腹:{s.Hunger:F0}% 疲労:{s.Fatigue:F0}%{memLine}";
                     CreateButton(_inspectorActions, "担当変更", new Color(0.32f, 0.46f, 0.56f), 90, () =>
                     {
                         s.AssignedJob = (JobType)(((int)s.AssignedJob + 1) % 6);

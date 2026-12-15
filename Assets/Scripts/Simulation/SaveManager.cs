@@ -76,6 +76,7 @@ namespace EbiHakoniwa.Simulation
         public int currentLayer;
         public float happiness;
         public float workSkill;
+        public List<string> memories = new List<string>();
     }
 
     public enum SaveLoadStatus
@@ -296,6 +297,23 @@ namespace EbiHakoniwa.Simulation
                 {
                     status = SaveLoadStatus.FailedUnsupportedVersion;
                     message = $"未対応のセーブバージョンです (v{data.schemaVersion})";
+                    return false;
+                }
+
+                // Semantic playability validation: reject unplayable empty saves so .bak / quarantine protects the player
+                bool hasFactory = false;
+                for (int i = 0; i < data.buildings.Count; i++)
+                {
+                    if (data.buildings[i] != null && data.buildings[i].defId == "factory")
+                    {
+                        hasFactory = true;
+                        break;
+                    }
+                }
+                if (data.shrimp.Count == 0 || data.buildings.Count == 0 || !hasFactory || data.mapWidth < 0 || data.mapHeight < 0)
+                {
+                    status = SaveLoadStatus.FailedCorrupt;
+                    message = "セーブデータに住民または生産工場が含まれていないため破損として扱いました。";
                     return false;
                 }
 
