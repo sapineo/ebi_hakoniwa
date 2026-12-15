@@ -2053,6 +2053,90 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(0, sim.ImmobilizedCount);
         }
 
+        [TestCase(3540, "59分")]
+        [TestCase(3600, "1時間")]
+        [TestCase(3900, "1時間5分")]
+        [TestCase(86400, "24時間")]
+        public void Village_AbsenceUsesHours(int seconds, string label)
+        {
+            Assert.AreEqual(label, SimulationEngine.FormatAbsence(seconds));
+        }
+
+        [Test]
+        public void Village_InviteIsAtomicAndHonorsServices()
+        {
+            var sim = new SimulationEngine(_config, useStagePace: true);
+            sim.SetPopulationForBenchmark(10);
+            sim.AddToAnyWarehouse("sea_salt", 6);
+            sim.AddToAnyWarehouse("wild_herb", 6);
+            Assert.IsFalse(sim.TryInvite("ebifly", out _));
+            Assert.AreEqual(0, sim.SettlementSeconds);
+            Assert.AreEqual(6, sim.GetTotalStock("sea_salt"));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("house", 24, 24, BuildingState.Active));
+            Assert.IsFalse(sim.TryInvite("unknown", out _));
+            Assert.AreEqual(0, sim.SettlementSeconds);
+            Assert.AreEqual(6, sim.GetTotalStock("wild_herb"));
+            Assert.IsTrue(sim.TryInvite("ebifly", out var reason), reason);
+            Assert.AreEqual(11, sim.GetCurrentSoftPopCap());
+            Assert.AreEqual(1, sim.Factory.Queue.Count);
+            Assert.AreEqual(4, sim.GetTotalStock("sea_salt"));
+            Assert.AreEqual(4, sim.GetTotalStock("wild_herb"));
+            var loaded = new SimulationEngine(_config, useStagePace: true);
+            loaded.RestoreFromSaveData(sim.CaptureSaveData());
+            Assert.AreEqual(11, loaded.GetCurrentSoftPopCap());
+            loaded.SetPopulationForBenchmark(11);
+            Assert.IsFalse(loaded.TryInvite("ebifly", out reason));
+            StringAssert.Contains("食堂", reason);
+            Assert.AreEqual(4, loaded.GetTotalStock("sea_salt"));
+        }
+
+        [TestCase(WaterwayLayer.Underground, true, true)]
+        [TestCase(WaterwayLayer.Underground, false, false)]
+        [TestCase(WaterwayLayer.Elevated, false, true)]
+        public void Village_RoutesPreferFasterBypass(WaterwayLayer layer, bool cargo, bool detour)
+        {
+            var sim = new SimulationEngine(_config);
+            var path = new List<Vector2Int>();
+            for (int x = 20; x <= 36; x++)
+            {
+                sim.Map.SetTerrain(x, 17, TerrainType.Grass);
+                sim.Map.SetTerrain(x, 18, TerrainType.Grass);
+                sim.Map.SetWaterway(x, 17, layer, true);
+                sim.Map.SetWaterway(x, 18, WaterwayLayer.Surface, true);
+            }
+            Assert.IsTrue(sim.Pathfinder.FindPath(new Vector2Int(20, 18), new Vector2Int(36, 18), path, carrying: cargo));
+            Assert.AreEqual(detour, path.Contains(new Vector2Int(28, 17)));
+        }
+
+        [Test]
+        public void Village_GateFlowInvalidatesCachedRoute()
+        {
+            var sim = new SimulationEngine(_config);
+            var path = new List<Vector2Int>();
+            var start = new Vector2Int(20, 18);
+            var end = new Vector2Int(26, 18);
+            for (int x = 20; x <= 26; x++)
+            {
+                sim.Map.SetTerrain(x, 17, TerrainType.Grass);
+                sim.Map.SetTerrain(x, 18, TerrainType.Grass);
+                sim.Map.SetWaterway(x, 17, WaterwayLayer.Elevated, true);
+                sim.Map.SetWaterway(x, 18, WaterwayLayer.Surface, true);
+            }
+            Assert.IsTrue(sim.Pathfinder.FindPath(start, end, path));
+            Assert.AreEqual(7, path.Count);
+            for (int x = 20; x < 26; x++)
+            {
+                sim.Map.Waterways.SetGate(x, 17, WaterwayLayer.Elevated, true);
+                sim.Map.Waterways.SetFlowDirection(x, 17, 1, 0, WaterwayLayer.Elevated);
+            }
+            Assert.IsTrue(sim.Pathfinder.FindPath(start, end, path));
+            Assert.Contains(new Vector2Int(23, 17), path);
+            for (int x = 20; x < 26; x++)
+                sim.Map.Waterways.SetFlowDirection(x, 17, -1, 0, WaterwayLayer.Elevated);
+            Assert.IsTrue(sim.Pathfinder.FindPath(start, end, path));
+            Assert.AreEqual(7, path.Count);
+        }
+
         [Test]
         public void OfflineMacro_SettlesReservedAndCarriedMaterialsOnce()
         {

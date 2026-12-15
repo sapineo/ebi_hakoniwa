@@ -26,6 +26,17 @@ namespace EbiHakoniwa.Simulation
     {
         public const int LayerCount = 3; // 0: Underground(-1), 1: Surface(0), 2: Elevated(+1)
 
+        public int RoutingVersion { get; private set; }
+        private int _gateCount;
+        private int _elevatedCount;
+        private int _freightCount;
+
+        public int MinimumStepCost(bool carrying)
+        {
+            int cost = carrying && _freightCount > 0 ? 3 : _elevatedCount > 0 ? 4 : 5;
+            return _gateCount > 0 ? cost - 1 : cost;
+        }
+
         public readonly int Width;
         public readonly int Height;
 
@@ -71,6 +82,13 @@ namespace EbiHakoniwa.Simulation
             int li = LayerToIndex(layer);
             int idx = y * Width + x;
             bool wasActive = _cells[li, idx].HasWaterway;
+            if (wasActive != active)
+            {
+                RoutingVersion++;
+                if (layer == WaterwayLayer.Elevated) _elevatedCount += active ? 1 : -1;
+                if (layer == WaterwayLayer.Underground) _freightCount += active ? 1 : -1;
+                if (!active && _cells[li, idx].HasGate) _gateCount--;
+            }
             _cells[li, idx].HasWaterway = active;
             _cells[li, idx].IsRampUp = active && isRampUp;
             _cells[li, idx].IsRampDown = active && isRampDown;
@@ -97,7 +115,12 @@ namespace EbiHakoniwa.Simulation
 
         public void SetGate(int x, int y, WaterwayLayer layer, bool enabled)
         {
-            if (HasWaterway(x, y, layer)) _cells[LayerToIndex(layer), y * Width + x].HasGate = enabled;
+            if (!HasWaterway(x, y, layer)) return;
+            ref var cell = ref _cells[LayerToIndex(layer), y * Width + x];
+            if (cell.HasGate == enabled) return;
+            cell.HasGate = enabled;
+            _gateCount += enabled ? 1 : -1;
+            RoutingVersion++;
         }
 
         public void SetFlowDirection(int x, int y, sbyte dx, sbyte dy, WaterwayLayer layer = WaterwayLayer.Surface)
@@ -106,6 +129,8 @@ namespace EbiHakoniwa.Simulation
             int li = LayerToIndex(layer);
             int idx = y * Width + x;
             if (!_cells[li, idx].HasWaterway) return;
+            if (_cells[li, idx].HasGate && (_cells[li, idx].FlowDirX != dx || _cells[li, idx].FlowDirY != dy))
+                RoutingVersion++;
             _cells[li, idx].FlowDirX = dx;
             _cells[li, idx].FlowDirY = dy;
         }

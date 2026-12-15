@@ -29,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常61件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 通常70件＋長期2件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -59,9 +59,12 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（通常61件＋長期2件）
+### EditMode 自動テスト（通常70件＋長期2件）
 
 通常プレイでは `GameBootstrap` から `useStagePace: true` を渡す。`stages.json` の `standard_30day` は `VillageProgress.cs` の成長曲線を使う。短時間の回帰テストと撮影は従来ペースで、設定名は `fast_verify`。通常実行で長期2件は明示実行専用として除外される。
+
+- 手動の特別招致は `SimulationEngine.TryInvite` で定住進捗と生産予約をまとめて処理する。自動管理からは呼ばない。費用・生活施設・保存復元は `Village_InviteIsAtomicAndHonorsServices` で検証する。
+- 水路の変更は `WaterwayNetwork` のメソッドを通す。水門の順流を変えると `RoutingVersion` が更新され、次の探索で経路キャッシュが破棄される。
 
 長期検証は下のコマンドの `-runTests` の後に `-testFilter Village_StandardMonth` または `-testFilter Village_ManagedCoast` を加えて別々に実行する。各テストの上限は600秒。1回の不在補正は引き続き24時間まで。
 

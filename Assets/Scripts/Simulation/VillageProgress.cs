@@ -36,9 +36,11 @@ namespace EbiHakoniwa.Simulation
             return 100;
         }
 
-        public int SettlementCapacity(out string reason)
+        public int SettlementCapacity(out string reason) =>
+            CheckServices(GrowthTarget(SettlementSeconds), out reason);
+
+        private int CheckServices(int limit, out string reason)
         {
-            int limit = GrowthTarget(SettlementSeconds);
             reason = "次の定住枠を準備中";
             if (limit > 12 && (!HasActiveBuilding("waterworks") || !HasActiveBuilding("dining")))
             {
@@ -62,6 +64,42 @@ namespace EbiHakoniwa.Simulation
             }
             if (limit == 100) reason = "百えびの村。水質と満足度を維持しよう";
             return limit;
+        }
+
+        public const int InvitationCost = 2;
+
+        public bool TryInvite(string speciesId, out string reason)
+        {
+            int occupied = Shrimp.Count + Factory.Queue.Count;
+            if (!StandardGrowth || occupied >= Residents[Residents.Length - 1])
+            {
+                reason = "特別招致の対象外です";
+                return false;
+            }
+            if (occupied < SettlementCapacity(out reason))
+            {
+                reason = "空き枠があります。通常の生産指示を使えます";
+                return false;
+            }
+            if (CheckServices(occupied + 1, out reason) <= occupied) return false;
+            if (GetTotalStock("sea_salt") < InvitationCost || GetTotalStock("wild_herb") < InvitationCost)
+            {
+                reason = $"特別招致には海塩と薬草が各{InvitationCost}個必要です";
+                return false;
+            }
+
+            // Reserve the new place and the requested species in the same operation.
+            double previous = SettlementSeconds;
+            SettlementSeconds = Math.Max(previous, TimeForPopulation(occupied + 1) + 0.001);
+            if (!Factory.TryEnqueueShrimpAutoFactory(this, speciesId, out reason))
+            {
+                SettlementSeconds = previous;
+                return false;
+            }
+            ConsumeFromColonyStock("sea_salt", InvitationCost);
+            ConsumeFromColonyStock("wild_herb", InvitationCost);
+            AddEventLog($"特別招致で定住枠が{occupied + 1}体に増えました");
+            return true;
         }
 
         private double SettlementRate()
@@ -115,11 +153,18 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
+        public static string FormatAbsence(double seconds)
+        {
+            int minutes = (int)Math.Round(seconds / 60, MidpointRounding.AwayFromZero);
+            if (minutes < 60) return $"{minutes}分";
+            return minutes % 60 == 0 ? $"{minutes / 60}時間" : $"{minutes / 60}時間{minutes % 60}分";
+        }
+
         private void PublishNews(OfflineProgressSession session)
         {
             var summary = LastOfflineSummary;
             var text = new StringBuilder();
-            text.AppendLine($"留守の間の{summary.SimulatedSeconds / 60:F0}分　誕生 {summary.ShrimpBorn}体　完成 {summary.BuildingsCompleted}棟　地上水路 ＋{summary.WaterwaysBuilt}");
+            text.AppendLine($"留守の間の{FormatAbsence(summary.SimulatedSeconds)}　誕生 {summary.ShrimpBorn}体　完成 {summary.BuildingsCompleted}棟　地上水路 ＋{summary.WaterwaysBuilt}");
             text.AppendLine($"仲良しペア ＋{Math.Max(0, CountCloseFriendPairs() - session.BeforeFriends)}組　知恵ぶくろ ＋{Ecosystem.DiscoveredCodex.Count - session.BeforeDiscoveries}件");
             int trips = Expeditions.CompletedExpeditionsCount - session.BeforeTrips;
             if (trips > 0 && Expeditions.History.Count > 0)

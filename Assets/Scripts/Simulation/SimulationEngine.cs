@@ -904,7 +904,7 @@ namespace EbiHakoniwa.Simulation
 
             if (s.Simulated >= 60f) PublishNews(s);
             if (s.Simulated >= 60f && (bornDelta > 0 || bldgDelta > 0 || wwDelta > 0))
-                AddEventLog($"不在復帰 ({Mathf.RoundToInt((float)s.Simulated / 60f)}分): 誕生+{bornDelta}, 建物+{bldgDelta}, 水路+{wwDelta}");
+                AddEventLog($"不在復帰 ({FormatAbsence(s.Simulated)}): 誕生+{bornDelta}, 建物+{bldgDelta}, 水路+{wwDelta}");
         }
 
         public int ApplyOfflineProgress(double elapsedRealSeconds)

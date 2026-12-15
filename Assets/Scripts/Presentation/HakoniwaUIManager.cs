@@ -260,7 +260,10 @@ namespace EbiHakoniwa.Presentation
                 if (_inspectorPanel != null && _inspectorPanel.activeSelf)
                     RefreshInspector();
                 if (_factoryModal != null && _factoryModal.activeSelf)
-                    RefreshFactoryQueue();
+                {
+                    if (_showInvitations != OfferInvitation) RefreshFactoryContent();
+                    else RefreshFactoryQueue();
+                }
                 if (_resourceModal != null && _resourceModal.activeSelf)
                     RefreshResourceDetail();
                 if (_automationModal != null && _automationModal.activeSelf)
@@ -422,6 +425,9 @@ namespace EbiHakoniwa.Presentation
                 _guidanceBannerRt.anchoredPosition = new Vector2(12f, isPortrait ? -102f : -64f);
                 _guidanceBannerRt.sizeDelta = isPortrait ? new Vector2(460f, 36f) : new Vector2(580f, 30f);
             }
+
+            if (_toastText != null)
+                ((RectTransform)_toastText.transform.parent).anchoredPosition = new Vector2(0f, isPortrait ? -144f : -100f);
 
             if (_bottomBarRt != null)
             {
@@ -658,6 +664,7 @@ namespace EbiHakoniwa.Presentation
             });
             CreateButton(_waterwayBar.transform, "水門", new Color(0.55f, 0.41f, 0.24f), 52, () =>
             {
+                if (!_sim.IsStageCleared) { ShowToast("ステージクリアで水門が解放されます"); return; }
                 _gateMode = !_gateMode;
                 RefreshWaterwayBarLabel();
             });
@@ -1291,9 +1298,15 @@ namespace EbiHakoniwa.Presentation
             return row;
         }
 
+        private bool _showInvitations;
+        private bool OfferInvitation => _sim.StandardGrowth &&
+            _sim.Shrimp.Count + _sim.Factory.Queue.Count >= _sim.GetCurrentSoftPopCap() &&
+            _sim.Shrimp.Count + _sim.Factory.Queue.Count < 100;
+
         private void RefreshFactoryContent()
         {
             if (_factoryContent == null) return;
+            bool invite = _showInvitations = OfferInvitation;
             for (int i = _factoryContent.childCount - 1; i >= 0; i--)
                 Destroy(_factoryContent.GetChild(i).gameObject);
 
@@ -1343,21 +1356,26 @@ namespace EbiHakoniwa.Presentation
                 hlg.childControlWidth = false;
                 hlg.childControlHeight = true;
 
-                var info = CreateText(row.transform, "Info", $"{spName} ({recipe.productionTimeSec:F0}秒)\n{ingStr}", 13, Color.white, 430);
+                var info = CreateText(row.transform, "Info", $"{spName} ({recipe.productionTimeSec:F0}秒)\n{ingStr}", 13, Color.white, invite ? 366 : 430);
                 string targetSpecies = recipe.speciesId;
                 bool hasFactory = factory != null;
-                CreateButton(row.transform, "生産指示", canAfford && hasFactory ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), 110, () =>
+                if (invite) canAfford &= _sim.GetTotalStock("sea_salt") >= SimulationEngine.InvitationCost &&
+                    _sim.GetTotalStock("wild_herb") >= SimulationEngine.InvitationCost;
+                string action = invite ? $"特別招致 ＋1枠\n海塩・薬草 各{SimulationEngine.InvitationCost}個" : "生産指示";
+                CreateButton(row.transform, action, canAfford && hasFactory ? new Color(0.24f, 0.60f, 0.38f) : new Color(0.45f, 0.34f, 0.34f), invite ? 176 : 110, () =>
                 {
-                    if (_sim.Factory.TryEnqueueShrimpAutoFactory(_sim, targetSpecies, out string reason))
+                    string reason;
+                    if (invite ? _sim.TryInvite(targetSpecies, out reason) :
+                        _sim.Factory.TryEnqueueShrimpAutoFactory(_sim, targetSpecies, out reason))
                     {
                         ShowToast($"{spName}の生産を予約しました！");
                         RefreshFactoryContent();
-                        RefreshFactoryQueue();
                         RefreshTopBar();
                     }
                     else
                     {
                         ShowToast(reason);
+                        RefreshFactoryContent();
                     }
                 });
             }
@@ -1682,7 +1700,7 @@ namespace EbiHakoniwa.Presentation
             rt.anchorMin = new Vector2(0.5f, 1f);
             rt.anchorMax = new Vector2(0.5f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.anchoredPosition = new Vector2(0f, -76f);
+            rt.anchoredPosition = new Vector2(0f, -100f);
             rt.sizeDelta = new Vector2(540f, 38f);
             _toastText = CreateText(toastPanel.transform, "Text", "", 14, new Color(1f, 0.96f, 0.72f), 520, 32);
             toastPanel.SetActive(false);

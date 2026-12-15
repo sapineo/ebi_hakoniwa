@@ -53,6 +53,16 @@ namespace EbiHakoniwa.Simulation
         private readonly int[] _regions;
         private readonly int[] _floodQueue;
         private int _regionVersion = -1;
+        private int _routingVersion = -1;
+
+        private void RefreshRouting()
+        {
+            if (_routingVersion == _map.Waterways.RoutingVersion) return;
+            _routingVersion = _map.Waterways.RoutingVersion;
+            _regionVersion = -1;
+            _cache.Clear();
+            _cacheOrder.Clear();
+        }
 
         public Pathfinder(WorldMap map)
         {
@@ -76,6 +86,7 @@ namespace EbiHakoniwa.Simulation
         // Label walkable components once per map revision, without spending A* searches on sealed entrances.
         private void RefreshRegions()
         {
+            RefreshRouting();
             if (_regionVersion == _map.MapVersion) return;
             _regionVersion = _map.MapVersion;
             int w = _map.Width;
@@ -188,6 +199,7 @@ namespace EbiHakoniwa.Simulation
             int w = _map.Width;
             int startIdx = start.y * w + start.x;
             int goalIdx = goal.y * w + goal.x;
+            RefreshRouting();
             var key = new CacheKey { StartIdx = carrying ? ~startIdx : startIdx, GoalIdx = goalIdx, MapVersion = _map.MapVersion };
 
             if (_cache.TryGetValue(key, out var cached))
@@ -216,12 +228,11 @@ namespace EbiHakoniwa.Simulation
             _gScore[startIdx] = 0;
             _cameFrom[startIdx] = -1;
             _openStamp[startIdx] = _searchStamp;
-            HeapPush(startIdx, Heuristic(start.x, start.y, goal.x, goal.y));
+            // The heuristic must not overestimate travel along the fastest available lane.
+            int minimum = _map.Waterways.MinimumStepCost(carrying);
+            HeapPush(startIdx, Heuristic(start.x, start.y, goal.x, goal.y) * minimum);
 
-            int iterations = 0;
-            const int maxIterations = 2500;
-
-            while (_heap.Count > 0 && iterations++ < maxIterations)
+            while (_heap.Count > 0)
             {
                 int current = HeapPop();
                 if (current == goalIdx)
@@ -256,8 +267,12 @@ namespace EbiHakoniwa.Simulation
                     if (_map.Waterways.HasWaterway(nx, ny, layer))
                     {
                         int occ = _map.Waterways.GetOccupancy(nx, ny, layer);
-                        int cap = _map.Waterways.GetCell(nx, ny, layer).HasGate ? 4 : 2;
-                        stepCost = occ <= cap ? 5 : 5 + (occ - cap) * 9;
+                        var cell = _map.Waterways.GetCell(nx, ny, layer);
+                        int cap = cell.HasGate ? 4 : 2;
+                        stepCost = layer == WaterwayLayer.Underground ? 3 : layer == WaterwayLayer.Elevated ? 4 : 5;
+                        var from = _map.Waterways.GetCell(cx, cy, _map.Waterways.TravelLayer(cx, cy, carrying));
+                        if (from.HasGate && from.FlowDirX == nx - cx && from.FlowDirY == ny - cy) stepCost--;
+                        stepCost += Math.Max(0, occ - cap) * 9;
                     }
                     else
                     {
@@ -270,7 +285,7 @@ namespace EbiHakoniwa.Simulation
                         _cameFrom[nIdx] = current;
                         _gScore[nIdx] = tentativeG;
                         _openStamp[nIdx] = _searchStamp;
-                        int f = tentativeG + Heuristic(nx, ny, goal.x, goal.y);
+                        int f = tentativeG + Heuristic(nx, ny, goal.x, goal.y) * minimum;
                         HeapPush(nIdx, f);
                     }
                 }
@@ -289,7 +304,7 @@ namespace EbiHakoniwa.Simulation
         {
             outPath.Clear();
             var tmp = new List<Vector2Int>(32);
-            if (!FindPath(new Vector2Int(start.x, start.y), new Vector2Int(goal.x, goal.y), tmp))
+            if (!FindPath(new Vector2Int(start.x, start.y), new Vector2Int(goal.x, goal.y), tmp, carrying: start.z < 0 || goal.z < 0))
                 return false;
 
             for (int i = 0; i < tmp.Count; i++)
@@ -299,7 +314,7 @@ namespace EbiHakoniwa.Simulation
 
         private static int Heuristic(int x0, int y0, int x1, int y1)
         {
-            return (Math.Abs(x0 - x1) + Math.Abs(y0 - y1)) * 5;
+            return Math.Abs(x0 - x1) + Math.Abs(y0 - y1);
         }
 
         private void ReconstructPath(int goalIdx, int width, List<Vector2Int> outPath)
