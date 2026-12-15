@@ -1055,6 +1055,7 @@ namespace EbiHakoniwa.Presentation
         {
             if (_sim == null || _expeditionSummaryText == null || _expeditionContent == null) return;
 
+            _sim.WaterFlow.RefreshTopologyIfNeeded(_sim);
             int expCount = _sim.Expeditions.ActiveExpeditions.Count;
             int histCount = _sim.Expeditions.History.Count;
             int stamp = (expCount * 1009) ^ (histCount * 97) ^ (_sim.WaterFlow.ConnectedEdges.Count * 13);
@@ -1815,7 +1816,7 @@ namespace EbiHakoniwa.Presentation
                     {
                         CreateButton(_inspectorActions, b.IsEnabled ? "停止" : "再開", new Color(0.45f, 0.40f, 0.32f), 70, () =>
                         {
-                            b.IsEnabled = !b.IsEnabled;
+                            _sim.SetBuildingEnabled(b, !b.IsEnabled);
                             RefreshInspector();
                         });
                     }

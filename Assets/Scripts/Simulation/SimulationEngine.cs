@@ -65,6 +65,10 @@ namespace EbiHakoniwa.Simulation
         public float ClearedAtSimSeconds { get; private set; }
         public int WaterwayVersion { get; private set; } = 1;
         public int BuildingLayoutVersion { get; private set; } = 1;
+        private int _indexVersion = -1;
+        private readonly Dictionary<string, int> _activeCounts = new Dictionary<string, int>();
+        private readonly List<BuildingInstance> _activeWarehouses = new List<BuildingInstance>();
+        private int _decorCount;
         public OfflineProgressSummary LastOfflineSummary { get; private set; }
         public readonly HashSet<string> ClaimedColonyMilestones = new HashSet<string>();
         private bool _hasActiveWasteInfra;
@@ -249,6 +253,7 @@ namespace EbiHakoniwa.Simulation
             Buildings.Add(b);
             _buildingById[b.InstanceId] = b;
             Map.SetBuildingFootprint(gx, gy, def.width, def.height, b.InstanceId);
+            BuildingLayoutVersion++;
             return b;
         }
 
@@ -267,7 +272,6 @@ namespace EbiHakoniwa.Simulation
             }
 
             created = PlaceBuildingImmediate(defId, gx, gy, BuildingState.Planned);
-            if (created != null) BuildingLayoutVersion++;
             error = string.Empty;
             return created != null;
         }
@@ -511,20 +515,30 @@ namespace EbiHakoniwa.Simulation
             return pairs;
         }
 
+        // Workers query these aggregates repeatedly. Stock itself changes during a tick, so only index warehouses.
+        private void RefreshBuildingIndex()
+        {
+            if (_indexVersion == BuildingLayoutVersion) return;
+            _activeCounts.Clear();
+            _activeWarehouses.Clear();
+            _decorCount = 0;
+            foreach (var b in Buildings)
+            {
+                if (b.State != BuildingState.Active) continue;
+                if (b.DefId == "warehouse") _activeWarehouses.Add(b);
+                if (!b.IsEnabled) continue;
+                _activeCounts.TryGetValue(b.DefId, out int count);
+                _activeCounts[b.DefId] = count + 1;
+                if (Config.Buildings.TryGetValue(b.DefId, out var def) && def.category == "decor")
+                    _decorCount++;
+            }
+            _indexVersion = BuildingLayoutVersion;
+        }
+
         public int CountActiveDecorations()
         {
-            int count = 0;
-            for (int i = 0; i < Buildings.Count; i++)
-            {
-                var b = Buildings[i];
-                if (b.State == BuildingState.Active &&
-                    Config.Buildings.TryGetValue(b.DefId, out var def) &&
-                    def.category == "decor")
-                {
-                    count++;
-                }
-            }
-            return count;
+            RefreshBuildingIndex();
+            return _decorCount;
         }
 
         public string GetNextColonyGoalSummary()
@@ -898,7 +912,9 @@ namespace EbiHakoniwa.Simulation
                         int need = cost.amount - b.GetDelivered(cost.resourceId);
                         if (need > 0)
                         {
-                            int took = ConsumeFromColonyStock(cost.resourceId, need);
+                            // Do not charge twice for materials reserved or carried across the sampling boundary.
+                            int pending = IncomingAmount(b.InstanceId, cost.resourceId);
+                            int took = ConsumeFromColonyStock(cost.resourceId, Math.Max(0, need - pending));
                             if (took > 0)
                             {
                                 b.AddDelivered(cost.resourceId, took);
@@ -916,11 +932,7 @@ namespace EbiHakoniwa.Simulation
                     b.BuildProgress += buildWorkPower;
                     if (b.BuildProgress >= b.BuildTimeSec)
                     {
-                        b.BuildProgress = b.BuildTimeSec;
-                        b.State = BuildingState.Active;
-                        b.CompletedAtSimTime = TotalSimSeconds;
-                        if (b.DefId == "house") AssignHomelessShrimp();
-                        AddEventLog($"{def.name}が完成しました");
+                        CompleteBuilding(b, def);
                     }
                 }
             }
@@ -1089,13 +1101,10 @@ namespace EbiHakoniwa.Simulation
 
         public int GetTotalStock(string resourceId)
         {
+            RefreshBuildingIndex();
             int total = 0;
-            for (int i = 0; i < Buildings.Count; i++)
-            {
-                var b = Buildings[i];
-                if (b.State == BuildingState.Active && b.DefId == "warehouse")
-                    total += b.GetStored(resourceId);
-            }
+            foreach (var b in _activeWarehouses)
+                total += b.GetStored(resourceId);
             return total;
         }
 
@@ -1195,13 +1204,7 @@ namespace EbiHakoniwa.Simulation
             }
         }
 
-        private bool HasActiveBuilding(string defId)
-        {
-            for (int i = 0; i < Buildings.Count; i++)
-                if (Buildings[i].DefId == defId && Buildings[i].State == BuildingState.Active)
-                    return true;
-            return false;
-        }
+        private bool HasActiveBuilding(string defId) => CountActiveBuildingsByDef(defId) > 0;
 
         private void RecordFlow(string resourceId, int gathered, int processed, int consumed)
         {
@@ -1380,10 +1383,8 @@ namespace EbiHakoniwa.Simulation
 
         private int CountActiveBuildingsByDef(string defId)
         {
-            int c = 0;
-            for (int i = 0; i < Buildings.Count; i++)
-                if (Buildings[i].DefId == defId && Buildings[i].State == BuildingState.Active) c++;
-            return c;
+            RefreshBuildingIndex();
+            return _activeCounts.TryGetValue(defId, out int count) ? count : 0;
         }
 
         private void ImmobilizeShrimp(ShrimpAgent s)
@@ -2116,6 +2117,10 @@ namespace EbiHakoniwa.Simulation
                 s.AddMilestoneMemory(Day, "first_job", $"初めての仕事（{workSummary}）をやり遂げた");
         }
 
+        private bool CanAccessBuilding(Vector2 from, BuildingInstance b) =>
+            Pathfinder.FindNearestWalkableAroundFootprint(b.GridX, b.GridY, b.Width, b.Height,
+                Vector2Int.RoundToInt(from)).HasValue;
+
         private bool TryStartPathToBuilding(ShrimpAgent s, BuildingInstance b, ShrimpActivityState nextState, string status)
         {
             Vector2Int start = new Vector2Int(Mathf.RoundToInt(s.GridPos.x), Mathf.RoundToInt(s.GridPos.y));
@@ -2141,7 +2146,7 @@ namespace EbiHakoniwa.Simulation
                 if (defId != null && b.DefId != defId) continue;
                 if (predicate != null && !predicate(b)) continue;
                 float d = (b.FootprintCenterGrid - fromPos).sqrMagnitude;
-                if (d < bestDist)
+                if (d < bestDist && CanAccessBuilding(fromPos, b))
                 {
                     bestDist = d;
                     best = b;
@@ -2313,6 +2318,22 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        // Count both legs of a delivery. A pickup reserves stock at the source, not at the destination.
+        private int IncomingAmount(int destination, string resource)
+        {
+            int total = 0;
+            foreach (var sh in Shrimp)
+            {
+                if (sh.ActivityState == ShrimpActivityState.MovingToPickup &&
+                    sh.PendingAmount == destination && sh.PendingResourceId == resource)
+                    total += Reservations.GetShrimpStockReservation(sh.TargetBuildingId, resource, sh.Id);
+                else if (sh.ActivityState == ShrimpActivityState.MovingToDeliver &&
+                         sh.TargetBuildingId == destination && sh.CarriedResourceId == resource)
+                    total += sh.CarriedAmount;
+            }
+            return total;
+        }
+
         private bool TryDispatchConstruction(ShrimpAgent s)
         {
             for (int i = 0; i < Buildings.Count; i++)
@@ -2322,10 +2343,13 @@ namespace EbiHakoniwa.Simulation
                     continue;
                 if (!Config.Buildings.TryGetValue(b.DefId, out var def)) continue;
 
+                if (!CanAccessBuilding(s.GridPos, b)) continue;
                 var needed = b.GetNextNeededConstructionMaterial(def);
                 if (needed != null)
                 {
-                    int amount = Math.Min(GetCarryCapacity(s), needed.amount);
+                    int remaining = needed.amount - IncomingAmount(b.InstanceId, needed.resourceId);
+                    if (remaining <= 0) continue;
+                    int amount = Math.Min(GetCarryCapacity(s), remaining);
                     var wh = FindNearestActiveBuilding(
                         s.GridPos,
                         "warehouse",
@@ -2463,6 +2487,23 @@ namespace EbiHakoniwa.Simulation
             ResetToIdle(s, "資材を搬入完了");
         }
 
+        public void SetBuildingEnabled(BuildingInstance building, bool enabled)
+        {
+            if (building.IsEnabled == enabled) return;
+            building.IsEnabled = enabled;
+            BuildingLayoutVersion++;
+        }
+
+        private void CompleteBuilding(BuildingInstance b, BuildingDef def)
+        {
+            b.BuildProgress = b.BuildTimeSec;
+            b.State = BuildingState.Active;
+            b.CompletedAtSimTime = TotalSimSeconds;
+            BuildingLayoutVersion++;
+            if (b.DefId == "house") AssignHomelessShrimp();
+            AddEventLog($"{def.name}が完成しました");
+        }
+
         private void TickBuildingWork(ShrimpAgent s, float dt)
         {
             var b = GetBuilding(s.TargetBuildingId);
@@ -2482,12 +2523,7 @@ namespace EbiHakoniwa.Simulation
             b.BuildProgress += dt * mult;
             if (b.BuildProgress >= b.BuildTimeSec)
             {
-                b.BuildProgress = b.BuildTimeSec;
-                b.State = BuildingState.Active;
-                b.CompletedAtSimTime = TotalSimSeconds;
-                if (b.DefId == "house")
-                    AssignHomelessShrimp();
-                AddEventLog($"{def.name}が完成しました");
+                CompleteBuilding(b, def);
                 s.AddMemory(Day, $"{def.name}を建てた");
                 RecordFirstJobMilestone(s, $"{def.name}の建築");
                 s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.02f);
@@ -2500,6 +2536,7 @@ namespace EbiHakoniwa.Simulation
             BuildingInstance bestB = null;
             BuildingDef bestDef = null;
             BuildingInstance bestWh = null;
+            int bestNeed = 0;
             float bestRatio = float.MaxValue;
 
             for (int i = 0; i < Buildings.Count; i++)
@@ -2516,8 +2553,10 @@ namespace EbiHakoniwa.Simulation
                     int cur = GetTotalStock(def.outputResource);
                     if (cur >= cap) continue;
                     float ratio = cur / (float)cap;
-                    if (ratio >= bestRatio) continue;
+                    if (ratio >= bestRatio || !CanAccessBuilding(s.GridPos, b)) continue;
 
+                    int need = def.inputAmount * 2 - b.InputBufferCount - IncomingAmount(b.InstanceId, def.inputResource);
+                    if (need <= 0) continue;
                     var wh = FindNearestActiveBuilding(
                         s.GridPos,
                         "warehouse",
@@ -2528,13 +2567,14 @@ namespace EbiHakoniwa.Simulation
                     bestB = b;
                     bestDef = def;
                     bestWh = wh;
+                    bestNeed = need;
                 }
             }
 
             if (bestB != null && bestWh != null && bestDef != null)
             {
                 int avail = bestWh.GetStored(bestDef.inputResource) - Reservations.GetReservedStock(bestWh.InstanceId, bestDef.inputResource);
-                int take = Math.Min(GetCarryCapacity(s), Math.Min(avail, bestDef.inputAmount * 2 - bestB.InputBufferCount));
+                int take = Math.Min(GetCarryCapacity(s), Math.Min(avail, bestNeed));
                 if (take > 0 && Reservations.TryReserveStock(bestWh.InstanceId, bestDef.inputResource, s.Id, take, bestWh.GetStored(bestDef.inputResource)))
                 {
                     s.PendingResourceId = bestDef.inputResource;
@@ -2568,7 +2608,7 @@ namespace EbiHakoniwa.Simulation
                     int cur = GetTotalStock(def.outputResource);
                     if (cur >= cap) continue;
                     float ratio = cur / (float)cap;
-                    if (ratio >= bestRatio) continue;
+                    if (ratio >= bestRatio || !CanAccessBuilding(s.GridPos, b)) continue;
 
                     if (!Reservations.HasAvailableBuildingSlot(b.InstanceId, Math.Max(1, def.maxWorkers)))
                         continue;
@@ -2876,7 +2916,7 @@ namespace EbiHakoniwa.Simulation
                 if (!string.IsNullOrEmpty(def.outputResource) && cur >= cap)
                     continue;
                 float ratio = cur / (float)Math.Max(1, cap);
-                if (ratio >= bestRatio) continue;
+                if (ratio >= bestRatio || !CanAccessBuilding(s.GridPos, b)) continue;
 
                 if (!Reservations.HasAvailableBuildingSlot(b.InstanceId, Math.Max(1, def.maxWorkers)))
                     continue;

@@ -29,7 +29,7 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 |---|---|---|
 | `Assets/Scripts/Simulation/` | 純C#シミュレーション（`EbiHakoniwa.Simulation.asmdef`） | **`MonoBehaviour` / `UnityEngine.UI` / `SpriteRenderer` 禁止** |
 | `Assets/Scripts/Presentation/` | 描画・入力・UI・Win32常駐制御 | `SimulationEngine` の公開API・イベントのみ参照 |
-| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全50件) | ロジック変更・機能追加時は必ずテスト追加＆全件合格を維持（100体負荷 `0.300ms/tick`・無改変自然成長100体合格） |
+| `Assets/Tests/EditMode/` | NUnit 自動テスト (`SimulationTests.cs` 全54件) | ロジック変更時はテストを追加し全件合格を維持。100体負荷と成長条件は [TEST_REPORT.md](TEST_REPORT.md) を参照 |
 | `Assets/Resources/Data/` | 外部JSONデータ（Android APK対応のため `Resources.Load` 使用） | 数値をC#にハードコードせずJSONへ外出し |
 | `Assets/Resources/Sprites/` | 実行時スプライト（PixelLab生成物＋仮素材） | 論理IDは `asset_manifest.json` 経由で管理 |
 | `Tools/asset_pipeline/` | Python Pillow 素材生成・PixelLab取込パイプライン | 新規仮素材は `generate_stage1_placeholders.py` 等で生成 |
@@ -59,7 +59,15 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 > **注意**: Windows PowerShell 5.1 では `&&` / `||` は使わず `;` を使用すること。Unity CLI は `Start-Process -Wait -PassThru` で終了コードを待つ。
 
-### EditMode 自動テスト（50件）
+### EditMode 自動テスト（54件）
+
+再評価時は次の条件を確認する。
+
+- `CoastalPort_OpensInEitherConstructionOrder` で港と水路の両方の建設順、切断直後の出航拒否、再接続直後の出航と帰還を検証する。施設の稼働切替には `SetBuildingEnabled` を使い、水路の接続情報を更新する。
+- `Pathfinder_SkipsSealedEntranceUntilMapChanges` と `Mama_SelectsAffordableRecipeAfterReservingMeals` で入口の到達性と食料確保後の生産選択を検証する。
+- `OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal` で通常進行の0.1秒刻み36,000回とオフライン1時間の人口を比較する。
+- `NaturalPlay_GrowsFromStarterTo100Shrimp_HealthyEcosystem` はシード1001で司令官とママを生産し、65分後に施設と水路をプレイヤー操作相当で追加する。図鑑を直接解放せず、100体到達後の通常10分とオフライン24時間も検証する。
+
 ```powershell
 $p = Start-Process -FilePath "C:\Program Files\Unity20200101\6000.3.28f1\Editor\Unity.exe" -ArgumentList "-batchmode -nographics -projectPath c:\Users\PLAYER10\Projects\Ebi_hakoniwa -runTests -testPlatform EditMode -testResults c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\editmode_results.xml -logFile c:\Users\PLAYER10\Projects\Ebi_hakoniwa\Logs\UnityEditModeTest.log" -Wait -PassThru
 $p.ExitCode
@@ -95,4 +103,4 @@ python Tools\asset_pipeline\generate_stage1_placeholders.py
    - `Assets/Resources/Sprites/` の既存 `pixellab_*` ファイルと `asset_manifest.json` の `is_pixellab_generated: true` (55件) を上書き・削除しない。
    - `C:\Users\PLAYER10\Projects\EbiEscape` は引き続き **完全 Read-Only**。
    - APIキー・トークンを Git 管理対象に絶対に含めない。
-   - コミット前には必ず `EditMode` 全テスト (`50/50`+) の合格を確認すること。
+   - コミット前には必ず `EditMode` 全テストの合格を確認すること。

@@ -119,12 +119,19 @@ namespace EbiHakoniwa.Simulation
             _purifierReachableMask = new bool[len];
         }
 
+        private bool TopologyIsCurrent(SimulationEngine sim) =>
+            sim.WaterwayVersion == _cachedWwVersion &&
+            sim.Map.MapVersion == _cachedMapVersion &&
+            sim.BuildingLayoutVersion == _cachedBldgVersion;
+
+        public void RefreshTopologyIfNeeded(SimulationEngine sim)
+        {
+            if (!TopologyIsCurrent(sim)) Evaluate(sim, false);
+        }
+
         private void RebuildStaticTopologyIfNeeded(SimulationEngine sim)
         {
-            if (sim.WaterwayVersion == _cachedWwVersion &&
-                sim.Map.MapVersion == _cachedMapVersion &&
-                sim.BuildingLayoutVersion == _cachedBldgVersion)
-                return;
+            if (TopologyIsCurrent(sim)) return;
 
             _cachedWwVersion = sim.WaterwayVersion;
             _cachedMapVersion = sim.Map.MapVersion;
@@ -162,7 +169,7 @@ namespace EbiHakoniwa.Simulation
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
                 var b = sim.Buildings[i];
-                if (b.State != BuildingState.Active) continue;
+                if (b.State != BuildingState.Active || !b.IsEnabled) continue;
 
                 bool touchesCanal = false;
                 int perimeterCount = 0;

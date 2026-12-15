@@ -168,6 +168,7 @@ namespace EbiHakoniwa.Simulation
                 error = "稼働中の「遠征港」が必要です。";
                 return false;
             }
+            sim.WaterFlow.RefreshTopologyIfNeeded(sim);
             if (!sim.WaterFlow.ConnectedEdges.Contains(direction))
             {
                 error = $"遠征港から {GetDirectionLabel(direction)} の海岸端まで水路が連続接続されていません。";

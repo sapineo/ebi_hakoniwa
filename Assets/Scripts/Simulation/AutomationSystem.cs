@@ -313,32 +313,23 @@ namespace EbiHakoniwa.Simulation
             }
 
             string targetSpecies = PickNextMamaSpecies(sim);
-            if (string.IsNullOrEmpty(targetSpecies) || !sim.Config.Recipes.TryGetValue(targetSpecies, out var rec))
+            if (string.IsNullOrEmpty(targetSpecies) || !sim.Config.Recipes.ContainsKey(targetSpecies))
                 return;
 
-            // Require surplus buffer (+4 early, scaled reserve at pop >= 40) so living residents stay fed
-            for (int i = 0; i < rec.ingredients.Count; i++)
+            if (!CanAffordWithSafety(sim, targetSpecies, out string shortage))
             {
-                var ing = rec.ingredients[i];
-                int safety = 0;
-                if (ing.resourceId == "koromo_flour")
-                    safety = sim.Shrimp.Count >= 40 ? Math.Max(30, sim.Shrimp.Count) : 4;
-                else if (ing.resourceId == "purupuru_water")
-                    safety = sim.Shrimp.Count >= 40 ? Math.Max(25, sim.Shrimp.Count / 2) : 4;
-                if (sim.GetTotalStock(ing.resourceId) < ing.amount + safety)
-                {
-                    LastMamaNote = $"余剰資材待ち ({sim.Config.GetResourceName(ing.resourceId)})";
-                    return;
-                }
+                LastMamaNote = $"余剰資材待ち ({sim.Config.GetResourceName(shortage)})";
+                return;
             }
 
-            if (sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, targetSpecies, out _))
+            if (sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, targetSpecies, out var reason))
             {
                 AutoProductionsOrderedCount++;
                 string spName = sim.Config.Species.TryGetValue(targetSpecies, out var sp) ? sp.name : targetSpecies;
                 LastMamaNote = $"余剰資材で「{spName}」を生産予約";
                 mama.StatusText = $"{spName}の誕生を手配！";
             }
+            else LastMamaNote = reason;
         }
 
         private static bool HasEcosystemEngagement(SimulationEngine sim)
@@ -388,15 +379,27 @@ namespace EbiHakoniwa.Simulation
             return "ebifly";
         }
 
-        private static bool CanAffordWithSafety(SimulationEngine sim, string speciesId)
+        private static bool CanAffordWithSafety(SimulationEngine sim, string speciesId) =>
+            CanAffordWithSafety(sim, speciesId, out _);
+
+        private static bool CanAffordWithSafety(SimulationEngine sim, string speciesId, out string shortage)
         {
+            shortage = null;
             if (!sim.Config.Recipes.TryGetValue(speciesId, out var rec)) return false;
+            int pop = sim.Shrimp.Count;
             for (int i = 0; i < rec.ingredients.Count; i++)
             {
                 var ing = rec.ingredients[i];
-                int safety = (ing.resourceId == "koromo_flour" || ing.resourceId == "purupuru_water") ? 4 : 0;
+                int safety = 0;
+                if (ing.resourceId == "koromo_flour")
+                    safety = pop >= 40 ? pop : Math.Max(4, pop - sim.GetTotalStock("koromo_wheat"));
+                else if (ing.resourceId == "purupuru_water")
+                    safety = pop >= 40 ? Math.Max(25, pop / 2) : 4;
                 if (sim.GetTotalStock(ing.resourceId) < ing.amount + safety)
+                {
+                    shortage = ing.resourceId;
                     return false;
+                }
             }
             return true;
         }
@@ -471,7 +474,8 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                 }
-                if (found && r >= 5 && (!preferCanalAdjacent || bestScore < 0f)) return true;
+                // Keep searching while a less crowded site can still beat the current candidate.
+                if (found && r + 1 - (preferCanalAdjacent ? 22f : 0f) >= bestScore) return true;
             }
             return found;
         }

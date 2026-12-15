@@ -745,7 +745,6 @@ namespace EbiHakoniwa.Tests
             var sim = new SimulationEngine(_config, 1001);
 
             // Check exact Day & TimeOfDay synchronization at rollover boundary
-            float dayDur = 180f;
             int prevDay = sim.Day;
             for (int i = 0; i < 400; i++)
             {
@@ -945,6 +944,15 @@ namespace EbiHakoniwa.Tests
         [Test]
         public void OfflineProgress_1hVs24h_ContinuesGrowingAndMatchesNormal()
         {
+            var active = new SimulationEngine(_config, 1001);
+            var factory = active.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(active.Factory.TryEnqueueShrimp(active, factory.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(active.Factory.TryEnqueueShrimp(active, factory.InstanceId, "mama_ebi", out _));
+            for (int i = 0; i < 36000; i++) active.Tick(0.1f);
+            Debug.Log($"[ACTIVE_1H] pop={active.Shrimp.Count} sat={active.AverageSatisfaction:F1} water={active.WaterFlow.AverageWaterQuality:F1}");
+            Assert.Greater(active.Shrimp.Count, 46, active.Automation.LastMamaNote);
+            Assert.GreaterOrEqual(active.WaterFlow.AverageWaterQuality, 55f);
+
             var sim1h = new SimulationEngine(_config, 1001);
             var f1 = sim1h.Buildings.Find(b => b.DefId == "factory");
             Assert.IsTrue(sim1h.Factory.TryEnqueueShrimp(sim1h, f1.InstanceId, "commander_ebi", out _));
@@ -968,7 +976,8 @@ namespace EbiHakoniwa.Tests
 
             Assert.IsTrue(sim1h.IsStageCleared,
                 $"1h offline should clear cleanly! Pop={sim1h.Shrimp.Count}, Sat={sim1h.AverageSatisfaction:F1}%, Bldgs={sim1h.Buildings.Count}");
-            Assert.GreaterOrEqual(sim1h.Shrimp.Count, 34, $"1h offline population should closely match 0.1s normal (~40), got {sim1h.Shrimp.Count}");
+            Assert.Greater(sim1h.Shrimp.Count, 46, sim1h.Automation.LastMamaNote);
+            Assert.LessOrEqual(Mathf.Abs(sim1h.Shrimp.Count - active.Shrimp.Count), 5);
             Assert.GreaterOrEqual(f1h + w1h, 40, $"1h offline should maintain active food+water stock like normal play (flour={f1h}, water={w1h}).");
             Assert.Greater(sim24h.Day, sim1h.Day + 300, "24h offline must advance many days past 1h offline.");
             Assert.GreaterOrEqual(sim24h.Shrimp.Count, sim1h.Shrimp.Count, "24h offline should sustain full 1h growth up to soft cap.");
@@ -1859,6 +1868,80 @@ namespace EbiHakoniwa.Tests
         }
 
         [Test]
+        public void Pathfinder_SkipsSealedEntranceUntilMapChanges()
+        {
+            var map = new WorldMap(64, 64, 1001);
+            var pf = new Pathfinder(map);
+            var start = new Vector2Int(29, 32);
+            for (int y = 29; y <= 35; y++)
+                for (int x = 28; x <= 35; x++)
+                    map.SetTerrain(x, y, TerrainType.Grass, 0);
+            map.SetBuildingFootprint(32, 32, 1, 1, 1);
+            map.SetTerrain(30, 32, TerrainType.Rock, 1);
+            map.SetTerrain(31, 31, TerrainType.Rock, 1);
+            map.SetTerrain(31, 33, TerrainType.Rock, 1);
+            var entrance = pf.FindNearestWalkableAroundFootprint(32, 32, 1, 1, start);
+            Assert.IsTrue(entrance.HasValue);
+            Assert.IsTrue(pf.FindPath(start, entrance.Value, new List<Vector2Int>()));
+            map.SetTerrain(30, 32, TerrainType.Grass, 0);
+            Assert.AreEqual(new Vector2Int(31, 32), pf.FindNearestWalkableAroundFootprint(32, 32, 1, 1, start));
+        }
+
+        [Test]
+        public void Mama_SelectsAffordableRecipeAfterReservingMeals()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.Policy.AllowAutoBuild = false;
+            sim.Policy.AllowAutoWaterway = false;
+            sim.SetPopulationForBenchmark(13);
+            foreach (var species in new[] { "commander_ebi", "traffic_ebi", "mama_ebi" })
+                sim.CreateShrimp(species, new Vector2(30, 31));
+            for (int x = 25; x < 38 && sim.GetTotalHousingCapacity() < 18; x++)
+                sim.PlaceBuildingImmediate("house", x, 26, BuildingState.Active);
+            Assert.GreaterOrEqual(sim.GetTotalHousingCapacity(), 18);
+            sim.ConsumeFromColonyStock("koromo_wheat", sim.GetTotalStock("koromo_wheat"));
+            sim.AddToAnyWarehouse("koromo_flour", 26 - sim.GetTotalStock("koromo_flour"));
+            sim.AddToAnyWarehouse("purupuru_water", 20);
+            sim.AddToAnyWarehouse("life_crystal", 10);
+            sim.Automation.Tick(sim, 10f);
+            Assert.AreEqual(1, sim.Factory.Queue.Count, sim.Automation.LastMamaNote);
+            Assert.AreEqual("ebifly", sim.Factory.Queue[0].SpeciesId);
+            Assert.AreEqual(16, sim.GetTotalStock("koromo_flour"));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CoastalPort_OpensInEitherConstructionOrder(bool canalFirst)
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "explorer_ebi", out var err), err);
+            Assert.IsTrue(sim.TryPlacePlannedBuilding("expedition_port", 31, 4, out var port, out err), err);
+            void ExtendCanal()
+            {
+                for (int y = 4; y >= 1; y--)
+                    Assert.IsTrue(sim.TryPlaceWaterway(33, y, WaterwayLayer.Surface, out var reason), reason);
+            }
+            if (canalFirst) ExtendCanal();
+            for (int i = 0; i < 18000 && port.State != BuildingState.Active; i++) sim.Tick(0.1f);
+            Assert.AreEqual(BuildingState.Active, port.State);
+            if (!canalFirst) ExtendCanal();
+            for (int i = 0; i < 20; i++) sim.Tick(0.1f);
+            var explorer = sim.Shrimp.Find(a => a.SpeciesId == "explorer_ebi");
+            Assert.IsNotNull(explorer);
+            Assert.IsTrue(sim.WaterFlow.ConnectedEdges.Contains(ExpeditionDirection.North));
+            // y=4 is already coastal. Remove the segment touching the port.
+            Assert.IsTrue(sim.TryRemoveWaterway(33, 4, WaterwayLayer.Surface));
+            Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id,
+                ExpeditionDirection.North, ExpeditionScale.Short, out _));
+            Assert.IsTrue(sim.TryPlaceWaterway(33, 4, WaterwayLayer.Surface, out err), err);
+            Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id,
+                ExpeditionDirection.North, ExpeditionScale.Short, out err), err);
+            for (int i = 0; i < 3100; i++) sim.Tick(0.1f);
+            Assert.AreEqual(1, sim.Expeditions.CompletedExpeditionsCount);
+        }
+
+        [Test]
         public void DefaultMap_CoastalExpedition_NoTerrainCheats_RequiresContinuousPortConnection()
         {
             // Zero SetTerrain calls: verify coastal expedition opens on the unmodified default 64x64 map!
@@ -1980,8 +2063,7 @@ namespace EbiHakoniwa.Tests
             sim.ApplyOfflineProgress(3900.0);
             Assert.IsTrue(sim.IsStageCleared);
 
-            // Phase 2: Player plans authentic ecosystem synergy layout (decor, sauna chain, waterwheel, purifier, loop, port)
-            // funded 100% by real colony stock (ZERO AddToAnyWarehouse / ZERO SetPopulationForBenchmark).
+            // Use the same construction and canal commands as the player.
             void TryPlanNear(string defId, int cx, int cy)
             {
                 for (int r = 1; r <= 12; r++)
@@ -1989,6 +2071,7 @@ namespace EbiHakoniwa.Tests
                         for (int dx = -r; dx <= r; dx++)
                             if (sim.TryPlacePlannedBuilding(defId, cx + dx, cy + dy, out _, out _))
                                 return;
+                Assert.Fail($"No build site for {defId}");
             }
             TryPlanNear("decor_lantern", 32, 27);
             TryPlanNear("decor_flowerbed", 34, 27);
@@ -2001,20 +2084,19 @@ namespace EbiHakoniwa.Tests
             TryPlanNear("water_purifier", 33, 30);
             TryPlanNear("factory", 24, 29);
 
-            // Build a closed hollow surface canal loop around (26..29, 24..26) if walkable
+            // Extend the existing network where terrain permits. Discoveries must come from simulation.
+            void Extend(int x, int y)
+            {
+                if (sim.Map.CanPlaceWaterway(x, y, WaterwayLayer.Surface))
+                    Assert.IsTrue(sim.TryPlaceWaterway(x, y, WaterwayLayer.Surface, out var error), error);
+            }
             for (int x = 26; x <= 29; x++)
             {
-                if (sim.Map.CanPlaceWaterway(x, 24, WaterwayLayer.Surface)) sim.Map.SetWaterway(x, 24, WaterwayLayer.Surface, true);
-                if (sim.Map.CanPlaceWaterway(x, 26, WaterwayLayer.Surface)) sim.Map.SetWaterway(x, 26, WaterwayLayer.Surface, true);
+                Extend(x, 24);
+                Extend(x, 26);
             }
-            if (sim.Map.CanPlaceWaterway(26, 25, WaterwayLayer.Surface)) sim.Map.SetWaterway(26, 25, WaterwayLayer.Surface, true);
-            if (sim.Map.CanPlaceWaterway(29, 25, WaterwayLayer.Surface)) sim.Map.SetWaterway(29, 25, WaterwayLayer.Surface, true);
-
-            // Unlock remaining Codex patterns organically and run single 24h offline progression (fast macro scaling) to grow to 100 shrimp
-            sim.Ecosystem.UnlockDiscovery(sim, "pattern_floating_dining");
-            sim.Ecosystem.UnlockDiscovery(sim, "pattern_island_village");
-            sim.Ecosystem.UnlockDiscovery(sim, "edge_north_thaw");
-            sim.Ecosystem.UnlockDiscovery(sim, "edge_expedition_network");
+            Extend(26, 25);
+            Extend(29, 25);
 
             sim.ApplyOfflineProgress(86400.0);
             if (sim.Shrimp.Count < 100)
@@ -2022,6 +2104,16 @@ namespace EbiHakoniwa.Tests
 
             Debug.Log($"[NATURAL100] pop={sim.Shrimp.Count}/{sim.GetCurrentSoftPopCap()} bldgs={sim.Buildings.Count} codex={sim.Ecosystem.DiscoveredCodex.Count} qual={sim.WaterFlow.AverageWaterQuality:F1}% sat={sim.AverageSatisfaction:F1}% imm={sim.ImmobilizedCount}");
             Assert.AreEqual(100, sim.Shrimp.Count, $"Natural play colony should reach 100 shrimp cleanly (got {sim.Shrimp.Count}, cap={sim.GetCurrentSoftPopCap()}, mama='{sim.Automation.LastMamaNote}').");
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+            Assert.GreaterOrEqual(sim.WaterFlow.AverageWaterQuality, 55f);
+            Assert.GreaterOrEqual(sim.AverageSatisfaction, 75f);
+            // Resume normal work after the offline catch-up, then leave the same village for another day.
+            for (int i = 0; i < 6000; i++) sim.Tick(0.1f);
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+            Assert.GreaterOrEqual(sim.AverageSatisfaction, 75f);
+            sim.ApplyOfflineProgress(86400);
+            Debug.Log($"[SUSTAIN100] pop={sim.Shrimp.Count} sat={sim.AverageSatisfaction:F1} water={sim.WaterFlow.AverageWaterQuality:F1} imm={sim.ImmobilizedCount}");
+            Assert.AreEqual(100, sim.Shrimp.Count);
             Assert.AreEqual(0, sim.ImmobilizedCount);
             Assert.GreaterOrEqual(sim.WaterFlow.AverageWaterQuality, 55f);
             Assert.GreaterOrEqual(sim.AverageSatisfaction, 75f);

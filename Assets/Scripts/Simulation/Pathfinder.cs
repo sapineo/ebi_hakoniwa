@@ -50,11 +50,16 @@ namespace EbiHakoniwa.Simulation
         public int MaxFreshSearchesPerTick { get; set; } = 24;
         public bool HasBudget => SearchesThisTick < MaxFreshSearchesPerTick;
         private readonly Stopwatch _pathWatch = new Stopwatch();
+        private readonly int[] _regions;
+        private readonly int[] _floodQueue;
+        private int _regionVersion = -1;
 
         public Pathfinder(WorldMap map)
         {
             _map = map;
             int total = map.Width * map.Height;
+            _regions = new int[total];
+            _floodQueue = new int[total];
             _gScore = new int[total];
             _cameFrom = new int[total];
             _closedStamp = new int[total];
@@ -68,6 +73,52 @@ namespace EbiHakoniwa.Simulation
             LastSearchMs = 0.0;
         }
 
+        // Label walkable components once per map revision, without spending A* searches on sealed entrances.
+        private void RefreshRegions()
+        {
+            if (_regionVersion == _map.MapVersion) return;
+            _regionVersion = _map.MapVersion;
+            int w = _map.Width;
+            Array.Clear(_regions, 0, _regions.Length);
+            for (int i = 0; i < _regions.Length; i++)
+            {
+                if (_regions[i] != 0 || !_map.GetTile(i % w, i / w).IsWalkable) continue;
+                int region = i + 1;
+                _regions[i] = region;
+                _floodQueue[0] = i;
+                int tail = 1;
+                for (int head = 0; head < tail; head++)
+                {
+                    int cell = _floodQueue[head];
+                    foreach (var dir in CardinalDirs)
+                    {
+                        int x = cell % w + dir.x, y = cell / w + dir.y;
+                        if (!_map.InBounds(x, y)) continue;
+                        int next = y * w + x;
+                        if (_regions[next] != 0 || !_map.GetTile(x, y).IsWalkable) continue;
+                        _regions[next] = region;
+                        _floodQueue[tail++] = next;
+                    }
+                }
+            }
+        }
+
+        private bool CanReach(Vector2Int start, int x, int y)
+        {
+            if (!_map.InBounds(start.x, start.y)) return false;
+            RefreshRegions();
+            int target = _regions[y * _map.Width + x];
+            int source = _regions[start.y * _map.Width + start.x];
+            if (source != 0) return source == target;
+            // A new footprint can cover the starting tile. FindPath permits stepping out.
+            foreach (var dir in CardinalDirs)
+            {
+                var n = start + dir;
+                if (_map.InBounds(n.x, n.y) && _regions[n.y * _map.Width + n.x] == target) return true;
+            }
+            return false;
+        }
+
         public Vector2Int? FindNearestWalkableAdjacent(Vector2Int targetTile, Vector2Int fromTile)
         {
             Vector2Int? best = null;
@@ -79,7 +130,7 @@ namespace EbiHakoniwa.Simulation
                 if (_map.InBounds(nx, ny) && _map.GetTile(nx, ny).IsWalkable)
                 {
                     int d = Math.Abs(nx - fromTile.x) + Math.Abs(ny - fromTile.y);
-                    if (d < bestDist)
+                    if (d < bestDist && CanReach(fromTile, nx, ny))
                     {
                         bestDist = d;
                         best = new Vector2Int(nx, ny);
@@ -108,7 +159,7 @@ namespace EbiHakoniwa.Simulation
                     if (_map.InBounds(x, y) && _map.GetTile(x, y).IsWalkable)
                     {
                         int d = Math.Abs(x - fromTile.x) + Math.Abs(y - fromTile.y);
-                        if (d < bestDist)
+                        if (d < bestDist && CanReach(fromTile, x, y))
                         {
                             bestDist = d;
                             best = new Vector2Int(x, y);
