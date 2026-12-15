@@ -6,13 +6,15 @@ namespace EbiHakoniwa.Simulation
 {
     /// <summary>
     /// Simulates waterway temperature, water quality, mist confluence, closed canal loops,
-    /// waterwheel hydro-power, warm-water greenhouses, and map-edge expedition connections.
+    /// waterwheel hydro-power, warm-water greenhouses, purifier network restoration,
+    /// and continuous port-to-coast expedition connections.
     /// </summary>
     public class WaterFlowSystem
     {
         public readonly HashSet<int> PoweredBuildingIds = new HashSet<int>();
         public readonly HashSet<int> GreenhouseFarmIds = new HashSet<int>();
         public readonly HashSet<ExpeditionDirection> ConnectedEdges = new HashSet<ExpeditionDirection>();
+        public readonly HashSet<ExpeditionDirection> ShorelineEdges = new HashSet<ExpeditionDirection>();
 
         public float AverageWaterQuality { get; private set; } = 85f;
         public bool IsMistDetected { get; private set; }
@@ -22,7 +24,16 @@ namespace EbiHakoniwa.Simulation
         public bool IsNorthRouteThawed { get; private set; }
         public bool HasWaterPurifierOnCanal { get; private set; }
 
+        public float AccumSec
+        {
+            get => _accumSec;
+            set => _accumSec = Mathf.Max(0f, value);
+        }
+
         private float _accumSec;
+        private int _cachedWwVersion = -1;
+        private int _cachedMapVersion = -1;
+        private int _cachedBldgVersion = -1;
         private float[] _tempA;
         private float[] _tempB;
         private float[] _qualA;
@@ -30,10 +41,19 @@ namespace EbiHakoniwa.Simulation
         private int[] _deg;
         private bool[] _loopMask;
         private bool[] _visited;
+        private bool[] _portReachableMask;
+        private bool[] _purifierReachableMask;
+        private bool _cachedIslandDetected;
+        private bool _cachedFloatingDiningDetected;
+
         private readonly Queue<int> _queue = new Queue<int>(256);
+        private readonly List<int> _activeCanals = new List<int>(256);
         private readonly List<int> _hotTiles = new List<int>(64);
         private readonly List<int> _coldTiles = new List<int>(64);
         private readonly List<int> _purifierTiles = new List<int>(64);
+        private readonly List<Vector2Int> _wheelPowerSourceTiles = new List<Vector2Int>(16);
+        private readonly List<BuildingInstance> _activeFarms = new List<BuildingInstance>(16);
+        private readonly List<BuildingInstance> _activeProcesses = new List<BuildingInstance>(32);
 
         private static readonly int[] Dx4 = { 1, -1, 0, 0 };
         private static readonly int[] Dy4 = { 0, 0, 1, -1 };
@@ -41,9 +61,16 @@ namespace EbiHakoniwa.Simulation
         public void Reset()
         {
             _accumSec = 0f;
+            _cachedWwVersion = -1;
+            _cachedMapVersion = -1;
+            _cachedBldgVersion = -1;
+            _cachedIslandDetected = false;
+            _cachedFloatingDiningDetected = false;
             PoweredBuildingIds.Clear();
             GreenhouseFarmIds.Clear();
             ConnectedEdges.Clear();
+            ShorelineEdges.Clear();
+            _activeCanals.Clear();
             AverageWaterQuality = 85f;
             IsMistDetected = false;
             IsCanalLoopDetected = false;
@@ -59,7 +86,7 @@ namespace EbiHakoniwa.Simulation
             _accumSec += dt;
             if (_accumSec < 1.0f) return;
             _accumSec = 0f;
-            Evaluate(sim);
+            Evaluate(sim, true);
         }
 
         public void ForceEvaluate(SimulationEngine sim)
@@ -72,6 +99,9 @@ namespace EbiHakoniwa.Simulation
         public void RestoreDerivedState(SimulationEngine sim)
         {
             if (sim == null) return;
+            _cachedWwVersion = -1;
+            _cachedMapVersion = -1;
+            _cachedBldgVersion = -1;
             Evaluate(sim, false);
         }
 
@@ -85,59 +115,54 @@ namespace EbiHakoniwa.Simulation
             _deg = new int[len];
             _loopMask = new bool[len];
             _visited = new bool[len];
+            _portReachableMask = new bool[len];
+            _purifierReachableMask = new bool[len];
         }
 
-        private void Evaluate(SimulationEngine sim, bool applyAmbientDecay = true)
+        private void RebuildStaticTopologyIfNeeded(SimulationEngine sim)
         {
+            if (sim.WaterwayVersion == _cachedWwVersion &&
+                sim.Map.MapVersion == _cachedMapVersion &&
+                sim.BuildingLayoutVersion == _cachedBldgVersion)
+                return;
+
+            _cachedWwVersion = sim.WaterwayVersion;
+            _cachedMapVersion = sim.Map.MapVersion;
+            _cachedBldgVersion = sim.BuildingLayoutVersion;
+
             var map = sim.Map;
             var ww = map.Waterways;
             int w = map.Width;
             int h = map.Height;
             int len = w * h;
-            EnsureBuffers(len);
 
-            PoweredBuildingIds.Clear();
-            GreenhouseFarmIds.Clear();
-            ConnectedEdges.Clear();
-            _hotTiles.Clear();
-            _coldTiles.Clear();
-            _purifierTiles.Clear();
-            IsMistDetected = false;
-            IsCanalLoopDetected = false;
-            IsFloatingDiningDetected = false;
-            IsIslandDetected = false;
-            IsNorthRouteThawed = false;
-            HasWaterPurifierOnCanal = false;
-
-            // Load current temperature/quality baseline and gently relax toward natural ambient
-            float popLoad = applyAmbientDecay ? Math.Max(0, sim.Shrimp.Count - 28) * 0.04f : 0f;
+            _activeCanals.Clear();
+            ShorelineEdges.Clear();
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    int idx = y * w + x;
-                    var cell = ww.GetCell(x, y, WaterwayLayer.Surface);
-                    if (!cell.HasWaterway)
-                    {
-                        _tempA[idx] = 50f;
-                        _qualA[idx] = 85f;
-                        continue;
-                    }
-                    _tempA[idx] = applyAmbientDecay ? Mathf.Lerp(cell.WaterTemp, 50f, 0.05f) : cell.WaterTemp;
-                    float ambientQual = applyAmbientDecay ? Mathf.Clamp(cell.WaterQuality - popLoad, 15f, 100f) : cell.WaterQuality;
-                    _qualA[idx] = ambientQual;
+                    if (!ww.HasWaterway(x, y, WaterwayLayer.Surface)) continue;
+                    _activeCanals.Add(y * w + x);
+                    AddCoastalDirections(x, y, w, h, ShorelineEdges);
                 }
             }
 
-            // Facility emitters & adjacency detection
-            var wheelPowerSourceTiles = new List<Vector2Int>();
-            var activeFarms = new List<BuildingInstance>();
-            var activeProcesses = new List<BuildingInstance>();
+            DetectClosedLoops(w, h, ww);
+
+            _cachedIslandDetected = false;
+            DetectIslandHousing(sim, w, h, ww);
+
+            _cachedFloatingDiningDetected = false;
+            _wheelPowerSourceTiles.Clear();
+            _activeFarms.Clear();
+            _activeProcesses.Clear();
+            PoweredBuildingIds.Clear();
 
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
                 var b = sim.Buildings[i];
-                if (b.State != BuildingState.Active || !b.IsEnabled) continue;
+                if (b.State != BuildingState.Active) continue;
 
                 bool touchesCanal = false;
                 int perimeterCount = 0;
@@ -147,9 +172,7 @@ namespace EbiHakoniwa.Simulation
                 {
                     for (int tx = b.GridX - 1; tx <= b.GridX + b.Width; tx++)
                     {
-                        if (b.ContainsTile(tx, ty)) continue;
-                        if (!map.InBounds(tx, ty)) continue;
-                        // Orthogonal/perimeter ring check
+                        if (b.ContainsTile(tx, ty) || !map.InBounds(tx, ty)) continue;
                         bool isCardinalAdj =
                             ((tx >= b.GridX && tx < b.GridX + b.Width) && (ty == b.GridY - 1 || ty == b.GridY + b.Height)) ||
                             ((ty >= b.GridY && ty < b.GridY + b.Height) && (tx == b.GridX - 1 || tx == b.GridX + b.Width));
@@ -157,168 +180,27 @@ namespace EbiHakoniwa.Simulation
 
                         perimeterCount++;
                         if (!ww.HasWaterway(tx, ty, WaterwayLayer.Surface)) continue;
-
                         touchesCanal = true;
                         perimeterWaterCount++;
-                        int cIdx = ty * w + tx;
-
-                        switch (b.DefId)
-                        {
-                            case "bathhouse":
-                                _tempA[cIdx] = Mathf.Max(_tempA[cIdx], 85f);
-                                _qualA[cIdx] = Mathf.Max(30f, _qualA[cIdx] - 3f);
-                                _hotTiles.Add(cIdx);
-                                break;
-                            case "cold_bath":
-                                _tempA[cIdx] = Mathf.Min(_tempA[cIdx], 15f);
-                                _coldTiles.Add(cIdx);
-                                break;
-                            case "water_purifier":
-                                _qualA[cIdx] = 98f;
-                                _purifierTiles.Add(cIdx);
-                                HasWaterPurifierOnCanal = true;
-                                break;
-                        }
                     }
                 }
 
                 if (b.DefId == "waterwheel" && touchesCanal)
-                    wheelPowerSourceTiles.Add(new Vector2Int(b.GridX, b.GridY));
+                    _wheelPowerSourceTiles.Add(new Vector2Int(b.GridX, b.GridY));
                 else if (b.DefId == "farm")
-                    activeFarms.Add(b);
+                    _activeFarms.Add(b);
                 else if (b.DefId == "mill" || b.DefId == "lumbermill" || b.DefId == "refinery")
-                    activeProcesses.Add(b);
+                    _activeProcesses.Add(b);
                 else if (b.DefId == "dining" && perimeterCount > 0 && perimeterWaterCount * 10 >= perimeterCount * 6)
-                    IsFloatingDiningDetected = true;
+                    _cachedFloatingDiningDetected = true;
             }
 
-            // Propagate temperature and water quality downstream (6 passes for responsive reach across mid-map canals)
-            for (int pass = 0; pass < 6; pass++)
+            for (int i = 0; i < _activeProcesses.Count; i++)
             {
-                Array.Copy(_tempA, _tempB, len);
-                Array.Copy(_qualA, _qualB, len);
-
-                for (int y = 0; y < h; y++)
+                var p = _activeProcesses[i];
+                for (int wi = 0; wi < _wheelPowerSourceTiles.Count; wi++)
                 {
-                    for (int x = 0; x < w; x++)
-                    {
-                        int idx = y * w + x;
-                        var c = ww.GetCell(x, y, WaterwayLayer.Surface);
-                        if (!c.HasWaterway) continue;
-
-                        if (c.FlowDirX != 0 || c.FlowDirY != 0)
-                        {
-                            int nx = x + c.FlowDirX;
-                            int ny = y + c.FlowDirY;
-                            if (map.InBounds(nx, ny) && ww.HasWaterway(nx, ny, WaterwayLayer.Surface))
-                            {
-                                int nIdx = ny * w + nx;
-                                _tempB[nIdx] = Mathf.Lerp(_tempB[nIdx], _tempA[idx], 0.62f);
-                                _qualB[nIdx] = Mathf.Lerp(_qualB[nIdx], _qualA[idx], 0.55f);
-                            }
-                        }
-
-                        // Gentle diffusion across connected neighbors
-                        for (int k = 0; k < 4; k++)
-                        {
-                            int nx = x + Dx4[k];
-                            int ny = y + Dy4[k];
-                            if (!map.InBounds(nx, ny) || !ww.HasWaterway(nx, ny, WaterwayLayer.Surface)) continue;
-                            int nIdx = ny * w + nx;
-                            _tempB[nIdx] = Mathf.Lerp(_tempB[nIdx], _tempA[idx], 0.24f);
-                            _qualB[nIdx] = Mathf.Lerp(_qualB[nIdx], _qualA[idx], 0.20f);
-                        }
-                    }
-                }
-
-                Array.Copy(_tempB, _tempA, len);
-                Array.Copy(_qualB, _qualA, len);
-
-                for (int i = 0; i < _hotTiles.Count; i++)
-                {
-                    int idx = _hotTiles[i];
-                    _tempA[idx] = Mathf.Max(_tempA[idx], 85f);
-                }
-                for (int i = 0; i < _coldTiles.Count; i++)
-                {
-                    int idx = _coldTiles[i];
-                    _tempA[idx] = Mathf.Min(_tempA[idx], 15f);
-                }
-                for (int i = 0; i < _purifierTiles.Count; i++)
-                {
-                    int idx = _purifierTiles[i];
-                    _qualA[idx] = 98f;
-                }
-            }
-
-            // Detect closed loops (2-core cycle peeling >= 8 tiles)
-            DetectClosedLoops(w, h, ww);
-
-            // Commit water properties, mist detection, edge connections & North route thaw
-            float qualSum = 0f;
-            int canalCount = 0;
-            for (int y = 0; y < h; y++)
-            {
-                for (int x = 0; x < w; x++)
-                {
-                    int idx = y * w + x;
-                    var cell = ww.GetCell(x, y, WaterwayLayer.Surface);
-                    if (!cell.HasWaterway) continue;
-
-                    float tHere = _tempA[idx];
-                    float qHere = _qualA[idx];
-                    bool hasMist = false;
-
-                    for (int k = 0; k < 4; k++)
-                    {
-                        int nx = x + Dx4[k];
-                        int ny = y + Dy4[k];
-                        if (!map.InBounds(nx, ny) || !ww.HasWaterway(nx, ny, WaterwayLayer.Surface)) continue;
-                        float nt = _tempA[ny * w + nx];
-                        if ((nt >= 62f && tHere <= 48f) || (nt <= 38f && tHere >= 52f) || Math.Abs(nt - tHere) >= 24f)
-                        {
-                            hasMist = true;
-                            IsMistDetected = true;
-                            break;
-                        }
-                    }
-
-                    bool isLoop = _loopMask[idx];
-                    if (isLoop) IsCanalLoopDetected = true;
-
-                    bool hasFlow = cell.FlowDirX != 0 || cell.FlowDirY != 0;
-                    float spd = 1.0f;
-                    if (hasFlow) spd = isLoop ? 1.25f : 1.15f;
-
-                    ww.SetWaterProperties(x, y, qHere, tHere, hasMist, isLoop, spd, WaterwayLayer.Surface);
-                    qualSum += qHere;
-                    canalCount++;
-
-                    // Map border edge detection
-                    if (y <= 1)
-                    {
-                        ConnectedEdges.Add(ExpeditionDirection.North);
-                        if (tHere >= 60f) IsNorthRouteThawed = true;
-                    }
-                    if (x >= w - 2) ConnectedEdges.Add(ExpeditionDirection.East);
-                    if (y >= h - 2) ConnectedEdges.Add(ExpeditionDirection.South);
-                    if (x <= 1) ConnectedEdges.Add(ExpeditionDirection.West);
-                    if (x >= w - 3 && y <= 2) ConnectedEdges.Add(ExpeditionDirection.NorthEast);
-                    if (x >= w - 3 && y >= h - 3) ConnectedEdges.Add(ExpeditionDirection.SouthEast);
-                    if (x <= 2 && y >= h - 3) ConnectedEdges.Add(ExpeditionDirection.SouthWest);
-                    if (x <= 2 && y <= 2) ConnectedEdges.Add(ExpeditionDirection.NorthWest);
-                }
-            }
-
-            AverageWaterQuality = canalCount > 0 ? qualSum / canalCount : 85f;
-
-            // Evaluate waterwheel-powered facilities & warm clean-water greenhouse farms
-            for (int i = 0; i < activeProcesses.Count; i++)
-            {
-                var p = activeProcesses[i];
-                for (int wi = 0; wi < wheelPowerSourceTiles.Count; wi++)
-                {
-                    var wt = wheelPowerSourceTiles[wi];
+                    var wt = _wheelPowerSourceTiles[wi];
                     if (wt.x >= p.GridX - 2 && wt.x <= p.GridX + p.Width + 1 &&
                         wt.y >= p.GridY - 2 && wt.y <= p.GridY + p.Height + 1)
                     {
@@ -328,9 +210,313 @@ namespace EbiHakoniwa.Simulation
                 }
             }
 
-            for (int i = 0; i < activeFarms.Count; i++)
+            // Compute port-to-coast continuous canal BFS
+            Array.Clear(_portReachableMask, 0, len);
+            ConnectedEdges.Clear();
+            _queue.Clear();
+
+            for (int i = 0; i < sim.Buildings.Count; i++)
             {
-                var f = activeFarms[i];
+                var b = sim.Buildings[i];
+                if (b.DefId != "expedition_port" || b.State != BuildingState.Active || !b.IsEnabled) continue;
+
+                for (int ty = b.GridY - 1; ty <= b.GridY + b.Height; ty++)
+                {
+                    for (int tx = b.GridX - 1; tx <= b.GridX + b.Width; tx++)
+                    {
+                        if (b.ContainsTile(tx, ty) || !map.InBounds(tx, ty)) continue;
+                        bool isCardinalAdj =
+                            ((tx >= b.GridX && tx < b.GridX + b.Width) && (ty == b.GridY - 1 || ty == b.GridY + b.Height)) ||
+                            ((ty >= b.GridY && ty < b.GridY + b.Height) && (tx == b.GridX - 1 || tx == b.GridX + b.Width));
+                        if (!isCardinalAdj || !ww.HasWaterway(tx, ty, WaterwayLayer.Surface)) continue;
+
+                        int idx = ty * w + tx;
+                        if (!_portReachableMask[idx])
+                        {
+                            _portReachableMask[idx] = true;
+                            _queue.Enqueue(idx);
+                        }
+                    }
+                }
+            }
+
+            while (_queue.Count > 0)
+            {
+                int cur = _queue.Dequeue();
+                int cx = cur % w;
+                int cy = cur / w;
+                AddCoastalDirections(cx, cy, w, h, ConnectedEdges);
+
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = cx + Dx4[k];
+                    int ny = cy + Dy4[k];
+                    if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                    int nIdx = ny * w + nx;
+                    if (_portReachableMask[nIdx] || !ww.HasWaterway(nx, ny, WaterwayLayer.Surface)) continue;
+                    _portReachableMask[nIdx] = true;
+                    _queue.Enqueue(nIdx);
+                }
+            }
+        }
+
+        private void Evaluate(SimulationEngine sim, bool applyAmbientDecay)
+        {
+            var map = sim.Map;
+            var ww = map.Waterways;
+            int w = map.Width;
+            int h = map.Height;
+            int len = w * h;
+            EnsureBuffers(len);
+
+            RebuildStaticTopologyIfNeeded(sim);
+
+            GreenhouseFarmIds.Clear();
+            _hotTiles.Clear();
+            _coldTiles.Clear();
+            _purifierTiles.Clear();
+            IsMistDetected = false;
+            IsCanalLoopDetected = false;
+            IsFloatingDiningDetected = _cachedFloatingDiningDetected;
+            IsIslandDetected = _cachedIslandDetected;
+            IsNorthRouteThawed = false;
+            HasWaterPurifierOnCanal = false;
+
+            float popLoad = applyAmbientDecay ? Math.Max(0, sim.Shrimp.Count - 28) * 0.04f : 0f;
+            for (int ci = 0; ci < _activeCanals.Count; ci++)
+            {
+                int idx = _activeCanals[ci];
+                int x = idx % w;
+                int y = idx / w;
+                var cell = ww.GetCell(x, y, WaterwayLayer.Surface);
+                _tempA[idx] = applyAmbientDecay ? Mathf.Lerp(cell.WaterTemp, 50f, 0.05f) : cell.WaterTemp;
+                _qualA[idx] = applyAmbientDecay ? Mathf.Clamp(cell.WaterQuality - popLoad, 15f, 100f) : cell.WaterQuality;
+            }
+
+            // Facility emitters (bathhouse, cold_bath, water_purifier)
+            int activePurifierCount = 0;
+            int totalActivePurifiers = 0;
+            for (int i = 0; i < sim.Buildings.Count; i++)
+            {
+                var b = sim.Buildings[i];
+                if (b.State != BuildingState.Active || !b.IsEnabled) continue;
+                if (b.DefId != "bathhouse" && b.DefId != "cold_bath" && b.DefId != "water_purifier") continue;
+                if (b.DefId == "water_purifier") totalActivePurifiers++;
+
+                bool purifierTouched = false;
+                for (int ty = b.GridY - 1; ty <= b.GridY + b.Height; ty++)
+                {
+                    for (int tx = b.GridX - 1; tx <= b.GridX + b.Width; tx++)
+                    {
+                        if (b.ContainsTile(tx, ty) || !map.InBounds(tx, ty)) continue;
+                        bool isCardinalAdj =
+                            ((tx >= b.GridX && tx < b.GridX + b.Width) && (ty == b.GridY - 1 || ty == b.GridY + b.Height)) ||
+                            ((ty >= b.GridY && ty < b.GridY + b.Height) && (tx == b.GridX - 1 || tx == b.GridX + b.Width));
+                        if (!isCardinalAdj || !ww.HasWaterway(tx, ty, WaterwayLayer.Surface)) continue;
+
+                        int cIdx = ty * w + tx;
+                        switch (b.DefId)
+                        {
+                            case "bathhouse":
+                                if (applyAmbientDecay)
+                                {
+                                    _tempA[cIdx] = Mathf.Max(_tempA[cIdx], 85f);
+                                    _qualA[cIdx] = Mathf.Max(30f, _qualA[cIdx] - 3f);
+                                }
+                                _hotTiles.Add(cIdx);
+                                break;
+                            case "cold_bath":
+                                if (applyAmbientDecay)
+                                    _tempA[cIdx] = Mathf.Min(_tempA[cIdx], 15f);
+                                _coldTiles.Add(cIdx);
+                                break;
+                            case "water_purifier":
+                                if (applyAmbientDecay)
+                                    _qualA[cIdx] = 98f;
+                                _purifierTiles.Add(cIdx);
+                                HasWaterPurifierOnCanal = true;
+                                purifierTouched = true;
+                                break;
+                        }
+                    }
+                }
+                if (purifierTouched) activePurifierCount++;
+            }
+
+            if (applyAmbientDecay)
+            {
+                // Propagate purification reachability across connected canal network
+                if (HasWaterPurifierOnCanal && _purifierTiles.Count > 0)
+                {
+                    Array.Clear(_purifierReachableMask, 0, len);
+                    _queue.Clear();
+                    for (int pi = 0; pi < _purifierTiles.Count; pi++)
+                    {
+                        int pIdx = _purifierTiles[pi];
+                        if (!_purifierReachableMask[pIdx])
+                        {
+                            _purifierReachableMask[pIdx] = true;
+                            _queue.Enqueue(pIdx);
+                        }
+                    }
+                    while (_queue.Count > 0)
+                    {
+                        int cur = _queue.Dequeue();
+                        int cx = cur % w;
+                        int cy = cur / w;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int nx = cx + Dx4[k];
+                            int ny = cy + Dy4[k];
+                            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                            int nIdx = ny * w + nx;
+                            if (!_purifierReachableMask[nIdx] && ww.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                            {
+                                _purifierReachableMask[nIdx] = true;
+                                _queue.Enqueue(nIdx);
+                            }
+                        }
+                    }
+
+                    float networkLift = Mathf.Min(9.0f, activePurifierCount * 2.5f);
+                    float watershedLift = totalActivePurifiers > 0 ? Mathf.Min(4.5f, totalActivePurifiers * 1.4f) : 0f;
+                    for (int ci = 0; ci < _activeCanals.Count; ci++)
+                    {
+                        int idx = _activeCanals[ci];
+                        if (_purifierReachableMask[idx])
+                            _qualA[idx] = Mathf.Min(94f, _qualA[idx] + networkLift);
+                        else if (watershedLift > 0f)
+                            _qualA[idx] = Mathf.Min(82f, _qualA[idx] + watershedLift);
+                    }
+                }
+                else if (totalActivePurifiers > 0)
+                {
+                    float watershedLift = Mathf.Min(4.5f, totalActivePurifiers * 1.4f);
+                    for (int ci = 0; ci < _activeCanals.Count; ci++)
+                    {
+                        int idx = _activeCanals[ci];
+                        _qualA[idx] = Mathf.Min(82f, _qualA[idx] + watershedLift);
+                    }
+                }
+
+                // Propagate temperature and water quality downstream strictly over active canal cells
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    for (int ci = 0; ci < _activeCanals.Count; ci++)
+                    {
+                        int idx = _activeCanals[ci];
+                        _tempB[idx] = _tempA[idx];
+                        _qualB[idx] = _qualA[idx];
+                    }
+
+                    for (int ci = 0; ci < _activeCanals.Count; ci++)
+                    {
+                        int idx = _activeCanals[ci];
+                        int x = idx % w;
+                        int y = idx / w;
+                        var c = ww.GetCell(x, y, WaterwayLayer.Surface);
+
+                        if (c.FlowDirX != 0 || c.FlowDirY != 0)
+                        {
+                            int nx = x + c.FlowDirX;
+                            int ny = y + c.FlowDirY;
+                            if (nx >= 0 && nx < w && ny >= 0 && ny < h && ww.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                            {
+                                int nIdx = ny * w + nx;
+                                _tempB[nIdx] = Mathf.Lerp(_tempB[nIdx], _tempA[idx], 0.62f);
+                                _qualB[nIdx] = Mathf.Lerp(_qualB[nIdx], _qualA[idx], 0.55f);
+                            }
+                        }
+
+                        for (int k = 0; k < 4; k++)
+                        {
+                            int nx = x + Dx4[k];
+                            int ny = y + Dy4[k];
+                            if (nx < 0 || nx >= w || ny < 0 || ny >= h || !ww.HasWaterway(nx, ny, WaterwayLayer.Surface)) continue;
+                            int nIdx = ny * w + nx;
+                            _tempB[nIdx] = Mathf.Lerp(_tempB[nIdx], _tempA[idx], 0.24f);
+                            _qualB[nIdx] = Mathf.Lerp(_qualB[nIdx], _qualA[idx], 0.20f);
+                        }
+                    }
+
+                    for (int ci = 0; ci < _activeCanals.Count; ci++)
+                    {
+                        int idx = _activeCanals[ci];
+                        _tempA[idx] = _tempB[idx];
+                        _qualA[idx] = _qualB[idx];
+                    }
+
+                    for (int i = 0; i < _hotTiles.Count; i++)
+                    {
+                        int idx = _hotTiles[i];
+                        _tempA[idx] = Mathf.Max(_tempA[idx], 85f);
+                    }
+                    for (int i = 0; i < _coldTiles.Count; i++)
+                    {
+                        int idx = _coldTiles[i];
+                        _tempA[idx] = Mathf.Min(_tempA[idx], 15f);
+                    }
+                    for (int i = 0; i < _purifierTiles.Count; i++)
+                    {
+                        int idx = _purifierTiles[i];
+                        _qualA[idx] = 98f;
+                    }
+                }
+            }
+
+            // Commit water properties (or read back untouched saved values on load) & compute derived states
+            float qualSum = 0f;
+            int canalCount = _activeCanals.Count;
+            bool northConnected = ConnectedEdges.Contains(ExpeditionDirection.North);
+
+            for (int ci = 0; ci < canalCount; ci++)
+            {
+                int idx = _activeCanals[ci];
+                int x = idx % w;
+                int y = idx / w;
+                var cell = ww.GetCell(x, y, WaterwayLayer.Surface);
+
+                float tHere = _tempA[idx];
+                float qHere = _qualA[idx];
+                bool hasMist = false;
+
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = x + Dx4[k];
+                    int ny = y + Dy4[k];
+                    if (nx < 0 || nx >= w || ny < 0 || ny >= h || !ww.HasWaterway(nx, ny, WaterwayLayer.Surface)) continue;
+                    float nt = _tempA[ny * w + nx];
+                    if ((nt >= 62f && tHere <= 48f) || (nt <= 38f && tHere >= 52f) || Math.Abs(nt - tHere) >= 24f)
+                    {
+                        hasMist = true;
+                        IsMistDetected = true;
+                        break;
+                    }
+                }
+
+                bool isLoop = _loopMask[idx];
+                if (isLoop) IsCanalLoopDetected = true;
+
+                if (applyAmbientDecay)
+                {
+                    bool hasFlow = cell.FlowDirX != 0 || cell.FlowDirY != 0;
+                    float spd = 1.0f;
+                    if (hasFlow) spd = isLoop ? 1.25f : 1.15f;
+                    ww.SetWaterProperties(x, y, qHere, tHere, hasMist, isLoop, spd, WaterwayLayer.Surface);
+                }
+
+                qualSum += qHere;
+
+                if (northConnected && _portReachableMask[idx] && y <= 4 && tHere >= 60f)
+                    IsNorthRouteThawed = true;
+            }
+
+            AverageWaterQuality = canalCount > 0 ? qualSum / canalCount : 85f;
+
+            for (int i = 0; i < _activeFarms.Count; i++)
+            {
+                var f = _activeFarms[i];
+                if (!f.IsEnabled) continue;
                 bool hasWarmClean = false;
                 for (int ty = f.GridY - 1; ty <= f.GridY + f.Height && !hasWarmClean; ty++)
                 {
@@ -349,9 +535,18 @@ namespace EbiHakoniwa.Simulation
                 if (hasWarmClean)
                     GreenhouseFarmIds.Add(f.InstanceId);
             }
+        }
 
-            // Detect surrounded island housing (house enclosed from border grass by water/waterways)
-            DetectIslandHousing(sim, w, h, ww);
+        private static void AddCoastalDirections(int x, int y, int w, int h, HashSet<ExpeditionDirection> dest)
+        {
+            if (y <= 4) dest.Add(ExpeditionDirection.North);
+            if (x >= w - 5) dest.Add(ExpeditionDirection.East);
+            if (y >= h - 5) dest.Add(ExpeditionDirection.South);
+            if (x <= 4) dest.Add(ExpeditionDirection.West);
+            if (x >= w - 6 && y <= 5) dest.Add(ExpeditionDirection.NorthEast);
+            if (x >= w - 6 && y >= h - 6) dest.Add(ExpeditionDirection.SouthEast);
+            if (x <= 5 && y >= h - 6) dest.Add(ExpeditionDirection.SouthWest);
+            if (x <= 5 && y <= 5) dest.Add(ExpeditionDirection.NorthWest);
         }
 
         private void DetectClosedLoops(int w, int h, WaterwayNetwork ww)
@@ -361,27 +556,24 @@ namespace EbiHakoniwa.Simulation
             Array.Clear(_loopMask, 0, len);
             _queue.Clear();
 
-            for (int y = 0; y < h; y++)
+            for (int ci = 0; ci < _activeCanals.Count; ci++)
             {
-                for (int x = 0; x < w; x++)
+                int idx = _activeCanals[ci];
+                int x = idx % w;
+                int y = idx / w;
+                int d = 0;
+                for (int k = 0; k < 4; k++)
                 {
-                    int idx = y * w + x;
-                    if (!ww.HasWaterway(x, y, WaterwayLayer.Surface)) continue;
-                    int d = 0;
-                    for (int k = 0; k < 4; k++)
-                    {
-                        int nx = x + Dx4[k];
-                        int ny = y + Dy4[k];
-                        if (nx >= 0 && nx < w && ny >= 0 && ny < h && ww.HasWaterway(nx, ny, WaterwayLayer.Surface))
-                            d++;
-                    }
-                    _deg[idx] = d;
-                    _loopMask[idx] = d >= 2;
-                    if (d == 1) _queue.Enqueue(idx);
+                    int nx = x + Dx4[k];
+                    int ny = y + Dy4[k];
+                    if (nx >= 0 && nx < w && ny >= 0 && ny < h && ww.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                        d++;
                 }
+                _deg[idx] = d;
+                _loopMask[idx] = d >= 2;
+                if (d == 1) _queue.Enqueue(idx);
             }
 
-            // Peel degree-1 spurs iteratively; surviving vertices form pure 2-core cycles
             while (_queue.Count > 0)
             {
                 int idx = _queue.Dequeue();
@@ -403,11 +595,11 @@ namespace EbiHakoniwa.Simulation
                 }
             }
 
-            // Require at least 8 cycle tiles in a single connected loop component
             Array.Clear(_visited, 0, len);
             var comp = new List<int>(32);
-            for (int i = 0; i < len; i++)
+            for (int ci = 0; ci < _activeCanals.Count; ci++)
             {
+                int i = _activeCanals[ci];
                 if (!_loopMask[i] || _visited[i]) continue;
                 comp.Clear();
                 _queue.Clear();
@@ -432,6 +624,7 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                 }
+
                 bool validLoop = comp.Count >= 8;
                 if (validLoop)
                 {
@@ -499,7 +692,6 @@ namespace EbiHakoniwa.Simulation
 
         private void DetectIslandHousing(SimulationEngine sim, int w, int h, WaterwayNetwork ww)
         {
-            // Fast check: is there any active house whose immediate walkable neighborhood is enclosed by water/waterways?
             var houses = new List<BuildingInstance>();
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
@@ -513,7 +705,6 @@ namespace EbiHakoniwa.Simulation
             Array.Clear(_visited, 0, len);
             _queue.Clear();
 
-            // Seed BFS from outer rim non-waterway walkable tiles
             for (int x = 0; x < w; x++)
             {
                 TrySeedDryLand(sim.Map, ww, x, 0, w);
@@ -550,7 +741,7 @@ namespace EbiHakoniwa.Simulation
                         var tile = sim.Map.GetTile(tx, ty);
                         if (tile.IsWalkable && !ww.HasWaterway(tx, ty, WaterwayLayer.Surface) && !_visited[ty * w + tx])
                         {
-                            IsIslandDetected = true;
+                            _cachedIslandDetected = true;
                             return;
                         }
                     }

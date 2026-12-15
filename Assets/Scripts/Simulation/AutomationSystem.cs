@@ -30,7 +30,7 @@ namespace EbiHakoniwa.Simulation
             LastMamaNote = "待機中";
         }
 
-        public void Tick(SimulationEngine sim, float dt)
+        public void Tick(SimulationEngine sim, float dt, bool allowTraffic = true)
         {
             if (sim == null) return;
 
@@ -58,7 +58,8 @@ namespace EbiHakoniwa.Simulation
 
                     case SpeciesRole.Traffic:
                         agent.RoleActionCooldown = 2.4f * mods.AutoCooldownMultiplier / pace;
-                        RunTrafficStep(sim, agent);
+                        if (allowTraffic)
+                            RunTrafficStep(sim, agent);
                         break;
 
                     case SpeciesRole.Mama:
@@ -80,7 +81,7 @@ namespace EbiHakoniwa.Simulation
             int underConst = 0;
             int lumbermills = 0, farms = 0, mills = 0, waterworks = 0, refineries = 0, quarries = 0;
             int dining = 0, rest = 0, recreation = 0, warehouses = 0;
-            int bathhouses = 0, wasteStations = 0, purifiers = 0, clinics = 0, composts = 0;
+            int bathhouses = 0, coldBaths = 0, wasteStations = 0, purifiers = 0, clinics = 0, composts = 0, waterwheels = 0;
 
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
@@ -100,10 +101,12 @@ namespace EbiHakoniwa.Simulation
                     case "recreation": recreation++; break;
                     case "warehouse": warehouses++; break;
                     case "bathhouse": bathhouses++; break;
+                    case "cold_bath": coldBaths++; break;
                     case "waste_station": wasteStations++; break;
                     case "water_purifier": purifiers++; break;
                     case "clinic": clinics++; break;
                     case "compost_works": composts++; break;
+                    case "waterwheel": waterwheels++; break;
                 }
             }
 
@@ -112,25 +115,34 @@ namespace EbiHakoniwa.Simulation
             int pendingQueued = sim.Factory.Queue.Count;
             int lumberStock = sim.GetTotalStock("lumber");
             int stoneStock = sim.GetTotalStock("raw_stone");
+            int flourStock = sim.GetTotalStock("koromo_flour");
+            float waterQual = sim.WaterFlow.AverageWaterQuality;
+            float waste = sim.Ecosystem.ColonyWaste;
 
-            int targetFarms = Math.Min(4, 1 + sim.Shrimp.Count / 10);
-            int targetMills = Math.Min(3, 1 + sim.Shrimp.Count / 14);
-            int targetWaterworks = Math.Min(4, 1 + sim.Shrimp.Count / 10);
-            int targetLumbermills = Math.Min(3, 1 + sim.Shrimp.Count / 14);
-            int targetRefineries = Math.Min(3, 1 + sim.Shrimp.Count / 14);
-            int targetWarehouses = Math.Min(4, 1 + sim.GetTotalColonyStoredItems() / 220);
-            int targetDining = Math.Min(3, 1 + sim.Shrimp.Count / 16);
-            int targetRecreation = Math.Min(3, 1 + sim.Shrimp.Count / 18);
+            int targetFarms = Math.Min(8, 1 + sim.Shrimp.Count / 10);
+            int targetMills = Math.Min(6, 1 + sim.Shrimp.Count / 14);
+            int targetWaterworks = Math.Min(8, 1 + sim.Shrimp.Count / 10);
+            int targetLumbermills = Math.Min(4, 1 + sim.Shrimp.Count / 14);
+            int targetRefineries = Math.Min(5, 1 + sim.Shrimp.Count / 14);
+            int targetWarehouses = Math.Min(8, 1 + sim.GetTotalColonyStoredItems() / 220);
+            int targetDining = Math.Min(5, 1 + sim.Shrimp.Count / 16);
+            int targetRecreation = Math.Min(4, 1 + sim.Shrimp.Count / 18);
+            int targetPurifiers = Math.Min(4, 1 + sim.Shrimp.Count / 28);
+            int targetWaste = Math.Min(3, 1 + sim.Shrimp.Count / 32);
+            int targetBaths = Math.Min(3, 1 + sim.Shrimp.Count / 36);
             bool hasMama = CountSpeciesAndQueued(sim, "mama_ebi") > 0;
             int softPopCap = sim.GetCurrentSoftPopCap();
             int demandHousingCap = Math.Min(softPopCap, sim.Shrimp.Count + pendingQueued + (hasMama ? 6 : 2));
+            bool baseSupplyReady = lumbermills > 0 && farms > 0 && mills > 0 && waterworks > 0 && refineries > 0 &&
+                                   dining > 0 && rest > 0 && recreation > 0;
 
-            // Prioritize essential supply chain before burning lumber on surplus houses
+            // Prioritize essential supply chain and emergency water-quality recovery before surplus expansion
             if (lumbermills == 0) pickDefId = "lumbermill";
             else if (housingCap <= sim.Shrimp.Count && lumberStock >= 6) pickDefId = "house";
             else if (farms == 0) pickDefId = "farm";
             else if (mills == 0) pickDefId = "mill";
             else if (waterworks == 0) pickDefId = "waterworks";
+            else if (baseSupplyReady && waterQual < 65f && purifiers < targetPurifiers && lumberStock >= 6 && stoneStock >= 6) pickDefId = "water_purifier";
             else if (housingCap < demandHousingCap && lumberStock >= 6) pickDefId = "house";
             else if (quarries == 0) pickDefId = "quarry";
             else if (refineries == 0) pickDefId = "refinery";
@@ -143,13 +155,15 @@ namespace EbiHakoniwa.Simulation
             else if (mills < targetMills && sim.Shrimp.Count >= 12) pickDefId = "mill";
             else if (lumbermills < targetLumbermills && sim.Shrimp.Count >= 12) pickDefId = "lumbermill";
             else if (refineries < targetRefineries && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
-            else if (dining < targetDining && lumberStock >= 8) pickDefId = "dining";
-            else if (recreation < targetRecreation && lumberStock >= 10) pickDefId = "recreation";
-            else if (wasteStations == 0 && sim.Shrimp.Count >= 42 && lumberStock >= 6) pickDefId = "waste_station";
-            else if (bathhouses == 0 && sim.Shrimp.Count >= 44 && lumberStock >= 8 && stoneStock >= 6) pickDefId = "bathhouse";
-            else if (purifiers == 0 && sim.Shrimp.Count >= 46 && lumberStock >= 8 && stoneStock >= 8) pickDefId = "water_purifier";
-            else if (clinics == 0 && sim.Shrimp.Count >= 48 && lumberStock >= 9 && stoneStock >= 4) pickDefId = "clinic";
-            else if (composts == 0 && sim.Shrimp.Count >= 50 && lumberStock >= 7 && stoneStock >= 3) pickDefId = "compost_works";
+            else if (baseSupplyReady && waterQual < 75f && sim.Shrimp.Count >= 36 && purifiers < targetPurifiers && lumberStock >= 8 && stoneStock >= 8) pickDefId = "water_purifier";
+            else if (wasteStations < targetWaste && (waste >= 35f || sim.Shrimp.Count >= 40) && lumberStock >= 5) pickDefId = "waste_station";
+            else if (dining < targetDining && lumberStock >= 8 && (flourStock >= 20 || sim.Shrimp.Count < 36)) pickDefId = "dining";
+            else if (recreation < targetRecreation && lumberStock >= 10 && (flourStock >= 20 || sim.Shrimp.Count < 36)) pickDefId = "recreation";
+            else if (bathhouses < targetBaths && (sim.Ecosystem.AverageHygiene < 70f || sim.Shrimp.Count >= 42) && (flourStock >= 20 || sim.Shrimp.Count < 36) && lumberStock >= 8 && stoneStock >= 6) pickDefId = "bathhouse";
+            else if (clinics == 0 && (sim.ImmobilizedCount > 0 || sim.Shrimp.Count >= 44) && (flourStock >= 20 || sim.Shrimp.Count < 36) && lumberStock >= 9 && stoneStock >= 4) pickDefId = "clinic";
+            else if (composts < Math.Min(2, Math.Max(1, wasteStations)) && (waste >= 45f || sim.Shrimp.Count >= 46) && (flourStock >= 20 || sim.Shrimp.Count < 36) && lumberStock >= 7 && stoneStock >= 3) pickDefId = "compost_works";
+            else if (coldBaths == 0 && bathhouses > 0 && sim.Shrimp.Count >= 48 && flourStock >= 20 && lumberStock >= 4 && stoneStock >= 5) pickDefId = "cold_bath";
+            else if (waterwheels == 0 && mills > 0 && sim.Shrimp.Count >= 52 && flourStock >= 20 && lumberStock >= 8 && stoneStock >= 4) pickDefId = "waterwheel";
             else if (housingCap < demandHousingCap && lumberStock >= 6)
                 pickDefId = "house";
 
@@ -159,7 +173,9 @@ namespace EbiHakoniwa.Simulation
                 return;
             }
 
-            bool isUrgentBottleneck = pickDefId == "lumbermill" || (pickDefId == "house" && housingCap <= sim.Shrimp.Count);
+            bool isUrgentBottleneck = pickDefId == "lumbermill" ||
+                                      (pickDefId == "house" && housingCap <= sim.Shrimp.Count) ||
+                                      (pickDefId == "water_purifier" && waterQual < 65f);
             if (underConst >= (isUrgentBottleneck ? 3 : 2))
             {
                 LastCommanderNote = "建築現場の完了を待機中";
@@ -300,12 +316,15 @@ namespace EbiHakoniwa.Simulation
             if (string.IsNullOrEmpty(targetSpecies) || !sim.Config.Recipes.TryGetValue(targetSpecies, out var rec))
                 return;
 
-            // Require surplus buffer (+4 early, +16 at pop >= 40) so living residents stay fed
-            int stapleSafety = sim.Shrimp.Count >= 40 ? 16 : 4;
+            // Require surplus buffer (+4 early, scaled reserve at pop >= 40) so living residents stay fed
             for (int i = 0; i < rec.ingredients.Count; i++)
             {
                 var ing = rec.ingredients[i];
-                int safety = (ing.resourceId == "koromo_flour" || ing.resourceId == "purupuru_water") ? stapleSafety : 0;
+                int safety = 0;
+                if (ing.resourceId == "koromo_flour")
+                    safety = sim.Shrimp.Count >= 40 ? Math.Max(30, sim.Shrimp.Count) : 4;
+                else if (ing.resourceId == "purupuru_water")
+                    safety = sim.Shrimp.Count >= 40 ? Math.Max(25, sim.Shrimp.Count / 2) : 4;
                 if (sim.GetTotalStock(ing.resourceId) < ing.amount + safety)
                 {
                     LastMamaNote = $"余剰資材待ち ({sim.Config.GetResourceName(ing.resourceId)})";
@@ -415,10 +434,14 @@ namespace EbiHakoniwa.Simulation
             float sectorAngle = ((buildingCount * 137.5f) % 360f) * Mathf.Deg2Rad;
             Vector2 preferredDir = new Vector2(Mathf.Cos(sectorAngle), Mathf.Sin(sectorAngle));
 
+            bool preferCanalAdjacent = defId == "water_purifier" || defId == "bathhouse" || defId == "cold_bath" ||
+                                       defId == "waterwheel" || defId == "expedition_port";
+            int maxR = (preferCanalAdjacent || sim.Shrimp.Count >= 45) ? 26 : 18;
+
             float bestScore = float.MaxValue;
             bool found = false;
 
-            for (int r = 3; r <= 18; r++)
+            for (int r = 3; r <= maxR; r++)
             {
                 for (int dy = -r; dy <= r; dy++)
                 {
@@ -435,7 +458,10 @@ namespace EbiHakoniwa.Simulation
                             ? 1f - Vector2.Dot(offset.normalized, preferredDir)
                             : 0f;
 
-                        float score = r + (crowded ? 12f : 0f) + sectorAlign * 3.5f;
+                        float canalBonus = (preferCanalAdjacent && HasCardinalSurfaceWaterwayNeighbor(sim.Map, gx, gy, def.width, def.height))
+                            ? -22f
+                            : 0f;
+                        float score = r + (crowded ? 12f : 0f) + sectorAlign * 3.5f + canalBonus;
                         if (score < bestScore)
                         {
                             bestScore = score;
@@ -445,9 +471,27 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                 }
-                if (found && r >= 5) return true;
+                if (found && r >= 5 && (!preferCanalAdjacent || bestScore < 0f)) return true;
             }
             return found;
+        }
+
+        private static bool HasCardinalSurfaceWaterwayNeighbor(WorldMap map, int gx, int gy, int w, int h)
+        {
+            for (int ty = gy - 1; ty <= gy + h; ty++)
+            {
+                for (int tx = gx - 1; tx <= gx + w; tx++)
+                {
+                    if (!map.InBounds(tx, ty)) continue;
+                    if (tx >= gx && tx < gx + w && ty >= gy && ty < gy + h) continue;
+                    bool isCardinalAdj =
+                        ((tx >= gx && tx < gx + w) && (ty == gy - 1 || ty == gy + h)) ||
+                        ((ty >= gy && ty < gy + h) && (tx == gx - 1 || tx == gx + w));
+                    if (isCardinalAdj && map.Waterways.HasWaterway(tx, ty, WaterwayLayer.Surface))
+                        return true;
+                }
+            }
+            return false;
         }
 
         private static bool HasBuildingWithinMargin(WorldMap map, int gx, int gy, int w, int h)

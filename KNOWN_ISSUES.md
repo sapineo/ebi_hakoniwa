@@ -31,11 +31,13 @@
      - `TryRelocateBuilding` / `TryDemolishBuilding`（最後の工場/倉庫は保護、50%/100%資材返還）と装飾3種（`ころも灯籠`/`水辺の花壇`/`えび記念像`、満足度最大 `+6%`）を追加。
      - えび追跡カメラ (`FollowShrimpId`)・お気に入り (`IsFavorite`)・昼夜/天候（`朝/昼/夕/夜`＋`晴れ/そよ風/小雨/星空` の環境色変化）・クリア後3段階マイルストーン（`賑わいの水郷` / `仲良しコロニー` / `えびの理想郷`、自動人口上限 `40→50→60` 拡張）を実装。
 
-9. **1ヶ月100体生態系基盤（マイルストーン1: 優先度#1〜#3・施設連鎖#4・遠征#5・発見図鑑#9）実装** → **基盤実装・自動テスト合格済み**:
-   - `ECOSYSTEM_ROADMAP.md` にて全12優先度の長期設計を整理。
-   - **人口100体スケール性能＆ライフライン基盤**: `Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks`（100体・600tick、`0.319ms/tick`、行動不能0体）を確認。
-   - **水流物理＆ライフライン施設8種**: `bathhouse`, `cold_bath`, `water_purifier`, `waste_station`, `compost_works`, `clinic`, `waterwheel`, `expedition_port` および `WaterFlowSystem` / `EcosystemDiscoverySystem` / `ExpeditionSystem` を実装。
-   - **Save v3 拡張**: `flowX`/`flowY`、`hygiene`/`totonouBuffTimer`/`visitedHotBathRecently`、`colonyWaste`/`discoveredCodex`/`activeExpeditions` の往復永続化を確認。
+9. ~~**1ヶ月100体生態系基盤（マイルストーン1: 優先度#1〜#3・施設連鎖#4・遠征#5・発見図鑑#9）および SSS/SS/S 監査指摘事項**~~ → **解決・実装・50/50自動テスト合格済み**:
+   - [ECOSYSTEM_ROADMAP.md](ECOSYSTEM_ROADMAP.md) にて全12優先度の長期設計を整理。
+   - **通常マップからの海岸遠征＆連続接続判定**: `WorldMap` の8方角沿岸草地開口＋歩行可能岸/水路に隣接する外周水タイルへの地上水路敷設 (`CanPlaceWaterway`) と、`WaterFlowSystem` の「稼働中の遠征港→マップ端海岸」連続BFS (`ConnectedEdges`) を実装し、無改変マップでの海岸遠征開通と未接続拒否を確認。
+   - **人口42体停滞（浄水建設矛盾）の解消**: `AutomationSystem` で実測水質連動（`<65%` 緊急優先／`<75%` 予防）＋水路隣接配置優先（`-22` スコアボーナス）を導入し、42体超〜100体までの自然成長 (`[NATURAL100]`: 人口 `100/100` / 水質 `93.4%` / 満足度 `98.4%` / 行動不能 `0` 体) を自動テストで確認。
+   - **Save v3 水質・水温・状態完全永続化**: `SavedWaterwayTile` (`waterQuality`/`waterTemp`/`hasMist`/`isLoop`/`flowSpeed`)、`SavedBuildingData` (`organicWasteBuffer`/`compostReadyBuffer`/`compostBoostTimer`)、`waterFlowAccum`/`ecosystemEvalAccum`/`compostDeliveriesCount`/`expeditionHistory` を保存・復元し、`RestoreDerivedState` で水質リセット不正を防止。
+   - **物理ごみ→堆肥→農地運搬循環＆遠征司令UI＆上限内訳表示**: `dining` 生ごみ生成→えび物理回収→`compost_works` 加工→`farm` 肥料付与の連続循環、`ExpeditionModal`（えび/8方角地域特産/時間/希望資源/自動再出発/履歴）、工場/ヘルプ/TopBarの人口上限解放内訳表示を実装。
+   - **100体負荷・オフライン時間**: `[POP100_PERF]` `0.300ms/tick`、`[OFFLINE_PROF]` 1h `2.56s` → 24h `7.82s` (`< 10s`)。
 
 ---
 
@@ -43,7 +45,8 @@
 
 ### 高〜中優先度（マイルストーン2〜3・長期バランス・UI）
 1. **1ヶ月放置相当の長期バランス実走と上位システム（マイルストーン2〜3）未実装**
-   - `stages.json` の `progressionPaceScale` および `MamaReadiness`（人口42体以上で水質/衛生/満足度/行動不能確認）は導入済みだが、実際の1ヶ月長期放置曲線チューニングおよびマイルストーン2〜3項目（地下・高架水路解放、上位施設改築、えびの自然道/村改造・引っ越し、えび列車・逆流イベント・巨大えび・環境楽器）は `ECOSYSTEM_ROADMAP.md` に沿った次段階実装対象。
+   - `stages.json` の `progressionPaceScale` および `MamaReadiness`（人口42体以上で水質/衛生/満足度/行動不能確認）は導入済み・100体自然成長シミュレーションテストは合格済みだが、実際の1ヶ月長期放置曲線チューニングおよびマイルストーン2〜3項目（上位施設・特殊立地条件、地下・高架水路解放＆移動補助施設、遠征先固有資源・特殊施設、えびの自然道/村改造・引っ越し、えび列車・逆流イベント・巨大えび・環境楽器）は [ECOSYSTEM_ROADMAP.md](ECOSYSTEM_ROADMAP.md) に沿った次段階実装対象。
+   - また、100体実描画状態での GPU FPS 実測は未実施（Phase 8 で3〜500体通常描画ベンチ、および EditMode `[POP100_PERF]` `0.300ms/tick` のみ実測済み）。
 2. **魅力・愛着・常駐モード専用観察演出の拡充余地**
    - 装飾3種・施設移設/撤去・追跡カメラ・お気に入り・昼夜天候・クリア後マイルストーンは実装済み。常駐モード専用の観察演出（ハイライト表示・通知ダイジェスト等）や季節演出・次ステージ遷移は次段階。
 3. **グラフィック・視認性・世界観UIの磨き込み**

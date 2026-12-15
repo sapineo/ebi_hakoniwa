@@ -123,12 +123,32 @@ namespace EbiHakoniwa.Simulation
         public bool CanPlaceWaterway(int gx, int gy, WaterwayLayer layer = WaterwayLayer.Surface)
         {
             if (!InBounds(gx, gy)) return false;
+            if (Waterways.HasWaterway(gx, gy, layer)) return false;
             if (layer == WaterwayLayer.Surface)
             {
                 ref readonly var t = ref _tiles[gy * Width + gx];
-                if (!t.IsWalkable) return false;
+                if (t.HasBuilding) return false;
+                if (t.IsWalkable) return true;
+
+                // Allow extending Surface coastal canal piers/locks across outer-border Water tiles
+                // when cardinally linked to walkable shore or an existing Surface waterway.
+                bool isOuterCoast = gx <= 3 || gy <= 3 || gx >= Width - 4 || gy >= Height - 4;
+                if (isOuterCoast && t.Terrain == TerrainType.Water)
+                {
+                    int[] dx4 = { 1, -1, 0, 0 };
+                    int[] dy4 = { 0, 0, 1, -1 };
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int nx = gx + dx4[k];
+                        int ny = gy + dy4[k];
+                        if (!InBounds(nx, ny)) continue;
+                        if (_tiles[ny * Width + nx].IsWalkable || Waterways.HasWaterway(nx, ny, WaterwayLayer.Surface))
+                            return true;
+                    }
+                }
+                return false;
             }
-            return !Waterways.HasWaterway(gx, gy, layer);
+            return true;
         }
 
         public void SetWaterway(int gx, int gy, WaterwayLayer layer, bool active)
@@ -282,6 +302,16 @@ namespace EbiHakoniwa.Simulation
                 }
             }
 
+            // Coastal landing approaches (walkable Grass openings on the inner shoreline at 8 compass points)
+            CarveCoastalApproach(cx - 1, cx + 1, 4, 5);
+            CarveCoastalApproach(cx - 1, cx + 1, Height - 6, Height - 5);
+            CarveCoastalApproach(4, 5, cy - 1, cy + 1);
+            CarveCoastalApproach(Width - 6, Width - 5, cy - 1, cy + 1);
+            CarveCoastalApproach(Width - 7, Width - 5, 4, 5);
+            CarveCoastalApproach(Width - 7, Width - 5, Height - 6, Height - 5);
+            CarveCoastalApproach(4, 6, Height - 6, Height - 5);
+            CarveCoastalApproach(4, 6, 4, 5);
+
             // Starter Surface Waterway cross linking central Factory/Warehouse/House
             for (int x = cx - 5; x <= cx + 4; x++)
             {
@@ -296,6 +326,22 @@ namespace EbiHakoniwa.Simulation
 
             RebuildNodeIndices();
             MapVersion++;
+        }
+
+        private void CarveCoastalApproach(int xMin, int xMax, int yMin, int yMax)
+        {
+            for (int y = yMin; y <= yMax; y++)
+            {
+                for (int x = xMin; x <= xMax; x++)
+                {
+                    if (!InBounds(x, y)) continue;
+                    ref var tile = ref _tiles[y * Width + x];
+                    if (tile.HasBuilding) continue;
+                    tile.Terrain = TerrainType.Grass;
+                    tile.ResourceRemaining = 0;
+                    tile.ResourceRegenTimer = 0f;
+                }
+            }
         }
 
         public void RebuildNodeIndices()

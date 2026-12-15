@@ -15,20 +15,24 @@
 - マニフェスト総数: **`371` エントリ**（`is_pixellab_generated: true` の既存 PixelLab 資産 **`55` 件**を改変せず保全）。
 
 ### B. EditMode NUnit 自動テスト (`Logs/editmode_results.xml`)
-- 実行コマンド: `Unity.exe -batchmode -nographics -runTests -testPlatform EditMode`
-- 結果: **46 / 46 全件合格（失敗 0 / スキップ 0 / 所要時間 51.487s）**
+- 実行コマンド: `Unity.exe -batchmode -nographics -projectPath c:\Users\PLAYER10\Projects\Ebi_hakoniwa -runTests -testPlatform EditMode`
+- 結果: **50 / 50 全件合格（失敗 0 / スキップ 0 / 所要時間 52.154s）**
   - 既存 40 件すべて合格（回帰なし）:
-    - `[OFFLINE_PROF]`: `1h pop=40 / bldg=37 / 粉185 / 水10 / 晶52 (6.64s)` → `24h pop=42 / bldg=40 / day=481 (9.14s)`
-    - `[RELOAD_PARITY]`: `continuous pop=26 / bldg=28 / 粉77` vs `reloaded pop=29 / bldg=30 / 粉98`
+    - `[OFFLINE_PROF]`: `1h steps=9126 t=2.56s pop=59 bldg=65 粉141 水216 晶86` → `24h steps=10782 t=7.82s pop=90 bldg=80 day=481`
+    - `[RELOAD_PARITY]`: `continuous pop=26 / bldg=29 / 粉49` vs `reloaded pop=29 / bldg=31 / 粉96`
     - `[PURE_IDLE_SAT]`: 後半平均 `66.9%`・ピーク `77.6%`・80%超過 **`0.0%`**
-    - `[PERF_BENCH]`: Pop=100 `0.320 ms/tick`、Pop=500 `2.643 ms/tick`
-  - **マイルストーン1 新規追加テスト 6 件すべて合格**:
-    28. `Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks` — **Passed** (`[POP100_PERF] ticks=600 totalMs=191.5 msPerTick=0.319ms avgSat=61.9% imm=0`)
+    - `[PERF_BENCH]`: Pop=100 `0.329 ms/tick`、Pop=500 `2.677 ms/tick`
+  - **マイルストーン1＆監査対応 新規テスト 10 件すべて合格**:
+    28. `Population100_StressAndPerformance_RunsSmoothlyWithoutDeadlocks` — **Passed** (`[POP100_PERF] ticks=600 totalMs=179.8 msPerTick=0.300ms avgSat=61.9% imm=0`)
     29. `WaterFlow_TemperatureQualityMist_GreenhouseAndWaterwheelPower` — **Passed**（お風呂加温 `>=65`・水風呂冷却 `<=35`・湯けむり霧検知・温室水耕(`GreenhouseFarmIds`)・水車動力(`PoweredBuildingIds`)・浄水維持 `>=80`）
-    30. `FacilityChains_SaunaTotonou_WasteCompostCycle_AndCanalLoopDiscovery` — **Passed**（2-core中空環状水路検出・ごみ堆肥循環・温冷交互「ととのう」バフ付与＆Save v3 永続化）
-    31. `MapEdgeExpedition_DispatchLetterReturn_AndWarmWaterNorthThaw` — **Passed**（北端温水融雪 `edge_north_thaw`・遠征派遣・途中手紙ログ・セーブ復帰後の安全帰還＆資源持ち帰り）
-    32. `MamaReadiness_GatesHighPopGrowthOnWaterQualityAndWaste` — **Passed**（高人口帯42体以上で高ごみ濃度 `>75%` 時に自動増産を待機し改善後に再開）
-    33. `EcosystemSoftPopCap_ExpandsUpTo100WithDiscoveriesAndRanks` — **Passed**（クリア後ランク＋「えびの知恵ぶくろ」発見による自動人口上限 `40→60→100` 拡張）
+    30. `FacilityChains_SaunaTotonou_WasteCompostCycle_AndCanalLoopDiscovery` — **Passed**（2-core中空環状水路検出・食堂生ごみ→堆肥→農地の物理運搬循環・温冷交互「ととのう」バフ＆Save v3 永続化）
+    31. `MapEdgeExpedition_DispatchLetterReturn_AndWarmWaterNorthThaw` — **Passed**（遠征港からの未接続拒否＆連続接続許可・北端温水融雪 `edge_north_thaw`・遠征派遣・途中手紙・セーブ復帰＆安全帰還）
+    32. `DefaultMap_CoastalExpedition_NoTerrainCheats_RequiresContinuousPortConnection` — **Passed**（初期64×64無改変マップでの外周海岸接続開通・未接続拒否・希望資源優先・自動再出発・履歴記録）
+    33. `HighPop_AutoPurifier_PreventsPop42WaterDeadlock` — **Passed**（指揮官の水質連動＋水路隣接 `water_purifier` 自動建設により人口42体停滞を突破し水質 `>=55%`・人口 `>=45` 到達）
+    34. `SaveLoad_PreservesWaterQualityAndTemp_PreventsReloadCheese` — **Passed**（低水質15%・温水80・霧状態の Save v3 往復保持・リロード回復不正防止）
+    35. `NaturalPlay_GrowsFromStarterTo100Shrimp_HealthyEcosystem` — **Passed** (`[NATURAL100] pop=100/100 bldgs=90 codex=12 qual=93.4% sat=98.4% imm=0`)
+    36. `MamaReadiness_GatesHighPopGrowthOnWaterQualityAndWaste` — **Passed**（高人口帯42体以上で高ごみ濃度 `>75%` 時に自動増産を待機し改善後に再開）
+    37. `EcosystemSoftPopCap_ExpandsUpTo100WithDiscoveriesAndRanks` — **Passed**（クリア後ランク＋「えびの知恵ぶくろ」発見による自動人口上限 `40→60→100` 拡張）
   - 既存 9 件（Phase 1.5–2、`ColonyFullGrowth_3To10_NoCheats` 含む）＋ Stage 1 基礎4件すべて合格
   - **監査対応・無チート化＆第2〜5次監査回帰テスト 27 件**:
     1. `Stage1_ClearCondition_FullPlaythrough_NoCheats` — **Passed**（資源補充・即建築・自動強化ゼロ、工場の `commander_ebi` + `mama_ebi` 指示のみで自律クリア達成）

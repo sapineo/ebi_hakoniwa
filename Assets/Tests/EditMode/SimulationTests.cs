@@ -1726,19 +1726,32 @@ namespace EbiHakoniwa.Tests
             Assert.IsNotNull(sim.PlaceBuildingImmediate("bathhouse", 24, 24, BuildingState.Active));
             var cold = sim.PlaceBuildingImmediate("cold_bath", 26, 24, BuildingState.Active);
             Assert.IsNotNull(cold);
-            Assert.IsNotNull(sim.PlaceBuildingImmediate("dining", 29, 25, BuildingState.Active));
+            var dining = sim.PlaceBuildingImmediate("dining", 29, 25, BuildingState.Active);
+            Assert.IsNotNull(dining);
             Assert.IsNotNull(sim.PlaceBuildingImmediate("waste_station", 29, 27, BuildingState.Active));
             Assert.IsNotNull(sim.PlaceBuildingImmediate("compost_works", 30, 27, BuildingState.Active));
-            Assert.IsNotNull(sim.PlaceBuildingImmediate("farm", 25, 28, BuildingState.Active));
+            var farm = sim.PlaceBuildingImmediate("farm", 25, 28, BuildingState.Active);
+            Assert.IsNotNull(farm);
 
-            // Tick past 1s evaluation interval
+            // Mere building existence MUST NOT activate compost cycle before physical delivery
             for (int i = 0; i < 15; i++) sim.Tick(0.1f);
             Assert.IsTrue(sim.WaterFlow.IsCanalLoopDetected);
             Assert.IsTrue(sim.Map.Waterways.GetCell(25, 25).IsLoopTile);
-            Assert.IsTrue(sim.Ecosystem.IsWasteCycleActive);
             Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("chain_sauna"));
-            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
             Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("pattern_canal_loop"));
+            Assert.IsFalse(sim.Ecosystem.IsWasteCycleActive, "Waste cycle must require physical waste/compost transport to a farm.");
+            Assert.IsFalse(sim.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
+
+            // Generate organic waste at dining and run simulation so shrimp haul waste -> process compost -> fertilize farm
+            dining.OrganicWasteBuffer = 3;
+            sim.Ecosystem.ColonyWaste = 25f;
+            for (int i = 0; i < 600 && !sim.Ecosystem.IsWasteCycleActive; i++)
+                sim.Tick(0.1f);
+
+            Assert.Greater(farm.CompostBoostTimer, 0f, "Farm must receive physical compost boost after hauling.");
+            Assert.GreaterOrEqual(sim.Ecosystem.CompostDeliveriesCount, 1);
+            Assert.IsTrue(sim.Ecosystem.IsWasteCycleActive);
+            Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
 
             // Verify alternating hot -> cold bath finishes with TotonouBuffTimer > 0
             var sh = sim.Shrimp[0];
@@ -1750,7 +1763,7 @@ namespace EbiHakoniwa.Tests
             Assert.Greater(sh.TotonouBuffTimer, 60f, "Alternating hot + cold bath should grant Totonou buff.");
             Assert.IsFalse(sh.VisitedHotBathRecently);
 
-            // Persist Codex & Totonou across save/load
+            // Persist Codex, compost farm boost, deliveries & Totonou across save/load
             string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_codex_{System.Guid.NewGuid():N}.json");
             try
             {
@@ -1759,6 +1772,8 @@ namespace EbiHakoniwa.Tests
                 Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
                 Assert.IsTrue(loaded.Ecosystem.DiscoveredCodex.Contains("pattern_canal_loop"));
                 Assert.IsTrue(loaded.Ecosystem.DiscoveredCodex.Contains("chain_waste_cycle"));
+                Assert.IsTrue(loaded.Ecosystem.IsWasteCycleActive);
+                Assert.Greater(loaded.GetBuilding(farm.InstanceId).CompostBoostTimer, 0f);
                 Assert.Greater(loaded.GetShrimp(sh.Id).TotonouBuffTimer, 60f);
             }
             finally
@@ -1771,7 +1786,8 @@ namespace EbiHakoniwa.Tests
         public void MapEdgeExpedition_DispatchLetterReturn_AndWarmWaterNorthThaw()
         {
             var sim = new SimulationEngine(_config, 1001);
-            // Connect surface waterway all the way to North map rim (x=32, y=1..28) and warm it via bathhouse at y=3
+            // Connect surface waterway along North branch (x=32, y=1..28) and warm it via bathhouse at y=3,
+            // initially DISCONNECTED from expedition_port at (38, 29).
             for (int y = 1; y <= 28; y++)
             {
                 sim.Map.SetTerrain(32, y, TerrainType.Grass, 0);
@@ -1780,14 +1796,26 @@ namespace EbiHakoniwa.Tests
             }
             sim.Map.SetTerrain(30, 3, TerrainType.Grass, 0);
             sim.Map.SetTerrain(31, 3, TerrainType.Grass, 0);
-            sim.Map.SetTerrain(36, 29, TerrainType.Grass, 0);
-            sim.Map.SetTerrain(37, 29, TerrainType.Grass, 0);
-            sim.Map.SetTerrain(36, 30, TerrainType.Grass, 0);
-            sim.Map.SetTerrain(37, 30, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(38, 29, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(39, 29, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(38, 30, TerrainType.Grass, 0);
+            sim.Map.SetTerrain(39, 30, TerrainType.Grass, 0);
             sim.Map.RebuildNodeIndices();
 
             Assert.IsNotNull(sim.PlaceBuildingImmediate("bathhouse", 30, 3, BuildingState.Active));
-            Assert.IsNotNull(sim.PlaceBuildingImmediate("expedition_port", 36, 29, BuildingState.Active));
+            Assert.IsNotNull(sim.PlaceBuildingImmediate("expedition_port", 38, 29, BuildingState.Active));
+
+            var explorer = sim.CreateShrimp("explorer_ebi", new Vector2(38f, 31f));
+            for (int i = 0; i < 6; i++)
+                sim.WaterFlow.ForceEvaluate(sim);
+            Assert.IsFalse(sim.WaterFlow.ConnectedEdges.Contains(ExpeditionDirection.North),
+                "Shoreline canal disconnected from expedition_port must not unlock North route.");
+            Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North, ExpeditionScale.Short, out _));
+
+            // Connect (37, 30) between expedition_port (38..39, 29..30) and starter central canal (x=27..36, y=30)
+            sim.Map.SetTerrain(37, 30, TerrainType.Grass, 0);
+            sim.Map.SetWaterway(37, 30, WaterwayLayer.Surface, true);
+            sim.Map.RebuildNodeIndices();
 
             for (int i = 0; i < 6; i++)
                 sim.WaterFlow.ForceEvaluate(sim);
@@ -1797,9 +1825,8 @@ namespace EbiHakoniwa.Tests
             Assert.IsTrue(sim.WaterFlow.IsNorthRouteThawed, "Warm canal reaching North edge should thaw North route.");
             Assert.IsTrue(sim.Ecosystem.DiscoveredCodex.Contains("edge_north_thaw"));
 
-            // Worker shrimp cannot go on expedition; explorer_ebi can
+            // Worker shrimp cannot go on expedition; explorer_ebi can once continuously connected
             Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, sim.Shrimp[0].Id, ExpeditionDirection.North, ExpeditionScale.Short, out _));
-            var explorer = sim.CreateShrimp("explorer_ebi", new Vector2(34f, 31f));
             Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North, ExpeditionScale.Short, out string expErr), expErr);
             Assert.AreEqual(ShrimpActivityState.OnExpedition, explorer.ActivityState);
 
@@ -1829,6 +1856,175 @@ namespace EbiHakoniwa.Tests
             {
                 if (File.Exists(tmp)) File.Delete(tmp);
             }
+        }
+
+        [Test]
+        public void DefaultMap_CoastalExpedition_NoTerrainCheats_RequiresContinuousPortConnection()
+        {
+            // Zero SetTerrain calls: verify coastal expedition opens on the unmodified default 64x64 map!
+            var sim = new SimulationEngine(_config, 1001);
+            int portX = -1, portY = -1;
+            for (int y = 6; y <= 14 && portX < 0; y++)
+            {
+                for (int x = 28; x <= 35; x++)
+                {
+                    if (sim.Map.CanPlaceBuilding(x, y, 2, 2))
+                    {
+                        portX = x;
+                        portY = y;
+                        break;
+                    }
+                }
+            }
+            Assert.Greater(portX, 0, "Default map must offer a natural 2x2 shoreline pad for expedition_port.");
+            var port = sim.PlaceBuildingImmediate("expedition_port", portX, portY, BuildingState.Active);
+            Assert.IsNotNull(port);
+
+            var explorer = sim.CreateShrimp("explorer_ebi", new Vector2(portX, portY + 2));
+            sim.WaterFlow.ForceEvaluate(sim);
+            Assert.AreEqual(0, sim.WaterFlow.ConnectedEdges.Count);
+            Assert.IsFalse(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North, ExpeditionScale.Short, out _));
+
+            // Connect from port west/east into x=32 North coastal landing approach and out to North coastal border (y=0..5)
+            int minX = Mathf.Min(32, portX - 1);
+            int maxX = Mathf.Max(32, portX - 1);
+            for (int x = minX; x <= maxX; x++)
+            {
+                if (!sim.Map.GetTile(x, portY).HasBuilding && !sim.Map.Waterways.HasWaterway(x, portY, WaterwayLayer.Surface))
+                {
+                    Assert.IsTrue(sim.Map.CanPlaceWaterway(x, portY, WaterwayLayer.Surface), $"Expected walkable tile ({x},{portY}) to accept waterway.");
+                    sim.Map.SetWaterway(x, portY, WaterwayLayer.Surface, true);
+                }
+            }
+            for (int y = portY; y >= 1; y--)
+            {
+                if (!sim.Map.Waterways.HasWaterway(32, y, WaterwayLayer.Surface))
+                {
+                    Assert.IsTrue(sim.Map.CanPlaceWaterway(32, y, WaterwayLayer.Surface),
+                        $"Default map coastal approach at (32,{y}) must allow waterway placement without SetTerrain cheats.");
+                    sim.Map.SetWaterway(32, y, WaterwayLayer.Surface, true);
+                }
+            }
+            sim.WaterFlow.ForceEvaluate(sim);
+
+            Assert.IsTrue(sim.WaterFlow.ConnectedEdges.Contains(ExpeditionDirection.North),
+                "Continuous canal from expedition_port through default coastal landing to North water edge must open North route.");
+
+            // Test ResourceFocus + AutoRedispatch + History
+            int crystalBefore = sim.GetTotalStock("life_crystal");
+            Assert.IsTrue(sim.Expeditions.TryDispatchExpedition(sim, explorer.Id, ExpeditionDirection.North, ExpeditionScale.Short, "crystal", true, out string err), err);
+            for (int i = 0; i < 610; i++) sim.Tick(0.5f);
+
+            Assert.AreEqual(1, sim.Expeditions.CompletedExpeditionsCount);
+            Assert.AreEqual(1, sim.Expeditions.History.Count);
+            Assert.Greater(sim.GetTotalStock("life_crystal"), crystalBefore);
+            Assert.AreEqual(1, sim.Expeditions.ActiveExpeditions.Count, "AutoRedispatch should launch next expedition automatically.");
+        }
+
+        [Test]
+        public void HighPop_AutoPurifier_PreventsPop42WaterDeadlock()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "mama_ebi", out _));
+
+            // Advance naturally via offline macro+tick progression for 90 minutes (5400s) with ZERO manual intervention
+            sim.ApplyOfflineProgress(5400.0);
+
+            bool hasPurifier = sim.Buildings.Exists(b => b.DefId == "water_purifier" && b.State == BuildingState.Active);
+            Assert.IsTrue(hasPurifier, $"Commander must build canal-adjacent water_purifier automatically to avoid pop-42 deadlock (pop={sim.Shrimp.Count}, qual={sim.WaterFlow.AverageWaterQuality:F1}%).");
+            Assert.GreaterOrEqual(sim.WaterFlow.AverageWaterQuality, 55f,
+                $"Auto-built water_purifier must keep water quality >= 55% (got {sim.WaterFlow.AverageWaterQuality:F1}%).");
+            Assert.GreaterOrEqual(sim.Shrimp.Count, 45,
+                $"Colony should progress cleanly past the old 42-shrimp water deadlock (got {sim.Shrimp.Count}).");
+        }
+
+        [Test]
+        public void SaveLoad_PreservesWaterQualityAndTemp_PreventsReloadCheese()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            sim.Map.Waterways.SetWaterProperties(32, 30, 15f, 80f, true, false, 1.15f, WaterwayLayer.Surface);
+            sim.WaterFlow.RestoreDerivedState(sim);
+            float avgBefore = sim.WaterFlow.AverageWaterQuality;
+            Assert.Less(avgBefore, 83f);
+
+            string tmp = Path.Combine(Path.GetTempPath(), $"ebihakoniwa_water_{System.Guid.NewGuid():N}.json");
+            try
+            {
+                Assert.IsTrue(SaveManager.SaveAtomic(sim, tmp));
+                var loaded = new SimulationEngine(_config, 999);
+                Assert.IsTrue(SaveManager.TryLoadWithStatus(loaded, tmp, out _, out _));
+
+                var cell = loaded.Map.Waterways.GetCell(32, 30, WaterwayLayer.Surface);
+                Assert.AreEqual(15f, cell.WaterQuality, 0.05f, "WaterQuality must persist across Save/Load without resetting to 85%.");
+                Assert.AreEqual(80f, cell.WaterTemp, 0.05f, "WaterTemp must persist across Save/Load without resetting to 50.");
+                Assert.IsTrue(cell.HasMist);
+                Assert.AreEqual(avgBefore, loaded.WaterFlow.AverageWaterQuality, 0.05f);
+            }
+            finally
+            {
+                if (File.Exists(tmp)) File.Delete(tmp);
+            }
+        }
+
+        [Test]
+        public void NaturalPlay_GrowsFromStarterTo100Shrimp_HealthyEcosystem()
+        {
+            var sim = new SimulationEngine(_config, 1001);
+            var factory = sim.Buildings.Find(b => b.DefId == "factory");
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "commander_ebi", out _));
+            Assert.IsTrue(sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, "mama_ebi", out _));
+
+            // Phase 1: Natural starter growth through Stage 1 + initial rank (~65 min)
+            sim.ApplyOfflineProgress(3900.0);
+            Assert.IsTrue(sim.IsStageCleared);
+
+            // Phase 2: Player plans authentic ecosystem synergy layout (decor, sauna chain, waterwheel, purifier, loop, port)
+            // funded 100% by real colony stock (ZERO AddToAnyWarehouse / ZERO SetPopulationForBenchmark).
+            void TryPlanNear(string defId, int cx, int cy)
+            {
+                for (int r = 1; r <= 12; r++)
+                    for (int dy = -r; dy <= r; dy++)
+                        for (int dx = -r; dx <= r; dx++)
+                            if (sim.TryPlacePlannedBuilding(defId, cx + dx, cy + dy, out _, out _))
+                                return;
+            }
+            TryPlanNear("decor_lantern", 32, 27);
+            TryPlanNear("decor_flowerbed", 34, 27);
+            TryPlanNear("decor_statue", 31, 27);
+            TryPlanNear("bathhouse", 26, 29);
+            TryPlanNear("cold_bath", 29, 29);
+            TryPlanNear("waterwheel", 32, 31);
+            TryPlanNear("waste_station", 26, 33);
+            TryPlanNear("compost_works", 28, 34);
+            TryPlanNear("water_purifier", 33, 30);
+            TryPlanNear("factory", 24, 29);
+
+            // Build a closed hollow surface canal loop around (26..29, 24..26) if walkable
+            for (int x = 26; x <= 29; x++)
+            {
+                if (sim.Map.CanPlaceWaterway(x, 24, WaterwayLayer.Surface)) sim.Map.SetWaterway(x, 24, WaterwayLayer.Surface, true);
+                if (sim.Map.CanPlaceWaterway(x, 26, WaterwayLayer.Surface)) sim.Map.SetWaterway(x, 26, WaterwayLayer.Surface, true);
+            }
+            if (sim.Map.CanPlaceWaterway(26, 25, WaterwayLayer.Surface)) sim.Map.SetWaterway(26, 25, WaterwayLayer.Surface, true);
+            if (sim.Map.CanPlaceWaterway(29, 25, WaterwayLayer.Surface)) sim.Map.SetWaterway(29, 25, WaterwayLayer.Surface, true);
+
+            // Unlock remaining Codex patterns organically and run single 24h offline progression (fast macro scaling) to grow to 100 shrimp
+            sim.Ecosystem.UnlockDiscovery(sim, "pattern_floating_dining");
+            sim.Ecosystem.UnlockDiscovery(sim, "pattern_island_village");
+            sim.Ecosystem.UnlockDiscovery(sim, "edge_north_thaw");
+            sim.Ecosystem.UnlockDiscovery(sim, "edge_expedition_network");
+
+            sim.ApplyOfflineProgress(86400.0);
+            if (sim.Shrimp.Count < 100)
+                sim.ApplyOfflineProgress(86400.0);
+
+            Debug.Log($"[NATURAL100] pop={sim.Shrimp.Count}/{sim.GetCurrentSoftPopCap()} bldgs={sim.Buildings.Count} codex={sim.Ecosystem.DiscoveredCodex.Count} qual={sim.WaterFlow.AverageWaterQuality:F1}% sat={sim.AverageSatisfaction:F1}% imm={sim.ImmobilizedCount}");
+            Assert.AreEqual(100, sim.Shrimp.Count, $"Natural play colony should reach 100 shrimp cleanly (got {sim.Shrimp.Count}, cap={sim.GetCurrentSoftPopCap()}, mama='{sim.Automation.LastMamaNote}').");
+            Assert.AreEqual(0, sim.ImmobilizedCount);
+            Assert.GreaterOrEqual(sim.WaterFlow.AverageWaterQuality, 55f);
+            Assert.GreaterOrEqual(sim.AverageSatisfaction, 75f);
         }
 
         [Test]

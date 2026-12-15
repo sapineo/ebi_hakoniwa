@@ -67,6 +67,10 @@ namespace EbiHakoniwa.Simulation
         public int BuildingLayoutVersion { get; private set; } = 1;
         public OfflineProgressSummary LastOfflineSummary { get; private set; }
         public readonly HashSet<string> ClaimedColonyMilestones = new HashSet<string>();
+        private bool _hasActiveWasteInfra;
+        private bool _hasActiveBathhouse;
+        private bool _hasActiveColdBath;
+        private bool _hasActiveClinic;
 
         public static readonly ColonyMilestoneDef[] PostClearMilestones =
         {
@@ -439,6 +443,44 @@ namespace EbiHakoniwa.Simulation
             return cap;
         }
 
+        public string GetPopulationCapBreakdownText()
+        {
+            int curCap = GetCurrentSoftPopCap();
+            int baseCap = CurrentStage != null ? Math.Max(CurrentStage.clearTargetPopulation + 16, 40) : 40;
+            bool rCanal = ClaimedColonyMilestones.Contains("rank_canal_town");
+            bool rHarm = ClaimedColonyMilestones.Contains("rank_harmony_village");
+            int codexBonus = ClaimedColonyMilestones.Count > 0 ? Math.Min(40, (Ecosystem.DiscoveredCodex.Count / 2) * 10) : 0;
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"現在自動人口上限: {Shrimp.Count}/{curCap}体 (基本{baseCap}");
+            if (rCanal) sb.Append(" +水郷10");
+            if (rHarm) sb.Append(" +仲良し10");
+            if (codexBonus > 0) sb.Append($" +知恵{codexBonus}");
+            sb.AppendLine(")");
+
+            sb.AppendLine($"・[{(rCanal ? "達成" : "未")}] 賑わいの水郷 (+10): 人口35体＆満足度85%＆水路40マス");
+            sb.AppendLine($"・[{(rHarm ? "達成" : "未")}] 仲良しコロニー (+10): 仲良しペア5組＆装飾3個");
+            if (ClaimedColonyMilestones.Count == 0)
+            {
+                sb.AppendLine("・知恵ぶくろボーナス (最大+40): 上記ランク1つ達成後に2種類発見ごとに+10");
+            }
+            else if (codexBonus < 40)
+            {
+                int nextTarget = ((codexBonus / 10) + 1) * 2;
+                sb.AppendLine($"・次の知恵ぶくろ (+10): 発見 {Ecosystem.DiscoveredCodex.Count}/{nextTarget} 種類 (上限最大100)");
+            }
+            else
+            {
+                sb.AppendLine("・知恵ぶくろボーナス最大到達 (+40 → 自動上限100体)");
+            }
+
+            if (Shrimp.Count >= 42 && !Ecosystem.EvaluateMamaReadiness(this, out string blockReason))
+                sb.Append($"・まま増産待機中: {blockReason}");
+            else
+                sb.Append($"・水質 {WaterFlow.AverageWaterQuality:F0}% / ごみ {Ecosystem.ColonyWaste:F0}%");
+            return sb.ToString();
+        }
+
         public bool TrySetWaterwayFlow(int gx, int gy, sbyte dx, sbyte dy, out string error)
         {
             if (!Map.InBounds(gx, gy) || !Map.Waterways.HasWaterway(gx, gy, WaterwayLayer.Surface))
@@ -619,7 +661,7 @@ namespace EbiHakoniwa.Simulation
             }
 
             double simTarget = Math.Min(86400.0, elapsedRealSeconds);
-            double settleReserve = simTarget > 3600.0 ? 30.0 : 0.0;
+            double settleReserve = simTarget > 1800.0 ? 30.0 : 0.0;
             double mainTarget = simTarget - settleReserve;
 
             _offlineSession = new OfflineProgressSession
@@ -628,7 +670,7 @@ namespace EbiHakoniwa.Simulation
                 SimTarget = simTarget,
                 MainTarget = mainTarget,
                 SettleReserve = settleReserve,
-                PhaseAEnd = Math.Min(3600.0, mainTarget),
+                PhaseAEnd = Math.Min(1800.0, mainTarget),
                 Simulated = 0.0,
                 OrigPathBudget = Pathfinder.MaxFreshSearchesPerTick,
                 BeforeShrimp = Shrimp.Count,
@@ -883,11 +925,22 @@ namespace EbiHakoniwa.Simulation
                 }
             }
 
-            // 3. Advance queued factory births & specialist automation cycles
-            Factory.Tick(this, chunkSec);
-            Automation.Tick(this, Math.Max(4f, chunkSec * 0.05f));
+            for (int bi = 0; bi < Buildings.Count; bi++)
+            {
+                if (Buildings[bi].CompostBoostTimer > 0f)
+                    Buildings[bi].CompostBoostTimer = Mathf.Max(0f, Buildings[bi].CompostBoostTimer - chunkSec);
+            }
+
+            // 3. Advance queued factory births & specialist automation cycles (2 sub-slices per macro chunk)
+            float subChunk = chunkSec / 2f;
+            float autoSlice = Math.Max(4f, subChunk * 0.08f);
+            for (int si = 0; si < 2; si++)
+            {
+                Factory.Tick(this, subChunk);
+                Automation.Tick(this, autoSlice, si == 0);
+            }
             Expeditions.Tick(this, chunkSec);
-            WaterFlow.Tick(this, Math.Min(2f, chunkSec));
+            WaterFlow.ForceEvaluate(this);
             Ecosystem.Tick(this, Math.Min(10f, chunkSec));
 
             // 4. Resident steady-state nutrition & comfort convergence
@@ -917,17 +970,18 @@ namespace EbiHakoniwa.Simulation
             bool hasWorkers = (Shrimp.Count - ImmobilizedCount) > 0;
             if (!hasWorkers) return 0f;
 
+            int workerScale = Math.Min(4, 1 + Shrimp.Count / 25);
             switch (resourceId)
             {
                 // Strict chain parity: never fabricate processed resources without their required production building
-                case "lumber": return HasActiveBuilding("lumbermill") ? 0.06f : 0f;
-                case "koromo_flour": return (HasActiveBuilding("farm") && HasActiveBuilding("mill")) ? 0.08f : 0f;
-                case "purupuru_water": return HasActiveBuilding("waterworks") ? 0.08f : 0f;
-                case "life_crystal": return (HasActiveBuilding("refinery") && (HasActiveBuilding("quarry") || Shrimp.Count >= 4)) ? 0.025f : 0f;
-                case "raw_wood": return 0.03f;
-                case "koromo_wheat": return HasActiveBuilding("farm") ? 0.04f : 0f;
-                case "raw_water": return 0.03f;
-                case "raw_stone": return HasActiveBuilding("quarry") ? 0.04f : 0.02f;
+                case "lumber": return CountActiveBuildingsByDef("lumbermill") * 0.06f;
+                case "koromo_flour": return Math.Min(CountActiveBuildingsByDef("farm"), CountActiveBuildingsByDef("mill")) * 0.14f;
+                case "purupuru_water": return CountActiveBuildingsByDef("waterworks") * 0.12f;
+                case "life_crystal": return (HasActiveBuilding("quarry") || Shrimp.Count >= 4) ? CountActiveBuildingsByDef("refinery") * 0.035f : 0f;
+                case "raw_wood": return 0.03f * workerScale;
+                case "koromo_wheat": return CountActiveBuildingsByDef("farm") * 0.06f;
+                case "raw_water": return 0.03f * workerScale;
+                case "raw_stone": return (HasActiveBuilding("quarry") ? 0.04f : 0.02f) * workerScale;
                 default: return 0f;
             }
         }
@@ -1191,6 +1245,7 @@ namespace EbiHakoniwa.Simulation
             }
 
             WaterFlow.Tick(this, dt);
+            RefreshCachedBuildingFlagsAndDecay(dt);
             Ecosystem.Tick(this, dt);
             Automation.Tick(this, dt);
 
@@ -1392,7 +1447,7 @@ namespace EbiHakoniwa.Simulation
 
                 if (s.IsImmobilized)
                 {
-                    float clinicBoost = HasActiveBuilding("clinic") ? 2.0f : 1.0f;
+                    float clinicBoost = _hasActiveClinic ? 2.0f : 1.0f;
                     s.Stamina = Mathf.Min(100f, s.Stamina + dt * 4.5f * clinicBoost);
                     s.Fatigue = Mathf.Max(0f, s.Fatigue - dt * 3.5f * clinicBoost);
                 }
@@ -1796,9 +1851,9 @@ namespace EbiHakoniwa.Simulation
             if (s.Hunger >= 65f && TryDispatchEat(s)) return;
 
             // 2. Survival: Fatigue / alternating sauna chain / Hygiene
-            if (s.VisitedHotBathRecently && s.TotonouBuffTimer <= 0f && HasActiveBuilding("cold_bath") && TryDispatchBath(s, "cold_bath")) return;
+            if (s.VisitedHotBathRecently && s.TotonouBuffTimer <= 0f && _hasActiveColdBath && TryDispatchBath(s, "cold_bath")) return;
             if (s.Fatigue >= 72f && TryDispatchSleep(s)) return;
-            if (s.Hygiene <= 60f && HasActiveBuilding("bathhouse") && TryDispatchBath(s, "bathhouse")) return;
+            if (s.Hygiene <= 60f && _hasActiveBathhouse && TryDispatchBath(s, "bathhouse")) return;
 
             // 3. Happiness / Caretaker assistance / Recreation
             if (s.Personality == ShrimpPersonality.Caretaker && s.SocialCooldown <= 0f && TryDispatchCaretakerHelp(s)) return;
@@ -1818,6 +1873,7 @@ namespace EbiHakoniwa.Simulation
 
             if (s.AssignedJob == JobType.Haul || s.AssignedJob == JobType.Auto)
             {
+                if (TryDispatchWasteAndCompostCycle(s)) return;
                 if (TryDispatchOutputHaul(s)) return;
             }
 
@@ -1837,6 +1893,7 @@ namespace EbiHakoniwa.Simulation
                 if (TryDispatchConstruction(s)) return;
                 if (TryDispatchProcessInputSupply(s)) return;
                 if (TryDispatchProcessWork(s)) return;
+                if (TryDispatchWasteAndCompostCycle(s)) return;
                 if (TryDispatchOutputHaul(s)) return;
                 if (TryDispatchGatherBuildingWork(s)) return;
                 if (TryDispatchNaturalGather(s)) return;
@@ -2157,6 +2214,15 @@ namespace EbiHakoniwa.Simulation
                 s.Happiness = s.Satisfaction;
                 if (s.Personality == ShrimpPersonality.Foodie && foodId == "koromo_flour" && s.Memories.Count < 6)
                     s.AddMemory(Day, "おいしいころも粉をお腹いっぱい食べた");
+
+                var mealVenue = GetBuilding(s.TargetBuildingId);
+                if (mealVenue != null && mealVenue.DefId == "dining")
+                {
+                    if (mealVenue.OrganicWasteBuffer < 12)
+                        mealVenue.OrganicWasteBuffer++;
+                    else
+                        Ecosystem.ColonyWaste = Mathf.Min(100f, Ecosystem.ColonyWaste + 1.5f);
+                }
             }
             else
             {
@@ -2307,7 +2373,22 @@ namespace EbiHakoniwa.Simulation
 
             string resId = s.PendingResourceId;
             int reserved = Reservations.ConsumeStockReservation(srcBuilding.InstanceId, resId, s.Id);
-            int taken = srcBuilding.RemoveStored(resId, reserved > 0 ? reserved : GetCarryCapacity(s));
+            int reqAmt = reserved > 0 ? reserved : GetCarryCapacity(s);
+            int taken;
+            if (resId == "organic_waste")
+            {
+                taken = Math.Min(reqAmt, srcBuilding.OrganicWasteBuffer);
+                srcBuilding.OrganicWasteBuffer -= taken;
+            }
+            else if (resId == "compost")
+            {
+                taken = Math.Min(reqAmt, srcBuilding.CompostReadyBuffer);
+                srcBuilding.CompostReadyBuffer -= taken;
+            }
+            else
+            {
+                taken = srcBuilding.RemoveStored(resId, reqAmt);
+            }
             if (taken <= 0)
             {
                 ResetToIdle(s, "在庫なし");
@@ -2352,6 +2433,18 @@ namespace EbiHakoniwa.Simulation
             {
                 dest.AddDelivered(s.CarriedResourceId, s.CarriedAmount);
                 RecordFlow(s.CarriedResourceId, 0, 0, s.CarriedAmount);
+            }
+            else if (s.CarriedResourceId == "compost" && dest.DefId == "farm")
+            {
+                dest.CompostBoostTimer = Mathf.Min(360f, dest.CompostBoostTimer + 180f * s.CarriedAmount);
+                Ecosystem.CompostDeliveriesCount++;
+                Ecosystem.UnlockDiscovery(this, "chain_waste_cycle");
+                Ecosystem.ColonyWaste = Mathf.Max(0f, Ecosystem.ColonyWaste - 3f * s.CarriedAmount);
+            }
+            else if (s.CarriedResourceId == "organic_waste" && (dest.DefId == "compost_works" || dest.DefId == "waste_station"))
+            {
+                dest.OrganicWasteBuffer += s.CarriedAmount;
+                Ecosystem.ColonyWaste = Mathf.Max(0f, Ecosystem.ColonyWaste - 2f * s.CarriedAmount);
             }
             else if (Config.Buildings.TryGetValue(dest.DefId, out var def) &&
                      def.category == "process" &&
@@ -2513,7 +2606,7 @@ namespace EbiHakoniwa.Simulation
                 if (b.DefId == "farm")
                 {
                     if (WaterFlow.GreenhouseFarmIds.Contains(b.InstanceId)) envMult += 0.35f;
-                    if (Ecosystem.IsWasteCycleActive) envMult += 0.35f;
+                    if (b.CompostBoostTimer > 0f) envMult += 0.35f;
                 }
                 b.ProductionProgress += dt * GetEffectiveWorkSpeed(s) * envMult;
                 if (b.ProductionProgress >= Math.Max(0.5f, def.processTimeSec))
@@ -2531,6 +2624,47 @@ namespace EbiHakoniwa.Simulation
                     s.ClearTargetAndPath();
                     if (!TryDispatchDeliverToWarehouse(s))
                         ResetToIdle(s, "採集完了");
+                }
+                return;
+            }
+
+            if (b.DefId == "compost_works")
+            {
+                if (b.OrganicWasteBuffer < 1 || b.CompostReadyBuffer >= 12)
+                {
+                    ResetToIdle(s, "堆肥待機");
+                    return;
+                }
+                s.Motion = ShrimpMotion.Build;
+                b.ProductionProgress += dt * GetEffectiveWorkSpeed(s);
+                if (b.ProductionProgress >= 3.0f)
+                {
+                    b.ProductionProgress = 0f;
+                    b.OrganicWasteBuffer--;
+                    b.CompostReadyBuffer = Math.Min(12, b.CompostReadyBuffer + 2);
+                    Ecosystem.ColonyWaste = Mathf.Max(0f, Ecosystem.ColonyWaste - 6f);
+                    s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.01f);
+                    RecordFirstJobMilestone(s, "堆肥づくり");
+
+                    int take = Math.Min(GetCarryCapacity(s), b.CompostReadyBuffer);
+                    var farm = FindFarmNeedingCompost(s.GridPos);
+                    if (take > 0 && farm != null)
+                    {
+                        b.CompostReadyBuffer -= take;
+                        s.CarriedResourceId = "compost";
+                        s.CarriedAmount = take;
+                        Reservations.ReleaseAllForShrimp(s.Id);
+                        s.ClearTargetAndPath();
+                        if (!TryStartPathToBuilding(s, farm, ShrimpActivityState.MovingToDeliver, "農地へたい肥を運搬中"))
+                        {
+                            b.CompostReadyBuffer += take;
+                            s.CarriedResourceId = string.Empty;
+                            s.CarriedAmount = 0;
+                            ResetToIdle(s, "堆肥完了");
+                        }
+                        return;
+                    }
+                    ResetToIdle(s, "堆肥が完成！");
                 }
                 return;
             }
@@ -2569,6 +2703,127 @@ namespace EbiHakoniwa.Simulation
                 }
                 ResetToIdle(s, $"{def.name}加工完了");
             }
+        }
+
+        private BuildingInstance FindFarmNeedingCompost(Vector2 fromPos)
+        {
+            BuildingInstance best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var f = Buildings[i];
+                if (f.DefId != "farm" || f.State != BuildingState.Active || !f.IsEnabled) continue;
+                if (f.CompostBoostTimer >= 120f) continue;
+                float score = f.CompostBoostTimer + (f.FootprintCenterGrid - fromPos).magnitude * 0.25f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = f;
+                }
+            }
+            return best;
+        }
+
+        private void RefreshCachedBuildingFlagsAndDecay(float dt)
+        {
+            _hasActiveWasteInfra = false;
+            _hasActiveBathhouse = false;
+            _hasActiveColdBath = false;
+            _hasActiveClinic = false;
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var b = Buildings[i];
+                if (b.CompostBoostTimer > 0f)
+                    b.CompostBoostTimer = Mathf.Max(0f, b.CompostBoostTimer - dt);
+                if (b.State != BuildingState.Active || !b.IsEnabled) continue;
+                switch (b.DefId)
+                {
+                    case "compost_works":
+                    case "waste_station":
+                        _hasActiveWasteInfra = true;
+                        break;
+                    case "bathhouse":
+                        _hasActiveBathhouse = true;
+                        break;
+                    case "cold_bath":
+                        _hasActiveColdBath = true;
+                        break;
+                    case "clinic":
+                        _hasActiveClinic = true;
+                        break;
+                }
+            }
+        }
+
+        private bool TryDispatchWasteAndCompostCycle(ShrimpAgent s)
+        {
+            if (!_hasActiveWasteInfra) return false;
+            // 1. Haul ready compost from compost_works to an active farm needing fertilization
+            var targetFarm = FindFarmNeedingCompost(s.GridPos);
+            if (targetFarm != null)
+            {
+                for (int i = 0; i < Buildings.Count; i++)
+                {
+                    var cw = Buildings[i];
+                    if (cw.DefId != "compost_works" || cw.State != BuildingState.Active || !cw.IsEnabled) continue;
+                    int avail = cw.CompostReadyBuffer - Reservations.GetReservedStock(cw.InstanceId, "compost");
+                    if (avail <= 0) continue;
+
+                    int take = Math.Min(GetCarryCapacity(s), avail);
+                    if (Reservations.TryReserveStock(cw.InstanceId, "compost", s.Id, take, cw.CompostReadyBuffer))
+                    {
+                        s.PendingResourceId = "compost";
+                        s.PendingAmount = targetFarm.InstanceId;
+                        if (TryStartPathToBuilding(s, cw, ShrimpActivityState.MovingToPickup, "堆肥施設からたい肥を回収へ"))
+                            return true;
+                        Reservations.ReleaseAllForShrimp(s.Id);
+                    }
+                }
+            }
+
+            // 2. Process organic waste into compost at compost_works
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var cw = Buildings[i];
+                if (cw.DefId != "compost_works" || cw.State != BuildingState.Active || !cw.IsEnabled) continue;
+                if (cw.OrganicWasteBuffer < 1 || cw.CompostReadyBuffer >= 12) continue;
+                if (Reservations.TryReserveBuildingSlot(cw.InstanceId, s.Id, 1))
+                {
+                    if (TryStartPathToBuilding(s, cw, ShrimpActivityState.MovingToProcess, "堆肥施設でたい肥づくり"))
+                        return true;
+                    Reservations.ReleaseAllForShrimp(s.Id);
+                }
+            }
+
+            // 3. Collect organic waste from dining -> compost_works (preferred) or waste_station, and waste_station -> compost_works
+            var compostDest = FindNearestActiveBuilding(s.GridPos, "compost_works", b => b.IsEnabled && b.OrganicWasteBuffer < 10);
+            var stationDest = FindNearestActiveBuilding(s.GridPos, "waste_station", b => b.IsEnabled && b.OrganicWasteBuffer < 16);
+
+            for (int i = 0; i < Buildings.Count; i++)
+            {
+                var src = Buildings[i];
+                if (src.State != BuildingState.Active || !src.IsEnabled) continue;
+                if (src.DefId != "dining" && src.DefId != "waste_station") continue;
+
+                var dest = src.DefId == "dining" ? (compostDest ?? stationDest) : compostDest;
+                if (dest == null) continue;
+
+                int avail = src.OrganicWasteBuffer - Reservations.GetReservedStock(src.InstanceId, "organic_waste");
+                if (avail <= 0) continue;
+
+                int take = Math.Min(GetCarryCapacity(s), avail);
+                if (Reservations.TryReserveStock(src.InstanceId, "organic_waste", s.Id, take, src.OrganicWasteBuffer))
+                {
+                    s.PendingResourceId = "organic_waste";
+                    s.PendingAmount = dest.InstanceId;
+                    string label = src.DefId == "dining" ? "食堂の生ごみを回収へ" : "ごみ集積所から堆肥施設へ";
+                    if (TryStartPathToBuilding(s, src, ShrimpActivityState.MovingToPickup, label))
+                        return true;
+                    Reservations.ReleaseAllForShrimp(s.Id);
+                }
+            }
+
+            return false;
         }
 
         private bool TryDispatchOutputHaul(ShrimpAgent s)
@@ -2812,6 +3067,9 @@ namespace EbiHakoniwa.Simulation
                 aiStartCursor = _aiStartCursor,
                 rngState = _rngState,
                 colonyWaste = Ecosystem.ColonyWaste,
+                waterFlowAccum = WaterFlow.AccumSec,
+                ecosystemEvalAccum = Ecosystem.EvalAccum,
+                compostDeliveriesCount = Ecosystem.CompostDeliveriesCount,
                 completedExpeditionsCount = Expeditions.CompletedExpeditionsCount,
                 nextExpeditionId = Expeditions.NextExpeditionId,
                 automationPolicy = new AutomationPolicy
@@ -2852,7 +3110,13 @@ namespace EbiHakoniwa.Simulation
                                 y = y,
                                 layer = (int)layer,
                                 flowX = wc.FlowDirX,
-                                flowY = wc.FlowDirY
+                                flowY = wc.FlowDirY,
+                                hasWaterProps = true,
+                                waterQuality = wc.WaterQuality,
+                                waterTemp = wc.WaterTemp,
+                                hasMist = wc.HasMist,
+                                isLoop = wc.IsLoopTile,
+                                flowSpeed = wc.FlowSpeed
                             });
                         }
                     }
@@ -2880,9 +3144,13 @@ namespace EbiHakoniwa.Simulation
                     ElapsedSec = ex.ElapsedSec,
                     DurationSec = ex.DurationSec,
                     MidLetterSent = ex.MidLetterSent,
-                    IsThawedBonus = ex.IsThawedBonus
+                    IsThawedBonus = ex.IsThawedBonus,
+                    ResourceFocus = ex.ResourceFocus,
+                    AutoRedispatch = ex.AutoRedispatch
                 });
             }
+            for (int hi = 0; hi < Expeditions.History.Count; hi++)
+                data.expeditionHistory.Add(Expeditions.History[hi]);
 
             foreach (var b in Buildings)
             {
@@ -2897,7 +3165,10 @@ namespace EbiHakoniwa.Simulation
                     productionProgress = b.ProductionProgress,
                     isEnabled = b.IsEnabled,
                     inputBufferCount = b.InputBufferCount,
-                    outputBufferCount = b.OutputBufferCount
+                    outputBufferCount = b.OutputBufferCount,
+                    organicWasteBuffer = b.OrganicWasteBuffer,
+                    compostReadyBuffer = b.CompostReadyBuffer,
+                    compostBoostTimer = b.CompostBoostTimer
                 };
                 foreach (var kv in b.DeliveredMaterials)
                     sb.deliveredMaterials.Add(new SavedResourceStack { resourceId = kv.Key, amount = kv.Value });
@@ -3065,6 +3336,11 @@ namespace EbiHakoniwa.Simulation
                     Map.SetWaterway(w.x, w.y, wl, true);
                     if (w.flowX != 0 || w.flowY != 0)
                         Map.Waterways.SetFlowDirection(w.x, w.y, (sbyte)w.flowX, (sbyte)w.flowY, wl);
+                    if (w.hasWaterProps)
+                    {
+                        float spd = w.flowSpeed > 0.1f ? w.flowSpeed : 1.0f;
+                        Map.Waterways.SetWaterProperties(w.x, w.y, w.waterQuality, w.waterTemp, w.hasMist, w.isLoop, spd, wl);
+                    }
                 }
             }
             WaterwayVersion++;
@@ -3096,7 +3372,10 @@ namespace EbiHakoniwa.Simulation
                     ProductionProgress = sb.productionProgress,
                     IsEnabled = sb.isEnabled,
                     InputBufferCount = sb.inputBufferCount,
-                    OutputBufferCount = sb.outputBufferCount
+                    OutputBufferCount = sb.outputBufferCount,
+                    OrganicWasteBuffer = sb.organicWasteBuffer,
+                    CompostReadyBuffer = sb.compostReadyBuffer,
+                    CompostBoostTimer = sb.compostBoostTimer
                 };
                 if (sb.deliveredMaterials != null)
                     foreach (var m in sb.deliveredMaterials)
@@ -3255,6 +3534,8 @@ namespace EbiHakoniwa.Simulation
             }
 
             Ecosystem.ColonyWaste = data.colonyWaste;
+            Ecosystem.EvalAccum = data.ecosystemEvalAccum;
+            Ecosystem.CompostDeliveriesCount = data.compostDeliveriesCount;
             if (data.discoveredCodex != null)
             {
                 for (int i = 0; i < data.discoveredCodex.Count; i++)
@@ -3269,7 +3550,16 @@ namespace EbiHakoniwa.Simulation
                     if (data.activeExpeditions[i] != null)
                         Expeditions.ActiveExpeditions.Add(data.activeExpeditions[i]);
             }
+            if (data.expeditionHistory != null)
+            {
+                for (int i = 0; i < data.expeditionHistory.Count; i++)
+                    if (!string.IsNullOrEmpty(data.expeditionHistory[i]))
+                        Expeditions.History.Add(data.expeditionHistory[i]);
+            }
+            WaterFlow.AccumSec = data.waterFlowAccum;
             WaterFlow.RestoreDerivedState(this);
+            Ecosystem.RecomputeDerivedFlags(this);
+            RefreshCachedBuildingFlagsAndDecay(0f);
         }
 
         private void RestoreShrimpStateAfterLoad(ShrimpAgent s, int savedReservedStock = 0)
@@ -3345,8 +3635,11 @@ namespace EbiHakoniwa.Simulation
                     if (s.ActivityState == ShrimpActivityState.MovingToPickup && !string.IsNullOrEmpty(s.PendingResourceId))
                     {
                         int desired = savedReservedStock > 0 ? savedReservedStock : GetCarryCapacity(s);
-                        int take = Math.Min(desired, b.GetStored(s.PendingResourceId));
-                        if (take > 0) Reservations.TryReserveStock(b.InstanceId, s.PendingResourceId, s.Id, take, b.GetStored(s.PendingResourceId));
+                        int availStock = s.PendingResourceId == "organic_waste"
+                            ? b.OrganicWasteBuffer
+                            : (s.PendingResourceId == "compost" ? b.CompostReadyBuffer : b.GetStored(s.PendingResourceId));
+                        int take = Math.Min(desired, availStock);
+                        if (take > 0) Reservations.TryReserveStock(b.InstanceId, s.PendingResourceId, s.Id, take, availStock);
                     }
                     else if (s.ActivityState == ShrimpActivityState.MovingToEat && s.PendingResourceId != "wild_forage" && s.PendingAmount > 0)
                     {

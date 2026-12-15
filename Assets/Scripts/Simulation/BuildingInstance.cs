@@ -24,6 +24,9 @@ namespace EbiHakoniwa.Simulation
 
         public int InputBufferCount;
         public int OutputBufferCount;
+        public int OrganicWasteBuffer;
+        public int CompostReadyBuffer;
+        public float CompostBoostTimer;
 
         public Vector2 FootprintCenterGrid =>
             new Vector2(GridX + (Width - 1) * 0.5f, GridY + (Height - 1) * 0.5f);

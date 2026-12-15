@@ -492,7 +492,10 @@ namespace EbiHakoniwa.Simulation
 
         public string GetResourceName(string id)
         {
-            return Resources.TryGetValue(id, out var def) ? def.name : id;
+            if (Resources.TryGetValue(id, out var def)) return def.name;
+            if (id == "organic_waste") return "生ごみ";
+            if (id == "compost") return "たい肥";
+            return id;
         }
     }
 

@@ -35,6 +35,9 @@ namespace EbiHakoniwa.Simulation
         public bool isEnabled;
         public int inputBufferCount;
         public int outputBufferCount;
+        public int organicWasteBuffer;
+        public int compostReadyBuffer;
+        public float compostBoostTimer;
         public List<SavedResourceStack> deliveredMaterials = new List<SavedResourceStack>();
         public List<SavedResourceStack> localStorage = new List<SavedResourceStack>();
     }
@@ -47,6 +50,12 @@ namespace EbiHakoniwa.Simulation
         public int layer;
         public int flowX;
         public int flowY;
+        public bool hasWaterProps;
+        public float waterQuality = 85f;
+        public float waterTemp = 50f;
+        public bool hasMist;
+        public bool isLoop;
+        public float flowSpeed = 1f;
     }
 
     [Serializable]
@@ -162,6 +171,9 @@ namespace EbiHakoniwa.Simulation
         public int aiStartCursor;
         public uint rngState = 2026u;
         public float colonyWaste;
+        public float waterFlowAccum;
+        public float ecosystemEvalAccum;
+        public int compostDeliveriesCount;
         public int completedExpeditionsCount;
         public int nextExpeditionId = 1;
         public AutomationPolicy automationPolicy = new AutomationPolicy();
@@ -173,6 +185,7 @@ namespace EbiHakoniwa.Simulation
         public List<string> claimedColonyMilestones = new List<string>();
         public List<string> discoveredCodex = new List<string>();
         public List<ExpeditionRecord> activeExpeditions = new List<ExpeditionRecord>();
+        public List<string> expeditionHistory = new List<string>();
         public List<SavedBuildingData> buildings = new List<SavedBuildingData>();
         public List<SavedShrimpData> shrimp = new List<SavedShrimpData>();
         public List<FactoryOrder> factoryOrders = new List<FactoryOrder>();

@@ -36,6 +36,12 @@ namespace EbiHakoniwa.Simulation
         public float ColonyWaste { get; set; }
         public float AverageHygiene { get; private set; } = 100f;
         public bool IsWasteCycleActive { get; private set; }
+        public int CompostDeliveriesCount { get; set; }
+        public float EvalAccum
+        {
+            get => _evalAccum;
+            set => _evalAccum = Mathf.Max(0f, value);
+        }
         public readonly HashSet<string> DiscoveredCodex = new HashSet<string>();
 
         private float _evalAccum;
@@ -45,8 +51,44 @@ namespace EbiHakoniwa.Simulation
             ColonyWaste = 0f;
             AverageHygiene = 100f;
             IsWasteCycleActive = false;
+            CompostDeliveriesCount = 0;
             DiscoveredCodex.Clear();
             _evalAccum = 0f;
+        }
+
+        public void RecomputeDerivedFlags(SimulationEngine sim)
+        {
+            if (sim == null) return;
+            int dining = 0, composts = 0, farms = 0;
+            bool hasFertilizedFarm = false;
+            for (int i = 0; i < sim.Buildings.Count; i++)
+            {
+                var b = sim.Buildings[i];
+                if (b.State != BuildingState.Active || !b.IsEnabled) continue;
+                switch (b.DefId)
+                {
+                    case "dining": dining++; break;
+                    case "compost_works": composts++; break;
+                    case "farm":
+                        farms++;
+                        if (b.CompostBoostTimer > 0f) hasFertilizedFarm = true;
+                        break;
+                }
+            }
+            IsWasteCycleActive = CompostDeliveriesCount > 0 && hasFertilizedFarm && dining > 0 && composts > 0 && farms > 0;
+
+            int pop = sim.Shrimp.Count;
+            if (pop > 0)
+            {
+                float hSum = 0f;
+                for (int i = 0; i < pop; i++)
+                    hSum += sim.Shrimp[i].Hygiene;
+                AverageHygiene = hSum / pop;
+            }
+            else
+            {
+                AverageHygiene = 100f;
+            }
         }
 
         public void Tick(SimulationEngine sim, float dt)
@@ -60,6 +102,7 @@ namespace EbiHakoniwa.Simulation
             int farms = 0;
             int bathhouses = 0;
             int coldBaths = 0;
+            bool hasFertilizedFarm = false;
 
             for (int i = 0; i < sim.Buildings.Count; i++)
             {
@@ -70,13 +113,16 @@ namespace EbiHakoniwa.Simulation
                     case "waste_station": wasteStations++; break;
                     case "compost_works": composts++; break;
                     case "dining": dining++; break;
-                    case "farm": farms++; break;
+                    case "farm":
+                        farms++;
+                        if (b.CompostBoostTimer > 0f) hasFertilizedFarm = true;
+                        break;
                     case "bathhouse": bathhouses++; break;
                     case "cold_bath": coldBaths++; break;
                 }
             }
 
-            IsWasteCycleActive = dining > 0 && wasteStations > 0 && composts > 0 && farms > 0;
+            IsWasteCycleActive = CompostDeliveriesCount > 0 && hasFertilizedFarm && dining > 0 && composts > 0 && farms > 0;
 
             // Colony waste accumulates gently when population > 22 without enough waste stations
             float wasteGen = Math.Max(0, pop - 22) * 0.032f;
