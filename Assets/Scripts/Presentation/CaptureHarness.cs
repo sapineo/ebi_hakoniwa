@@ -548,6 +548,25 @@ namespace EbiHakoniwa.Presentation
             {
                 if (OffscreenCapture)
                 {
+                    if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dockCycle") >= 0)
+                    {
+                        _ui.OpenCaptureView("taskbar");
+                        var sample = Sim.CaptureSaveData();
+                        foreach (bool night in new[] {false, true})
+                        {
+                            sample.timeOfDay = night ? .03f : .5f;
+                            Sim.RestoreFromSaveData(sample);
+                            Sim.Shrimp[0].ActivityState = ShrimpActivityState.Sleeping;
+                            Sim.Shrimp[0].Motion = ShrimpMotion.Sleep;
+                            Sim.Shrimp[1].Hunger = 80;
+                            Sim.Shrimp[2].ActivityState = ShrimpActivityState.MovingToSocial;
+                            Sim.Shrimp[2].CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+                            yield return new WaitForSecondsRealtime(.4f);
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, night ? "night.png" : "day.png"));
+                        }
+                        Application.Quit();
+                        yield break;
+                    }
                     if (Array.IndexOf(Environment.GetCommandLineArgs(), "-portraitHud") >= 0)
                     {
                         var checks = new StringBuilder();

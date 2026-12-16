@@ -30,6 +30,12 @@ namespace EbiHakoniwa.Presentation
         private SimulationEngine _sim;
         private SpriteCatalog _catalog;
         private Camera _cam;
+        private VillageSea _sea;
+        private readonly Dictionary<ShrimpAgent, Vector2> _spacing = new Dictionary<ShrimpAgent, Vector2>(128);
+        private readonly Dictionary<Vector3Int,int> _occupancy = new Dictionary<Vector3Int,int>(128);
+        private Color[] _grass;
+
+        private void OnDestroy() => _sea?.Dispose();
 
         private Transform _groundRotor;
         private Transform _terrainRoot;
@@ -73,6 +79,8 @@ namespace EbiHakoniwa.Presentation
             Projection = new VillageProjection(sim.Map.Width,sim.Map.Height);
             _catalog = catalog;
             _cam = cam;
+            _sea = new VillageSea(transform);
+            _grass = new Color[sim.Map.Width * sim.Map.Height];
 
             _terrainRoot = new GameObject("TerrainRoot").transform;
             _terrainRoot.SetParent(transform, false);
@@ -121,6 +129,7 @@ namespace EbiHakoniwa.Presentation
         public void RefreshAfterWorldReset()
         {
             _previous.Clear();
+            _spacing.Clear();
             foreach (var kv in _buildingViews)
             {
                 if (kv.Value?.Main != null) Destroy(kv.Value.Main.gameObject);
@@ -475,13 +484,14 @@ namespace EbiHakoniwa.Presentation
             if (_cam == null || _sim == null) return;
             Color terrainTint = ComputeAmbientTint(out Color skyColor, out Color natureTint);
             _cam.backgroundColor = skyColor;
+            _sea.Sync(_cam,terrainTint);
 
             if (_tileRenderers != null)
             {
                 for (int i = 0; i < _tileRenderers.Length; i++)
                 {
                     var tr = _tileRenderers[i];
-                    if (tr != null && tr.enabled) tr.color = terrainTint;
+                    if (tr != null && tr.enabled) tr.color = terrainTint * _grass[i];
                 }
             }
             if (_natureRenderers != null)
@@ -950,6 +960,8 @@ namespace EbiHakoniwa.Presentation
                 });
             }
 
+            _occupancy.Clear();
+            float ease = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
             int visCount = 0;
             for (int i = 0; i < _shrimpPool.Count; i++)
             {
@@ -968,7 +980,17 @@ namespace EbiHakoniwa.Presentation
                 }
                 var home = _sim.SleepingAtHome(agent) ? _sim.GetBuilding(agent.HomeBuildingId) : null;
                 Vector2 grid = home != null ? home.FootprintCenterGrid : DisplayGrid(agent);
-                Vector2 wp = Projection.GridToWorld(grid);
+                Vector2 offset = Vector2.zero;
+                if (home == null)
+                {
+                    var key = new Vector3Int(Mathf.RoundToInt(grid.x), Mathf.RoundToInt(grid.y), (int)agent.CurrentLayer);
+                    _occupancy.TryGetValue(key, out int rank);
+                    _occupancy[key] = rank + 1;
+                    _spacing.TryGetValue(agent, out var prior);
+                    offset = Vector2.Lerp(prior, CrowdOffset(rank), ease);
+                }
+                _spacing[agent] = offset;
+                Vector2 wp = Projection.GridToWorld(grid) + offset;
                 bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
                 if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);
                 if (!vis) continue;
@@ -1039,10 +1061,16 @@ namespace EbiHakoniwa.Presentation
         private void SyncShrimpEmote(ShrimpView sv, ShrimpAgent agent)
         {
             var esr = sv.Emote;
+            var emoteId = Emote(agent, out float floatAmp, out float bobSpeed, out float emoteScale);
+            ApplyEmote(esr, sv, agent, emoteId, floatAmp, bobSpeed, emoteScale);
+        }
+
+        internal static string Emote(ShrimpAgent agent, out float floatAmp, out float bobSpeed, out float emoteScale)
+        {
             string emoteId = null;
-            float floatAmp = 0.04f;
-            float bobSpeed = 4.5f;
-            float emoteScale = 0.8f;
+            floatAmp = 0.04f;
+            bobSpeed = 4.5f;
+            emoteScale = 0.8f;
 
             if (agent.IsImmobilized)
             {
@@ -1099,6 +1127,11 @@ namespace EbiHakoniwa.Presentation
                 emoteScale = 0.65f;
             }
 
+            return emoteId;
+        }
+
+        private void ApplyEmote(SpriteRenderer esr, ShrimpView sv, ShrimpAgent agent, string emoteId, float floatAmp, float bobSpeed, float emoteScale)
+        {
             if (string.IsNullOrEmpty(emoteId))
             {
                 if (esr.enabled) esr.enabled = false;
@@ -1112,10 +1145,20 @@ namespace EbiHakoniwa.Presentation
             esr.sortingOrder = sv.Body.sortingOrder + 3;
         }
 
+        public static Vector2 CrowdOffset(int rank)
+        {
+            if (rank <= 0) return Vector2.zero;
+            float angle = (rank-1) * 2.399963f;
+            float radius = Mathf.Min(.53f, .225f + .045f * rank);
+            return new Vector2(Mathf.Cos(angle)*radius, Mathf.Sin(angle)*radius*.56f);
+        }
+
         public Vector2 ResidentWorldPosition(ShrimpAgent s)
         {
             var home = _sim.SleepingAtHome(s) ? _sim.GetBuilding(s.HomeBuildingId) : null;
-            return Projection.GridToWorld(home != null ? home.FootprintCenterGrid : DisplayGrid(s));
+            if (home != null) return Projection.GridToWorld(home.FootprintCenterGrid);
+            _spacing.TryGetValue(s, out var offset);
+            return Projection.GridToWorld(DisplayGrid(s)) + offset;
         }
 
         private void SyncSelectionHighlight()
@@ -1194,7 +1237,16 @@ namespace EbiHakoniwa.Presentation
 
         private Sprite GetTerrainSprite(int x, int y)
         {
-            string lid = _sim.Map.GetTile(x,y).Terrain == TerrainType.Road ? $"tile_road_mask_{Projection.Mask(IsoAutoTiler.ComputeRoadMask(_sim.Map,x,y)):00}" : IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
+            var ground = _sim.Map.GetTile(x,y).Terrain;
+            int patch = unchecked(((x/3)*73856093 ^ (y/3)*19349663 ^ (x+y)*17) >> 2) & 3;
+            _grass[y*_sim.Map.Width+x] = ground != TerrainType.Grass ? Color.white : patch switch
+            {
+                0 => new Color(.92f,.97f,1f),
+                1 => new Color(1f,.98f,.88f),
+                2 => new Color(.96f,1f,.94f),
+                _ => Color.white
+            };
+            string lid = ground == TerrainType.Road ? $"tile_road_mask_{Projection.Mask(IsoAutoTiler.ComputeRoadMask(_sim.Map,x,y)):00}" : IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
             return _catalog.GetStaticSprite(lid);
         }
 

@@ -65,6 +65,7 @@ namespace EbiHakoniwa.Presentation
         private Text _autoLabel;
         private readonly Text[] _stock = new Text[8];
         private static readonly string[] StockIds = { "raw_wood", "lumber", "koromo_wheat", "koromo_flour", "raw_water", "purupuru_water", "raw_stone", "life_crystal" };
+        private Text _cycleSpeed;
         private readonly List<Button> _speedButtons = new List<Button>();
         private Text _taskbarHighlightText;
         private RectTransform _topBarRt;
@@ -504,6 +505,9 @@ namespace EbiHakoniwa.Presentation
                 if (!isPortrait)
                     _topResourcesText.transform.SetSiblingIndex(1);
                 _topRow2.gameObject.SetActive(isPortrait);
+                _cycleSpeed.transform.parent.gameObject.SetActive(isPortrait);
+                foreach (var button in _speedButtons) button.gameObject.SetActive(!isPortrait);
+                _topSummaryText.GetComponent<LayoutElement>().preferredWidth = isPortrait ? 274 : 222;
 
             }
 
@@ -651,6 +655,11 @@ namespace EbiHakoniwa.Presentation
             _conditions.alignment = TextAnchor.MiddleCenter;
             Fit(_conditions);
 
+            _cycleSpeed = CreateButton(_topRow1, "", Color.blue, 80, () =>
+            {
+                _sim.SimSpeed = _sim.SimSpeed switch { 0 => 1, 1 => 2, 2 => 4, _ => 0 };
+                RefreshTopBar();
+            }).GetComponentInChildren<Text>();
             foreach (int rate in new[] { 0, 1, 2, 4 })
             {
                 _speedButtons.Add(CreateButton(_topRow1, rate == 0 ? "停止" : rate+"x", Color.blue,
@@ -922,7 +931,7 @@ namespace EbiHakoniwa.Presentation
                 $"えびたちが水郷の村で元気に暮らせるようになりました！\n\n" +
                 $"・到達人口: {_sim.Shrimp.Count}体（目標 {_sim.CurrentStage.clearTargetPopulation}体）\n" +
                 $"・平均満足度: {_sim.AverageSatisfaction:F1}%（目標 {_sim.CurrentStage.clearTargetSatisfaction:F0}%）\n" +
-                $"・経過日数: {_sim.Day}日目（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
+                $"・経過日数: {_sim.DisplayDays}日（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
                 $"高架・地下貨物水路と水門を解放！ 水路敷設から層を切り替えられます。";
             _clearModal.SetActive(true);
         }
@@ -1171,6 +1180,9 @@ namespace EbiHakoniwa.Presentation
             _factoryModal.SetActive(false);
         }
 
+        private RectTransform _launch;
+        private Text _voyagePlan;
+
         private void BuildExpeditionModal()
         {
             _expeditionModal = CreateCenteredModal("ExpeditionModal", "@expeditionTitle", 680f, 500f, out Transform body);
@@ -1182,7 +1194,34 @@ namespace EbiHakoniwa.Presentation
             srt.pivot = new Vector2(0f, 1f);
             srt.anchoredPosition = new Vector2(0f, 0f);
 
-            _expeditionContent = CreateScrollArea(body, new Vector2(0f, 0f), new Vector2(0f, -44f));
+            srt.sizeDelta = new Vector2(0, 40);
+            _expeditionContent = CreateScrollArea(body, new Vector2(0, 50), new Vector2(0, -44));
+            _voyagePlan = CreateText(body, "VoyagePlan", "", 16, Color.white, 455, 42);
+            _voyagePlan.rectTransform.anchorMin = _voyagePlan.rectTransform.anchorMax =
+                _voyagePlan.rectTransform.pivot = Vector2.zero;
+            _voyagePlan.rectTransform.anchoredPosition = Vector2.zero;
+            Fit(_voyagePlan);
+            var launch = CreateButton(body, "遠征出発！", new Color(0.20f, 0.66f, 0.42f), 168, () =>
+            {
+                if (_expSelectedShrimpId < 0)
+                {
+                    ShowToast(English?"Choose an available Explorer or Carrier.":"出発できる遠征えび（探検えび・運搬えび）が待機していません。");
+                    return;
+                }
+                if (_sim.Expeditions.TryDispatchExpedition(_sim, _expSelectedShrimpId, _expSelectedDir, _expSelectedScale, _expSelectedFocus, _expAutoRedispatch, out string exErr))
+                {
+                    ShowToast(English?"Sailing to "+T("route."+_expSelectedDir):$"遠征隊が「{ExpeditionSystem.GetDirectionLabel(_expSelectedDir)}」へ出発！");
+                    RefreshExpeditionModal(true);
+                    RefreshInspector();
+                }
+                else
+                {
+                    ShowToast(English?"Check the crew, harbor and canal connection.":exErr);
+                }
+            }, 42f);
+            _launch = (RectTransform)launch.transform;
+            _launch.anchorMin = _launch.anchorMax = _launch.pivot = Vector2.right;
+            _launch.anchoredPosition = Vector2.zero;
             _expeditionModal.SetActive(false);
         }
 
@@ -1200,7 +1239,6 @@ namespace EbiHakoniwa.Presentation
                 return;
             }
             _lastExpStateStamp = stamp;
-            UpdateExpeditionSummaryText();
 
             for (int i = _expeditionContent.childCount - 1; i >= 0; i--)
                 Destroy(_expeditionContent.GetChild(i).gameObject);
@@ -1219,6 +1257,7 @@ namespace EbiHakoniwa.Presentation
                 if (sh.Id == _expSelectedShrimpId && !busy) selectedValid = true;
             }
             if (!selectedValid) _expSelectedShrimpId = firstReady != null ? firstReady.Id : -1;
+            UpdateExpeditionSummaryText();
 
             int shownExpShrimp = 0;
             for (int i = 0; i < _sim.Shrimp.Count; i++)
@@ -1300,24 +1339,6 @@ namespace EbiHakoniwa.Presentation
                     RefreshExpeditionModal(true);
                 }, 30f);
             }
-            CreateButton(focusRow.transform, "遠征出発！", new Color(0.20f, 0.66f, 0.42f), 116, () =>
-            {
-                if (_expSelectedShrimpId < 0)
-                {
-                    ShowToast(English?"Choose an available Explorer or Carrier.":"出発できる遠征えび（探検えび・運搬えび）が待機していません。");
-                    return;
-                }
-                if (_sim.Expeditions.TryDispatchExpedition(_sim, _expSelectedShrimpId, _expSelectedDir, _expSelectedScale, _expSelectedFocus, _expAutoRedispatch, out string exErr))
-                {
-                    ShowToast(English?"Sailing to "+T("route."+_expSelectedDir):$"遠征隊が「{ExpeditionSystem.GetDirectionLabel(_expSelectedDir)}」へ出発！");
-                    RefreshExpeditionModal(true);
-                    RefreshInspector();
-                }
-                else
-                {
-                    ShowToast(English?"Check the crew, harbor and canal connection.":exErr);
-                }
-            }, 32f);
 
             // 4. Active expeditions
             CreateText(_expeditionContent, "HdrActive", English?$"At sea ({_sim.Expeditions.ActiveExpeditions.Count})":$"【進行中の遠征 ({_sim.Expeditions.ActiveExpeditions.Count})】", 13, new Color(0.75f, 0.94f, 1f), 620, 22);
@@ -1360,6 +1381,9 @@ namespace EbiHakoniwa.Presentation
         private void UpdateExpeditionSummaryText()
         {
             if (_expeditionSummaryText == null || _sim == null) return;
+            var crew = _sim.GetShrimp(_expSelectedShrimpId);
+            float minutes = ExpeditionSystem.TravelSeconds(_expSelectedScale, _sim.Upgrades.GetModifiers(crew?.SpeciesId)) / 60f;
+            _voyagePlan.text = $"{T("route."+_expSelectedDir)}   •   {minutes:0.#} {(English ? "min" : "分")}   •   {T("focus."+_expSelectedFocus)}";
             _expeditionSummaryText.text=string.Format(T("eCount"),_sim.WaterFlow.ConnectedEdges.Count,
                 _sim.Expeditions.ActiveExpeditions.Count,_sim.Expeditions.CompletedExpeditionsCount)+"\n"+
                 string.Format(T("eLimit"),ExpeditionSystem.SpecialtyReserve);
@@ -1369,6 +1393,7 @@ namespace EbiHakoniwa.Presentation
         {
             var row = CreatePanel(parent, name, new Color(0.15f, 0.20f, 0.28f, 0.85f));
             var le = row.AddComponent<LayoutElement>();
+            ((RectTransform)row.transform).sizeDelta = new Vector2(0, height+6);
             le.minHeight = le.preferredHeight = height+6;
             le.flexibleHeight = 0;
             var hlg = row.AddComponent<HorizontalLayoutGroup>();
@@ -1924,14 +1949,14 @@ namespace EbiHakoniwa.Presentation
             if (_statusPillRt != null)
                 _statusPillRt.GetComponentInChildren<Text>().text = English ? $"Goal: {_sim.CurrentStage.clearTargetPopulation} shrimp" : _sim.GetNextColonyGoalSummary();
             var summary = (_sim.Shrimp.Count,_sim.GetTotalHousingCapacity(),_sim.GetCurrentSoftPopCap(),
-                Mathf.RoundToInt(_sim.AverageSatisfaction),_sim.Day,_sim.GetSeasonLabel(),_sim.GetTimeOfDayLabel(),_sim.GetWeatherLabel());
+                Mathf.RoundToInt(_sim.AverageSatisfaction),_sim.DisplayDays,_sim.GetSeasonLabel(),_sim.GetTimeOfDayLabel(),_sim.GetWeatherLabel());
             if (_summaryKey != summary || string.IsNullOrEmpty(_topSummaryText.text))
             {
                 _summaryKey = summary;
                 var (count,beds,cap,mood,day,season,hour,weather) = _summaryKey;
                 _topSummaryText.text = English
-                    ? $"Shrimp {count}/{beds}   Happy {mood}%\nDay {day}   {(_sim.IsNight?"Night":"Daytime")}   Cap {cap}"
-                    : $"えび{count}/{beds}  枠{cap}  満足{mood}%\n{day}日目　{season}・{hour}/{weather}";
+                    ? $"Shrimp {count}/{beds}   Happy {mood}%\n{day}d   {(_sim.IsNight?"Night":"Daytime")}   Cap {cap}"
+                    : $"えび{count}/{beds}  枠{cap}  満足{mood}%\n経過{day}日　{season}・{hour}/{weather}";
             }
             for (int i=0; i<_stock.Length; i++)
             {
@@ -1947,6 +1972,10 @@ namespace EbiHakoniwa.Presentation
                 var (water,lore) = conditions;
                 _conditions.text = English ? $"Water {water}%\nLore {lore}/12" : $"水質 {water}%\n知恵 {lore}/12";
             }
+            _cycleSpeed.text = _sim.SimSpeed switch
+            {
+                1 => "1x  ›", 2 => "2x  ›", 4 => "4x  ›", _ => English ? "Paused ›" : "停止 ›"
+            };
             for (int i=0; i<_speedButtons.Count; i++)
             {
                 bool active = _sim.SimSpeed == (i == 3 ? 4 : i);

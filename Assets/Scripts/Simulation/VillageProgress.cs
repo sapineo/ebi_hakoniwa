@@ -12,6 +12,8 @@ namespace EbiHakoniwa.Simulation
         public string VillageNews { get; private set; }
         public string GardenStory { get; private set; }
         private const double DaySeconds = 86400;
+        public static int ElapsedDays(double seconds) => Math.Max(0, (int)(seconds / DaySeconds));
+        public int DisplayDays => StandardGrowth ? ElapsedDays(VillageSeconds) : Day;
         private static readonly double[] Days = { 0, 1.0 / 24, 1, 3, 10, 21, 29.5 };
         private static readonly int[] Residents = { 10, 12, 15, 25, 50, 80, 100 };
 

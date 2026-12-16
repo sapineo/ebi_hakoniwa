@@ -197,11 +197,26 @@ namespace EbiHakoniwa.Simulation
 
         public bool EvaluateMamaReadiness(SimulationEngine sim, out string blockingReason)
         {
+            bool ready = CheckReadiness(sim, out var status);
+            blockingReason = status.Key switch
+            {
+                "auto.housing" => $"空き住宅待ち ({status.A}/{status.B})",
+                "auto.health" => $"行動不能者の回復待ち ({status.A}体)",
+                "auto.quality" => $"水質改善待ち（水質 {status.A}% < 55%、浄水施設推奨）",
+                "auto.waste" => $"衛生改善待ち（ごみ {status.A}% > 75%、ごみ集積所推奨）",
+                "auto.mood" => $"生活満足度回復待ち ({status.A}% < 70%)",
+                _ => string.Empty
+            };
+            return ready;
+        }
+
+        internal bool CheckReadiness(SimulationEngine sim, out AutomationStatus blockingReason)
+        {
             int housingCap = sim.GetTotalHousingCapacity();
             int effectivePop = sim.Shrimp.Count + sim.Factory.Queue.Count;
             if (effectivePop >= housingCap)
             {
-                blockingReason = $"空き住宅待ち ({effectivePop}/{housingCap})";
+                blockingReason = new("auto.housing", effectivePop, housingCap);
                 return false;
             }
             // For larger populations (>= 42), Mama checks lifelines (immobilized, water quality, waste, satisfaction)
@@ -209,27 +224,27 @@ namespace EbiHakoniwa.Simulation
             {
                 if (sim.ImmobilizedCount > 0)
                 {
-                    blockingReason = $"行動不能者の回復待ち ({sim.ImmobilizedCount}体)";
+                    blockingReason = new("auto.health", sim.ImmobilizedCount);
                     return false;
                 }
                 if (sim.WaterFlow.AverageWaterQuality < 55f)
                 {
-                    blockingReason = $"水質改善待ち（水質 {sim.WaterFlow.AverageWaterQuality:F0}% < 55%、浄水施設推奨）";
+                    blockingReason = new("auto.quality", Mathf.RoundToInt(sim.WaterFlow.AverageWaterQuality));
                     return false;
                 }
                 if (ColonyWaste > 75f)
                 {
-                    blockingReason = $"衛生改善待ち（ごみ {ColonyWaste:F0}% > 75%、ごみ集積所推奨）";
+                    blockingReason = new("auto.waste", Mathf.RoundToInt(ColonyWaste));
                     return false;
                 }
                 if (sim.AverageSatisfaction < 70f)
                 {
-                    blockingReason = $"生活満足度回復待ち ({sim.AverageSatisfaction:F0}% < 70%)";
+                    blockingReason = new("auto.mood", Mathf.RoundToInt(sim.AverageSatisfaction));
                     return false;
                 }
             }
 
-            blockingReason = string.Empty;
+            blockingReason = default;
             return true;
         }
     }

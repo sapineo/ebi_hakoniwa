@@ -350,7 +350,7 @@
     },
     {
       "key": "stats",
-      "text": "{0}日目　{1}体"
+      "text": "経過{0}日　{1}体"
     },
     {
       "key": "unknownSave",
@@ -1187,6 +1187,118 @@
     {
       "key": "trait.Explorer",
       "text": "探検好き"
+    },
+    {
+      "key": "restore",
+      "text": "復元"
+    },
+    {
+      "key": "restorePrompt",
+      "text": "枠{0}を直前の退避データに戻しますか？"
+    },
+    {
+      "key": "auto.waiting",
+      "text": "待機中"
+    },
+    {
+      "key": "auto.buildOff",
+      "text": "自動建築はオフ"
+    },
+    {
+      "key": "auto.balanced",
+      "text": "施設バランス良好"
+    },
+    {
+      "key": "auto.reserve",
+      "text": "手動建築用の木材を確保中（{0}/{1}）"
+    },
+    {
+      "key": "auto.building",
+      "text": "建築現場の完了を待機中"
+    },
+    {
+      "key": "auto.materials",
+      "text": "{2}の資材待ち"
+    },
+    {
+      "key": "auto.planned",
+      "text": "{2} ({0},{1}) を建築指示"
+    },
+    {
+      "key": "auto.site",
+      "text": "{2}の配置候補地を探索中"
+    },
+    {
+      "key": "auto.canalOff",
+      "text": "自動水路はオフ"
+    },
+    {
+      "key": "auto.wood",
+      "text": "建築用の木材確保を優先中"
+    },
+    {
+      "key": "auto.enough",
+      "text": "施設数に対して十分な水路があります"
+    },
+    {
+      "key": "auto.laid",
+      "text": "({0},{1}) に水路を自動敷設"
+    },
+    {
+      "key": "auto.flow",
+      "text": "水路網は順調"
+    },
+    {
+      "key": "auto.hatchOff",
+      "text": "自動生産はオフ"
+    },
+    {
+      "key": "auto.capacity",
+      "text": "村の定住規模に到達（維持中）"
+    },
+    {
+      "key": "auto.factory",
+      "text": "稼働中の工場なし"
+    },
+    {
+      "key": "auto.queue",
+      "text": "工場生産中のため待機"
+    },
+    {
+      "key": "auto.stock",
+      "text": "余剰資材待ち（{2}）"
+    },
+    {
+      "key": "auto.ordered",
+      "text": "余剰資材で「{2}」を生産予約"
+    },
+    {
+      "key": "auto.locked",
+      "text": "農地を完成させると生産を解放"
+    },
+    {
+      "key": "auto.retry",
+      "text": "工場の在庫確認待ち"
+    },
+    {
+      "key": "auto.housing",
+      "text": "空き住宅待ち ({0}/{1})"
+    },
+    {
+      "key": "auto.health",
+      "text": "行動不能者の回復待ち ({0}体)"
+    },
+    {
+      "key": "auto.quality",
+      "text": "水質改善待ち（{0}% < 55%、浄水施設推奨）"
+    },
+    {
+      "key": "auto.waste",
+      "text": "衛生改善待ち（ごみ {0}% > 75%、ごみ集積所推奨）"
+    },
+    {
+      "key": "auto.mood",
+      "text": "生活満足度回復待ち ({0}% < 70%)"
     }
   ]
 }

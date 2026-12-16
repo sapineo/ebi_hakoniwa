@@ -6,13 +6,21 @@ Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## VillageRefine（2026-12-16）
+
+- 本番の上部バーと保存枠は村の経過日数を表示。SimulationEngine.DisplayDays は VillageSeconds の満日数を使い、旧セーブのヘッダーは totalSimSeconds で補う。Day は昼夜や天候処理用に維持。セーブ形式は v3 のまま。
+- VillageSlots.RestoreLatest に新しい検証用エンジンを渡す。データの読込と検証は既存枠の退避より先に行う。現在の村を復元した場合は自動保存を抑えてシーンを読み直す。退避ファイルの世代順は退避時の更新日時順。
+- AutomationStatus は表示用のキー、数値2つと対象ID。AutomationPanel が日英の auto.* と種族・施設・資材名で文を組み立てる。LastCommanderNote などのログ値はキー。読み込み時に経路の混雑判定を変えないよう Pathfinder は経路のバッファだけを再利用する。
+- 縦画面は Tools/check_portrait.ps1 で上部速度切替、出航フッターと航路行の高さも検査。常駐の昼夜比較は Windows 試遊版に -captureOffscreen -dockCycle -captureMilestone3Dir 出力先 を渡す。撮影用の3体に睡眠・空腹・交流を設定。配布版は撮影コードなし。
+- 月間試験は人口・満足度に加え経過30日、水質90%以上と知恵10件以上、介入試験は終了時の水質90%以上も検査する。
+
 ## 設定と成熟村の追加対応（2026-12-16）
 
 - Save v3 の追加項目は population、hasSlotSnapshot、shrimp[].reservedBuildingSlot。旧データの人口は初回に住民リストから読み、予約は従来の再構築処理を通す。VillageSlots.Inspect は新形式を小さなヘッダー型に読み込む。ファイル全体の文字列は読み込むため設定画面を開く時と切替時だけ利用する。
-- VillageSlots.Archive は対象の本体と .bak を同じ保存先の GUID 付き .archive と .archive.bak に退避する。復元用UIと自動削除はない。ステージAIは自動水路のみ32＋施設数×3マスまで。Pathfinder の経路キーは通行コストが上がる混雑を考慮する。
+- VillageSlots.Archive は対象の本体と .bak を同じ保存先の GUID 付き .archive と .archive.bak に退避する。設定で直前の退避を復元できる。退避成功時にスロットごとに最新3世代を残し、正規の名前に一致した旧世代だけを削除する。ステージAIは自動水路のみ32＋施設数×3マスまで。Pathfinder の経路キーは通行コストが上がる混雑を考慮する。
 - 自動管理は AutomationPanel、住民表示の英訳は ResidentText。Tools/check_portrait.ps1 は日本語と英語の各9画面を検査する。4つの英語パネルについて表示中の日本語残存も確認する。
 - 音源差し替えは Assets/Resources/Audio 配下に Day、Night、Stream、Wind、Rain の各 AudioClip を置く。未登録分は起動時に合成する。Windows試遊版の成熟村測定に -audioBench を加えると音声を有効にし音量設定は読み書きしない。-sampleHeap は Unity Profiler の Mono ヒープ使用量の正の差分を記録する。これは個々の割り当てバイト数ではない。
-- 最新試遊版は Builds/VillagePolish/Playtest/EbiHakoniwa.exe。通常のビルド出力先は従来どおり。仮の歯車アイコンは generate_stage1_placeholders.py 経由で追加。
+- 最新試遊版は Builds/VillageRefine/Playtest/EbiHakoniwa.exe。通常のビルド出力先は従来どおり。仮の歯車アイコンは generate_stage1_placeholders.py 経由で追加。
 
 ## Step 1 追加検証と Step 2 初版（2026-12-16）
 

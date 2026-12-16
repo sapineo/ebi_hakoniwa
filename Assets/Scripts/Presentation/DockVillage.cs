@@ -14,6 +14,7 @@ namespace EbiHakoniwa.Presentation
         private readonly Image _sky;
         private readonly List<Image> _scenery = new List<Image>();
         private readonly List<Image> _residents = new List<Image>();
+        private readonly List<Image> _emotes = new List<Image>();
         private readonly List<Image> _cargo = new List<Image>();
         private readonly List<Text> _names = new List<Text>();
         private readonly List<ShrimpAgent> _visible = new List<ShrimpAgent>();
@@ -104,11 +105,16 @@ namespace EbiHakoniwa.Presentation
             }
             _sky.color = _sim.CurrentSeason == SeasonKind.Autumn ? new Color(1,.83f,.68f) :
                 _sim.CurrentSeason == SeasonKind.Winter ? new Color(.81f,.91f,1) : Color.white;
+            float daylight = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.19f,.36f,Mathf.Min(_sim.TimeOfDay,1f-_sim.TimeOfDay)));
+            var light = Color.Lerp(new Color(.39f,.50f,.80f), Color.white, daylight);
+            if (_sim.CurrentWeather == WeatherKind.LightRain) light *= new Color(.79f,.88f,.97f);
+            _sky.color *= light;
             for (int i=0;i<_scenery.Count;i++)
             {
                 var img = _scenery[i];
                 img.gameObject.SetActive(i<count);
                 if (i>=count) continue;
+                img.color = Color.Lerp(light,Color.white,.16f);
                 string asset = "nat_tree";
                 int index = i/2;
                 if (i%2 == 1 && index < _sim.Buildings.Count)
@@ -150,6 +156,7 @@ namespace EbiHakoniwa.Presentation
                     if (_visible.Count > 0) _select(_visible[(_start + slot) % _visible.Count].Id);
                 });
                 _cargo.Add(Picture(img.transform,"Cargo"));
+                _emotes.Add(Picture(img.transform,"Mood"));
                 var badge = Picture(img.transform,"Nameplate");
                 badge.sprite = VillageSkin.Frame(VillageSkin.Finish.Inset);
                 badge.type = Image.Type.Sliced;
@@ -183,6 +190,15 @@ namespace EbiHakoniwa.Presentation
                     x += Mathf.Sin(time*1.5f)*Mathf.Clamp((span/slots-86)*.5f,0,10);
                 var sprite = _catalog.GetShrimpFrame(s.SpeciesId,s.Facing,s.Motion,time);
                 Place(img,x,19+bob,Mathf.Min(h-20,s.Id == _focus ? 106 : 86),sprite);
+                var mood = _emotes[i];
+                string symbol = IsoMapRenderer.Emote(s, out _, out _, out _);
+                mood.enabled = symbol != null;
+                if (mood.enabled)
+                {
+                    float size = Mathf.Min(23,h*.21f);
+                    float y = Mathf.Min(h-21-bob-size,img.rectTransform.sizeDelta.y*.72f);
+                    Place(mood,img.rectTransform.sizeDelta.x*.75f,y,size,_catalog.GetStaticSprite(symbol));
+                }
                 var cargo = _cargo[i];
                 cargo.enabled = s.IsCarrying && s.ActivityState != ShrimpActivityState.Eating;
                 if (cargo.enabled)

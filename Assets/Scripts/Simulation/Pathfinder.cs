@@ -33,7 +33,9 @@ namespace EbiHakoniwa.Simulation
                 ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion ^ Congestion.GetHashCode();
         }
 
-        private readonly Dictionary<CacheKey, Vector2Int[]> _cache = new Dictionary<CacheKey, Vector2Int[]>(2048);
+        private readonly Dictionary<CacheKey, List<Vector2Int>> _cache = new(MaxCacheEntries);
+        private readonly Stack<List<Vector2Int>> _pool = new(MaxCacheEntries);
+        private readonly List<Vector2Int> _path3D = new(32);
         private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(2048);
         private const int MaxCacheEntries = 2048;
 
@@ -61,6 +63,7 @@ namespace EbiHakoniwa.Simulation
             if (_routingVersion == _map.Waterways.RoutingVersion) return;
             _routingVersion = _map.Waterways.RoutingVersion;
             _regionVersion = -1;
+            foreach (var value in _cache.Values) Recycle(value);
             _cache.Clear();
             _cacheOrder.Clear();
         }
@@ -307,7 +310,7 @@ namespace EbiHakoniwa.Simulation
         public bool FindPath3D(Vector3Int start, Vector3Int goal, List<Vector3Int> outPath)
         {
             outPath.Clear();
-            var tmp = new List<Vector2Int>(32);
+            var tmp = _path3D;
             if (!FindPath(new Vector2Int(start.x, start.y), new Vector2Int(goal.x, goal.y), tmp, carrying: start.z < 0 || goal.z < 0))
                 return false;
 
@@ -332,15 +335,29 @@ namespace EbiHakoniwa.Simulation
             outPath.Reverse();
         }
 
+        private void Recycle(List<Vector2Int> value)
+        {
+            if (value == null || value.Capacity > 256 || _pool.Count >= MaxCacheEntries) return;
+            value.Clear();
+            _pool.Push(value);
+        }
+
         private void StoreCache(CacheKey key, List<Vector2Int> path)
         {
             if (_cache.ContainsKey(key)) return;
             if (_cacheOrder.Count >= MaxCacheEntries)
             {
                 var old = _cacheOrder.Dequeue();
+                Recycle(_cache[old]);
                 _cache.Remove(old);
             }
-            _cache[key] = path != null ? path.ToArray() : null;
+            List<Vector2Int> copy = null;
+            if (path != null)
+            {
+                copy = _pool.Count > 0 ? _pool.Pop() : new List<Vector2Int>(Math.Max(16,path.Count));
+                copy.AddRange(path);
+            }
+            _cache[key] = copy;
             _cacheOrder.Enqueue(key);
         }
 

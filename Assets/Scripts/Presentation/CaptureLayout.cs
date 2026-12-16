@@ -65,7 +65,21 @@ namespace EbiHakoniwa.Presentation
             if (mode=="construction") Add(_buildDrawerRt);
             if (mode=="care") Add(_inspectorRt);
             if (mode=="automation") Add((RectTransform)_automationModal.transform);
-            if (mode=="voyages") Add((RectTransform)_expeditionModal.transform);
+            if (Bounds(_topSummaryText.rectTransform).width < 270 || !_cycleSpeed.gameObject.activeInHierarchy ||
+                _speedButtons.Exists(button => button.gameObject.activeInHierarchy))
+                throw new InvalidOperationException("Portrait speed controls");
+            if (mode=="voyages")
+            {
+                Add((RectTransform)_expeditionModal.transform);
+                var launch=Bounds(_launch);
+                var body=Bounds((RectTransform)_launch.parent);
+                if (!_launch.gameObject.activeInHierarchy || launch.yMin<body.yMin-.5f || launch.xMax>body.xMax+.5f ||
+                    launch.Overlaps(Bounds((RectTransform)_expeditionContent.parent)))
+                    throw new InvalidOperationException("Launch footer clipped");
+                foreach(string name in new[]{"DirRow1","DirRow2"})
+                    if (Bounds((RectTransform)_expeditionContent.Find(name)).height>41)
+                        throw new InvalidOperationException("Oversized route row");
+            }
             Transform panel=mode switch { "upgrades"=>_upgradeModal.transform,"care"=>_inspectorRt,
                 "automation"=>_automationModal.transform,"voyages"=>_expeditionModal.transform,_=>null };
             if (English && panel!=null)

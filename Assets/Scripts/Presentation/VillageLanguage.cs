@@ -62,12 +62,13 @@ namespace EbiHakoniwa.Presentation
 
         private static string Local(string value) => VillageStrings.Key(value) is string key ? VillageStrings.Get(key) : value;
 
-        private string ResourceName(string id) => !English ? _sim.Config.GetResourceName(id) : id switch {
+        private string ResourceName(string id) => !English ? _sim.Config.GetResourceName(id) : EnglishResource(id);
+        internal static string EnglishResource(string id) => id switch {
             "raw_wood"=>"Logs","lumber"=>"Wood","raw_water"=>"Spring water","purupuru_water"=>"Water",
             "raw_stone"=>"Stone","life_crystal"=>"Crystal","koromo_wheat"=>"Grain","koromo_flour"=>"Flour",
             "sea_salt"=>"Sea salt","wild_herb"=>"Herbs","compost"=>"Compost","organic_waste"=>"Waste",_=>id
         };
-        private static string SiteName(BuildingDef b) => !English ? b.name : b.id switch {
+        internal static string SiteName(BuildingDef b) => !English ? b.name : b.id switch {
             "factory"=>"Hatchery","house"=>"Home","warehouse"=>"Warehouse","lumbermill"=>"Sawmill",
             "farm"=>"Farm","mill"=>"Flour mill","waterworks"=>"Waterworks","quarry"=>"Quarry",
             "refinery"=>"Crystal refinery","dining"=>"Canteen","rest"=>"Lounge","recreation"=>"Playground",

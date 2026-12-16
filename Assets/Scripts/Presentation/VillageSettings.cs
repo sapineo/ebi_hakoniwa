@@ -18,6 +18,8 @@ namespace EbiHakoniwa.Presentation
         readonly Text[] _levels = new Text[3];
         readonly Button[] _slots = new Button[SaveManager.SlotCount];
         readonly Button _confirm;
+        readonly Button[] _restore=new Button[SaveManager.SlotCount];
+        bool _restoring;
         readonly Button[] _reset=new Button[SaveManager.SlotCount];
         readonly VillageSlots.Header[] _headers=new VillageSlots.Header[SaveManager.SlotCount];
         int _warning;
@@ -84,7 +86,8 @@ namespace EbiHakoniwa.Presentation
             {
                 int slot=i+1;
                 _slots[i]=ButtonAt("",(i-1)*178,-127,172,()=>Select(slot),false,78);
-                _reset[i]=ButtonAt("",(i-1)*178,-186,172,()=>Warn(slot),false,34);
+                _reset[i]=ButtonAt("",(i-1)*178-44,-186,84,()=>Warn(slot,false),false,34);
+                _restore[i]=ButtonAt("@restore",(i-1)*178+44,-186,84,()=>Warn(slot,true),false,34);
             }
             _confirm=ButtonAt("",-125,-231,240,Confirm,true);
             _back=ButtonAt("",125,-231,240,Close,true).GetComponentInChildren<Text>();
@@ -117,11 +120,19 @@ namespace EbiHakoniwa.Presentation
         void Inspect()
         {
             for(int i=0;i<_headers.Length;i++)
+            {
                 _headers[i]=_preview ? null : VillageSlots.Inspect(i+1);
+                bool hasArchive=_preview ? i==0 : VillageSlots.CanRestore(i+1);
+                _restore[i].gameObject.SetActive(hasArchive);
+                var reset=(RectTransform)_reset[i].transform;
+                reset.sizeDelta=new Vector2(hasArchive?84:172,34);
+                reset.anchoredPosition=new Vector2((i-1)*178-(hasArchive?44:0),-186);
+            }
         }
 
-        void Warn(int slot)
+        void Warn(int slot,bool restoring)
         {
+            _restoring=restoring;
             _slot=slot;
             _warning=1;
             Refresh();
@@ -142,7 +153,7 @@ namespace EbiHakoniwa.Presentation
             if (_warning==2)
             {
                 _warning=0;
-                if (_game.ResetSlot(_slot))
+                if (_restoring ? _game.RestoreSlot(_slot) : _game.ResetSlot(_slot))
                 {
                     _slot=0;
                     Inspect();
@@ -201,13 +212,14 @@ namespace EbiHakoniwa.Presentation
                 bool exists=!_preview && SaveManager.SlotExists(slot);
                 _slots[i].interactable=!current && !_preview && _warning==0;
                 _reset[i].gameObject.SetActive(exists || current);
+                _restore[i].interactable=!_preview && _warning==0;
                 _reset[i].interactable=!_preview && _warning==0;
                 _reset[i].GetComponentInChildren<Text>().text=Get(current?"restart":"delete");
                 var info=_headers[i];
                 string details=exists ? "\n"+Get("unknownSave") : "";
                 if (info!=null || current)
                 {
-                    int day=current?_game.Sim.Day:info.day;
+                    int day=current?_game.Sim.DisplayDays:info.ElapsedDays;
                     int pop=current?_game.Sim.Shrimp.Count:info.population;
                     details="\n"+string.Format(Get("stats"),day,pop);
                     if (DateTimeOffset.TryParse(info?.savedAtIso,out var stamp))
@@ -220,8 +232,8 @@ namespace EbiHakoniwa.Presentation
             if (_slot!=0) _confirm.GetComponentInChildren<Text>().text=Get(_create?"newGame":"continue");
             if (_warning>0)
             {
-                string action=Get(_slot==SaveManager.ActiveSlot?"restart":"delete");
-                _prompt.text=string.Format(Get(_warning==1?"archivePrompt":"lastChance"),_slot,action);
+                string action=Get(_restoring?"restore":_slot==SaveManager.ActiveSlot?"restart":"delete");
+                _prompt.text=string.Format(Get(_warning==1?(_restoring?"restorePrompt":"archivePrompt"):"lastChance"),_slot,action);
                 _confirm.GetComponentInChildren<Text>().text=_warning==1?Get("proceed"):action;
             }
             _back.text=Get(_first && _slot==0?"start":"back");

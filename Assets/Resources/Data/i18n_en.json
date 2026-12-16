@@ -350,7 +350,7 @@
     },
     {
       "key": "stats",
-      "text": "Day {0} • {1} shrimp"
+      "text": "{0}d • {1} shrimp"
     },
     {
       "key": "unknownSave",
@@ -1187,6 +1187,118 @@
     {
       "key": "trait.Explorer",
       "text": "Explorer • skill +50% on distant trips"
+    },
+    {
+      "key": "restore",
+      "text": "Restore"
+    },
+    {
+      "key": "restorePrompt",
+      "text": "Restore the latest archive for slot {0}?"
+    },
+    {
+      "key": "auto.waiting",
+      "text": "Waiting"
+    },
+    {
+      "key": "auto.buildOff",
+      "text": "Auto-build is off"
+    },
+    {
+      "key": "auto.balanced",
+      "text": "Facilities are balanced"
+    },
+    {
+      "key": "auto.reserve",
+      "text": "Saving wood for you ({0}/{1})"
+    },
+    {
+      "key": "auto.building",
+      "text": "Waiting for construction"
+    },
+    {
+      "key": "auto.materials",
+      "text": "Saving materials for {2}"
+    },
+    {
+      "key": "auto.planned",
+      "text": "Planned {2} at ({0},{1})"
+    },
+    {
+      "key": "auto.site",
+      "text": "Finding space for {2}"
+    },
+    {
+      "key": "auto.canalOff",
+      "text": "Auto-canals are off"
+    },
+    {
+      "key": "auto.wood",
+      "text": "Saving wood for construction"
+    },
+    {
+      "key": "auto.enough",
+      "text": "Enough canals for existing sites"
+    },
+    {
+      "key": "auto.laid",
+      "text": "Canal added at ({0},{1})"
+    },
+    {
+      "key": "auto.flow",
+      "text": "Canal network is running well"
+    },
+    {
+      "key": "auto.hatchOff",
+      "text": "Auto-hatching is off"
+    },
+    {
+      "key": "auto.capacity",
+      "text": "At the settlement limit"
+    },
+    {
+      "key": "auto.factory",
+      "text": "No active hatchery"
+    },
+    {
+      "key": "auto.queue",
+      "text": "Waiting for a free hatchery"
+    },
+    {
+      "key": "auto.stock",
+      "text": "Waiting for surplus {2}"
+    },
+    {
+      "key": "auto.ordered",
+      "text": "Queued {2} with surplus stock"
+    },
+    {
+      "key": "auto.locked",
+      "text": "Finish a farm to unlock hatching"
+    },
+    {
+      "key": "auto.retry",
+      "text": "Waiting for hatchery supplies"
+    },
+    {
+      "key": "auto.housing",
+      "text": "Waiting for housing ({0}/{1})"
+    },
+    {
+      "key": "auto.health",
+      "text": "Waiting for {0} to recover"
+    },
+    {
+      "key": "auto.quality",
+      "text": "Water {0}% < 55% • Add a filter"
+    },
+    {
+      "key": "auto.waste",
+      "text": "Waste {0}% > 75% • Add a waste station"
+    },
+    {
+      "key": "auto.mood",
+      "text": "Waiting for happiness ({0}% < 70%)"
     }
   ]
 }

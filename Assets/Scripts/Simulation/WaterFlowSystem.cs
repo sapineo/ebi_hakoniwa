@@ -58,6 +58,10 @@ namespace EbiHakoniwa.Simulation
         private static readonly int[] Dx4 = { 1, -1, 0, 0 };
         private static readonly int[] Dy4 = { 0, 0, 1, -1 };
 
+        internal static bool InWheelRange(int x, int y, BuildingInstance p) =>
+            x >= p.GridX - 2 && x <= p.GridX + p.Width + 1 &&
+            y >= p.GridY - 2 && y <= p.GridY + p.Height + 1;
+
         public void Reset()
         {
             _accumSec = 0f;
@@ -208,8 +212,7 @@ namespace EbiHakoniwa.Simulation
                 for (int wi = 0; wi < _wheelPowerSourceTiles.Count; wi++)
                 {
                     var wt = _wheelPowerSourceTiles[wi];
-                    if (wt.x >= p.GridX - 2 && wt.x <= p.GridX + p.Width + 1 &&
-                        wt.y >= p.GridY - 2 && wt.y <= p.GridY + p.Height + 1)
+                    if (InWheelRange(wt.x, wt.y, p))
                     {
                         PoweredBuildingIds.Add(p.InstanceId);
                         break;
@@ -385,6 +388,8 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
 
+                    // Additional canal-fed plants also improve runoff into isolated branches.
+                    float runoffCap = 82f + 2f * Mathf.Min(4, activePurifierCount);
                     float networkLift = Mathf.Min(9.0f, activePurifierCount * 2.5f);
                     float watershedLift = totalActivePurifiers > 0 ? Mathf.Min(4.5f, totalActivePurifiers * 1.4f) : 0f;
                     for (int ci = 0; ci < _activeCanals.Count; ci++)
@@ -393,7 +398,7 @@ namespace EbiHakoniwa.Simulation
                         if (_purifierReachableMask[idx])
                             _qualA[idx] = Mathf.Min(94f, _qualA[idx] + networkLift);
                         else if (watershedLift > 0f)
-                            _qualA[idx] = Mathf.Min(82f, _qualA[idx] + watershedLift);
+                            _qualA[idx] = Mathf.Min(runoffCap, _qualA[idx] + watershedLift);
                     }
                 }
                 else if (totalActivePurifiers > 0)

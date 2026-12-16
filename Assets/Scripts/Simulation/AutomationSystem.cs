@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace EbiHakoniwa.Simulation
 {
+    public readonly struct AutomationStatus
+    {
+        public readonly string Key, Id;
+        public readonly int A, B;
+        public AutomationStatus(string key, int a = 0, int b = 0, string id = null)
+        {
+            Key = key;
+            A = a;
+            B = b;
+            Id = id;
+        }
+    }
+
     /// <summary>
     /// Executes autonomous colony management actions performed by specialist shrimp roles:
     /// - Commander (指揮官えび): plans buildings automatically when AllowAutoBuild is enabled
@@ -16,18 +29,21 @@ namespace EbiHakoniwa.Simulation
         public int AutoWaterwaysBuiltCount { get; private set; }
         public int AutoProductionsOrderedCount { get; private set; }
 
-        public string LastCommanderNote { get; private set; } = "未実行";
-        public string LastTrafficNote { get; private set; } = "未実行";
-        public string LastMamaNote { get; private set; } = "未実行";
+        public AutomationStatus CommanderStatus { get; private set; } = new("auto.waiting");
+        public string LastCommanderNote => CommanderStatus.Key;
+        public AutomationStatus TrafficStatus { get; private set; } = new("auto.waiting");
+        public string LastTrafficNote => TrafficStatus.Key;
+        public AutomationStatus MamaStatus { get; private set; } = new("auto.waiting");
+        public string LastMamaNote => MamaStatus.Key;
 
         public void ResetStats()
         {
             AutoBuildsOrderedCount = 0;
             AutoWaterwaysBuiltCount = 0;
             AutoProductionsOrderedCount = 0;
-            LastCommanderNote = "待機中";
-            LastTrafficNote = "待機中";
-            LastMamaNote = "待機中";
+            CommanderStatus = new("auto.waiting");
+            TrafficStatus = new("auto.waiting");
+            MamaStatus = new("auto.waiting");
         }
 
         public void Tick(SimulationEngine sim, float dt, bool allowTraffic = true)
@@ -74,7 +90,7 @@ namespace EbiHakoniwa.Simulation
         {
             if (!sim.Policy.AllowAutoBuild)
             {
-                LastCommanderNote = "プレイヤー設定により自動建築禁止";
+                CommanderStatus = new("auto.buildOff");
                 return;
             }
 
@@ -155,7 +171,7 @@ namespace EbiHakoniwa.Simulation
             else if (mills < targetMills && sim.Shrimp.Count >= 12) pickDefId = "mill";
             else if (lumbermills < targetLumbermills && sim.Shrimp.Count >= 12) pickDefId = "lumbermill";
             else if (refineries < targetRefineries && sim.Shrimp.Count >= 13 && stoneStock >= 6) pickDefId = "refinery";
-            else if (baseSupplyReady && waterQual < 75f && sim.Shrimp.Count >= 36 && purifiers < targetPurifiers && lumberStock >= 8 && stoneStock >= 8) pickDefId = "water_purifier";
+            else if (baseSupplyReady && waterQual < (sim.Shrimp.Count >= 80 ? 91f : 75f) && sim.Shrimp.Count >= 36 && purifiers < targetPurifiers && lumberStock >= 8 && stoneStock >= 8) pickDefId = "water_purifier";
             else if (wasteStations < targetWaste && (waste >= 35f || sim.Shrimp.Count >= 40) && lumberStock >= 5) pickDefId = "waste_station";
             else if (dining < targetDining && lumberStock >= 8 && (flourStock >= 20 || sim.Shrimp.Count < 36)) pickDefId = "dining";
             else if (recreation < targetRecreation && lumberStock >= 10 && (flourStock >= 20 || sim.Shrimp.Count < 36)) pickDefId = "recreation";
@@ -169,7 +185,7 @@ namespace EbiHakoniwa.Simulation
 
             if (string.IsNullOrEmpty(pickDefId))
             {
-                LastCommanderNote = "施設バランス良好";
+                CommanderStatus = new("auto.balanced");
                 return;
             }
 
@@ -184,20 +200,20 @@ namespace EbiHakoniwa.Simulation
                     if (item.resourceId == "lumber") reserve += item.amount;
                 if (lumberStock < reserve)
                 {
-                    LastCommanderNote = $"手動建築用の木材を確保中（{lumberStock}/{reserve}）";
+                    CommanderStatus = new("auto.reserve", lumberStock, reserve);
                     return;
                 }
             }
             if (underConst >= (isUrgentBottleneck ? 3 : 2))
             {
-                LastCommanderNote = "建築現場の完了を待機中";
+                CommanderStatus = new("auto.building");
                 return;
             }
 
             // Avoid stalling queue with unaffordable projects when at least 1 construction is already queued
             if (underConst >= 1 && !CanMostlyAffordSoon(sim, pickDefId))
             {
-                LastCommanderNote = $"{pickDefId}の資材確保を待機中";
+                CommanderStatus = new("auto.materials", id: pickDefId);
                 return;
             }
 
@@ -206,12 +222,12 @@ namespace EbiHakoniwa.Simulation
             {
                 AutoBuildsOrderedCount++;
                 string bName = sim.Config.Buildings[pickDefId].name;
-                LastCommanderNote = $"{bName} ({gx},{gy}) を建築指示";
+                CommanderStatus = new("auto.planned", gx, gy, pickDefId);
                 commander.StatusText = $"{bName}の建築を指示！";
             }
             else
             {
-                LastCommanderNote = $"{pickDefId}の配置候補地を探索中";
+                CommanderStatus = new("auto.site", id: pickDefId);
             }
         }
 
@@ -219,7 +235,7 @@ namespace EbiHakoniwa.Simulation
         {
             if (!sim.Policy.AllowAutoWaterway)
             {
-                LastTrafficNote = "プレイヤー設定により自動水路禁止";
+                TrafficStatus = new("auto.canalOff");
                 return;
             }
 
@@ -237,14 +253,14 @@ namespace EbiHakoniwa.Simulation
             int reserve = hasLumbermill ? (cost + 8) : Math.Max(cost + 14, 15);
             if (sim.GetTotalStock("lumber") < reserve)
             {
-                LastTrafficNote = "建築用の木材確保を優先中";
+                TrafficStatus = new("auto.wood");
                 return;
             }
 
             // Scale the public canal network with the number of destinations. Manual placement stays unrestricted.
             if (sim.Map.Waterways.CountActiveWaterways() >= 32 + sim.Buildings.Count * 3)
             {
-                LastTrafficNote = "施設数に対して十分な水路があります";
+                TrafficStatus = new("auto.enough");
                 return;
             }
             Vector2Int bestTile = new Vector2Int(-1, -1);
@@ -280,12 +296,12 @@ namespace EbiHakoniwa.Simulation
             if (bestTile.x >= 0 && sim.TryPlaceWaterway(bestTile.x, bestTile.y, WaterwayLayer.Surface, out _))
             {
                 AutoWaterwaysBuiltCount++;
-                LastTrafficNote = $"({bestTile.x},{bestTile.y}) に水路を自動敷設";
+                TrafficStatus = new("auto.laid", bestTile.x, bestTile.y);
                 traffic.StatusText = $"({bestTile.x},{bestTile.y}) に水路を敷設！";
             }
             else
             {
-                LastTrafficNote = "水路網は順調";
+                TrafficStatus = new("auto.flow");
             }
         }
 
@@ -293,7 +309,7 @@ namespace EbiHakoniwa.Simulation
         {
             if (!sim.Policy.AllowAutoProduce)
             {
-                LastMamaNote = "プレイヤー設定により自動生産禁止";
+                MamaStatus = new("auto.hatchOff");
                 return;
             }
 
@@ -301,13 +317,13 @@ namespace EbiHakoniwa.Simulation
             int softColonyCap = sim.StandardGrowth || HasEcosystemEngagement(sim) ? sim.GetCurrentSoftPopCap() : baseStageCap;
             if (sim.Shrimp.Count + sim.Factory.Queue.Count >= softColonyCap)
             {
-                LastMamaNote = "村の定住規模に到達（維持中）";
+                MamaStatus = new("auto.capacity");
                 return;
             }
 
-            if (!sim.Ecosystem.EvaluateMamaReadiness(sim, out string blockReason))
+            if (!sim.Ecosystem.CheckReadiness(sim, out var blockReason))
             {
-                LastMamaNote = blockReason;
+                MamaStatus = blockReason;
                 return;
             }
 
@@ -315,14 +331,14 @@ namespace EbiHakoniwa.Simulation
             int activeFactories = sim.CountActiveBuildingsByDef("factory");
             if (factory == null)
             {
-                LastMamaNote = "稼働中の工場なし";
+                MamaStatus = new("auto.factory");
                 return;
             }
 
             int maxQueue = Math.Max(2, activeFactories * 2);
             if (sim.Factory.Queue.Count >= maxQueue)
             {
-                LastMamaNote = "工場生産中のため待機";
+                MamaStatus = new("auto.queue");
                 return;
             }
 
@@ -332,18 +348,18 @@ namespace EbiHakoniwa.Simulation
 
             if (!CanAffordWithSafety(sim, targetSpecies, out string shortage))
             {
-                LastMamaNote = $"余剰資材待ち ({sim.Config.GetResourceName(shortage)})";
+                MamaStatus = new("auto.stock", id: shortage);
                 return;
             }
 
-            if (sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, targetSpecies, out var reason))
+            if (sim.Factory.TryEnqueueShrimp(sim, factory.InstanceId, targetSpecies, out _))
             {
                 AutoProductionsOrderedCount++;
                 string spName = sim.Config.Species.TryGetValue(targetSpecies, out var sp) ? sp.name : targetSpecies;
-                LastMamaNote = $"余剰資材で「{spName}」を生産予約";
+                MamaStatus = new("auto.ordered", id: targetSpecies);
                 mama.StatusText = $"{spName}の誕生を手配！";
             }
-            else LastMamaNote = reason;
+            else MamaStatus = new(sim.CanProduce ? "auto.retry" : "auto.locked");
         }
 
         private static bool HasEcosystemEngagement(SimulationEngine sim)
@@ -456,6 +472,8 @@ namespace EbiHakoniwa.Simulation
 
             bool preferCanalAdjacent = defId == "water_purifier" || defId == "bathhouse" || defId == "cold_bath" ||
                                        defId == "waterwheel" || defId == "expedition_port";
+            bool seekChain = defId == "waterwheel" || defId == "cold_bath" ||
+                (defId == "bathhouse" && sim.WaterFlow.GreenhouseFarmIds.Count == 0);
             int maxR = (preferCanalAdjacent || sim.Shrimp.Count >= 45) ? 26 : 18;
 
             float bestScore = float.MaxValue;
@@ -481,6 +499,8 @@ namespace EbiHakoniwa.Simulation
                         float canalBonus = (preferCanalAdjacent && HasCardinalSurfaceWaterwayNeighbor(sim.Map, gx, gy, def.width, def.height))
                             ? -22f
                             : 0f;
+                        if (canalBonus < 0 && seekChain && EnablesChain(sim, defId, gx, gy, def.width, def.height))
+                            canalBonus -= 40f;
                         float score = r + (crowded ? 12f : 0f) + sectorAlign * 3.5f + canalBonus;
                         if (score < bestScore)
                         {
@@ -492,9 +512,41 @@ namespace EbiHakoniwa.Simulation
                     }
                 }
                 // Keep searching while a less crowded site can still beat the current candidate.
-                if (found && r + 1 - (preferCanalAdjacent ? 22f : 0f) >= bestScore) return true;
+                if (found && r + 1 - (seekChain ? 62f : preferCanalAdjacent ? 22f : 0f) >= bestScore) return true;
             }
             return found;
+        }
+
+        private static bool EnablesChain(SimulationEngine sim, string id, int x, int y, int w, int h)
+        {
+            if (id == "waterwheel")
+            {
+                foreach (var b in sim.Buildings)
+                    if (b.IsEnabled && (b.DefId == "mill" || b.DefId == "lumbermill" || b.DefId == "refinery") &&
+                        WaterFlowSystem.InWheelRange(x, y, b)) return true;
+                return false;
+            }
+
+            var network = sim.Map.Waterways;
+            for (int cy = y - 1; cy <= y + h; cy++)
+            for (int cx = x - 1; cx <= x + w; cx++)
+            {
+                if ((cx >= x && cx < x + w) == (cy >= y && cy < y + h)) continue;
+                if (!network.HasWaterway(cx, cy, WaterwayLayer.Surface)) continue;
+                if (id == "bathhouse")
+                {
+                    foreach (var b in sim.Buildings)
+                        if (b.IsEnabled && b.DefId == "farm" &&
+                            cx >= b.GridX-1 && cx <= b.GridX+b.Width &&
+                            cy >= b.GridY-1 && cy <= b.GridY+b.Height) return true;
+                    continue;
+                }
+                if (Warm(cx + 1, cy) || Warm(cx - 1, cy) || Warm(cx, cy + 1) || Warm(cx, cy - 1)) return true;
+            }
+            return false;
+
+            bool Warm(int tx, int ty) => network.HasWaterway(tx, ty, WaterwayLayer.Surface) &&
+                network.GetCell(tx, ty).WaterTemp >= 62f;
         }
 
         private static bool HasCardinalSurfaceWaterwayNeighbor(WorldMap map, int gx, int gy, int w, int h)
