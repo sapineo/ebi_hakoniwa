@@ -184,7 +184,6 @@ namespace EbiHakoniwa.Simulation
             foreach (var r in Config.ResourceOrder)
                 FlowStats[r.id] = new ResourceFlowRecord();
             EventLog.Clear();
-            AddEventLog("ころも水郷の村の開拓がはじまりました！");
 
             _nextBuildingId = 1;
             _nextShrimpId = 1;
@@ -192,6 +191,7 @@ namespace EbiHakoniwa.Simulation
             VillageSeconds = SettlementSeconds = 0;
             VillageNews = GardenStory = "";
             Day = 1;
+            AddEventLog("ころも水郷の村の開拓がはじまりました！");
             TimeOfDay = 0.25f;
             AverageSatisfaction = 85f;
             ImmobilizedCount = 0;
@@ -697,7 +697,7 @@ namespace EbiHakoniwa.Simulation
         public void AddEventLog(string entry)
         {
             if (string.IsNullOrWhiteSpace(entry)) return;
-            EventLog.Add($"[{Day}日] {entry}");
+            EventLog.Add($"[{DisplayDays}日目] {entry}");
             if (EventLog.Count > 40)
                 EventLog.RemoveAt(0);
         }
@@ -1139,7 +1139,7 @@ namespace EbiHakoniwa.Simulation
             agent.Motion = ShrimpMotion.Idle;
             agent.StatusText = "生産工場から誕生！";
             string spName = Config.Species.TryGetValue(speciesId, out var spDef) ? spDef.name : speciesId;
-            agent.AddMilestoneMemory(Day, "birth", $"生産工場で誕生した（{agent.GetPersonalityLabel()}）");
+            agent.AddMilestoneMemory(DisplayDays, "birth", $"生産工場で誕生した（{agent.GetPersonalityLabel()}）");
             AddEventLog($"{agent.Name}（{spName}）が誕生しました");
             return agent;
         }
@@ -1309,15 +1309,7 @@ namespace EbiHakoniwa.Simulation
         {
             if (dt <= 0f) return;
 
-            AdvanceVillage(dt);
-            TotalSimSeconds += dt;
-            TimeOfDay += dt / 180f; // 3 real minutes = 1 in-game day at 1x
-            while (TimeOfDay >= 1.0f)
-            {
-                TimeOfDay -= 1.0f;
-                Day++;
-            }
-
+            AdvanceSimClock(dt);
             Pathfinder.BeginTick();
             Map.TickResourceRegeneration(dt);
             Factory.Tick(this, dt);
@@ -1394,7 +1386,7 @@ namespace EbiHakoniwa.Simulation
                         ClearedAtSimSeconds = TotalSimSeconds;
                         AddEventLog($"★Stage 1「{CurrentStage.name}」クリア達成！（人口{Shrimp.Count}体 / 満足度{AverageSatisfaction:F0}%）");
                         for (int i = 0; i < Shrimp.Count; i++)
-                            Shrimp[i].AddMilestoneMemory(Day, "stage_clear", $"「{CurrentStage.name}」の目標達成をみんなと祝った");
+                            Shrimp[i].AddMilestoneMemory(DisplayDays, "stage_clear", $"「{CurrentStage.name}」の目標達成をみんなと祝った");
                     }
                 }
                 else
@@ -1435,7 +1427,7 @@ namespace EbiHakoniwa.Simulation
                 ClaimedColonyMilestones.Add("rank_shrimp_utopia");
                 AddEventLog("★★最終称号「えびの理想郷」達成！ころも水郷の村は永遠の繁栄を迎えました");
                 for (int i = 0; i < Shrimp.Count; i++)
-                    Shrimp[i].AddMilestoneMemory(Day, "utopia", "えびの理想郷の仲間として祝福された");
+                    Shrimp[i].AddMilestoneMemory(DisplayDays, "utopia", "えびの理想郷の仲間として祝福された");
             }
         }
 
@@ -1743,7 +1735,7 @@ namespace EbiHakoniwa.Simulation
                                     s.VisitedHotBathRecently = false;
                                     s.TotonouBuffTimer = 180f;
                                     Ecosystem.UnlockDiscovery(this, "chain_sauna");
-                                    s.AddMilestoneMemory(Day, "sauna_totonou", "温冷交代浴で「ととのう」を体験した");
+                                    s.AddMilestoneMemory(DisplayDays, "sauna_totonou", "温冷交代浴で「ととのう」を体験した");
                                 }
                             }
                             else
@@ -2165,17 +2157,17 @@ namespace EbiHakoniwa.Simulation
             {
                 needy.IsImmobilized = false;
                 ResetToIdle(needy, $"{caretaker.Name}の応援で復活！");
-                caretaker.AddMilestoneMemory(Day, $"rescue_{needy.Id}_{Day}", $"倒れた{needy.Name}に寄り添って救出した");
-                needy.AddMilestoneMemory(Day, $"rescued_{caretaker.Id}_{Day}", $"倒れた時に{caretaker.Name}が助けに来てくれた");
+                caretaker.AddMilestoneMemory(DisplayDays, $"rescue_{needy.Id}_{Day}", $"倒れた{needy.Name}に寄り添って救出した");
+                needy.AddMilestoneMemory(DisplayDays, $"rescued_{caretaker.Id}_{Day}", $"倒れた時に{caretaker.Name}が助けに来てくれた");
             }
             else
             {
-                caretaker.AddMilestoneMemory(Day, "first_help", $"初めて仲間（{needy.Name}）を励ました");
+                caretaker.AddMilestoneMemory(DisplayDays, "first_help", $"初めて仲間（{needy.Name}）を励ました");
             }
 
             ApplySocialAffinity(caretaker, needy, 20);
-            caretaker.AddMemory(Day, $"{needy.Name}に寄り添って励ました");
-            needy.AddMemory(Day, $"{caretaker.Name}に寄り添って励ましてもらった");
+            caretaker.AddMemory(DisplayDays, $"{needy.Name}に寄り添って励ました");
+            needy.AddMemory(DisplayDays, $"{caretaker.Name}に寄り添って励ましてもらった");
         }
 
         private void StartPeerChatPair(ShrimpAgent a, ShrimpAgent b)
@@ -2205,8 +2197,8 @@ namespace EbiHakoniwa.Simulation
             b.StatusText = $"{a.Name}とおしゃべり中";
 
             ApplySocialAffinity(a, b, 12);
-            a.AddMemory(Day, $"{b.Name}とおしゃべりした");
-            b.AddMemory(Day, $"{a.Name}とおしゃべりした");
+            a.AddMemory(DisplayDays, $"{b.Name}とおしゃべりした");
+            b.AddMemory(DisplayDays, $"{a.Name}とおしゃべりした");
         }
 
         private void ApplySocialAffinity(ShrimpAgent a, ShrimpAgent b, int delta)
@@ -2218,22 +2210,22 @@ namespace EbiHakoniwa.Simulation
 
             if (prevA < ShrimpAgent.CloseFriendThreshold && nextA >= ShrimpAgent.CloseFriendThreshold)
             {
-                if (!a.AddMilestoneMemory(Day, "first_friend", $"{b.Name}と初めての仲良しになった"))
-                    a.AddMemory(Day, $"{b.Name}と大の仲良しになった");
+                if (!a.AddMilestoneMemory(DisplayDays, "first_friend", $"{b.Name}と初めての仲良しになった"))
+                    a.AddMemory(DisplayDays, $"{b.Name}と大の仲良しになった");
                 else
                     AddEventLog($"{a.Name}と{b.Name}が仲良しになりました");
             }
             if (prevB < ShrimpAgent.CloseFriendThreshold && nextB >= ShrimpAgent.CloseFriendThreshold)
             {
-                if (!b.AddMilestoneMemory(Day, "first_friend", $"{a.Name}と初めての仲良しになった"))
-                    b.AddMemory(Day, $"{a.Name}と大の仲良しになった");
+                if (!b.AddMilestoneMemory(DisplayDays, "first_friend", $"{a.Name}と初めての仲良しになった"))
+                    b.AddMemory(DisplayDays, $"{a.Name}と大の仲良しになった");
             }
         }
 
         private void RecordFirstJobMilestone(ShrimpAgent s, string workSummary)
         {
             if (s != null && !s.HasMilestoneKey("first_job"))
-                s.AddMilestoneMemory(Day, "first_job", $"初めての仕事（{workSummary}）をやり遂げた");
+                s.AddMilestoneMemory(DisplayDays, "first_job", $"初めての仕事（{workSummary}）をやり遂げた");
         }
 
         private bool CanAccessBuilding(Vector2 from, BuildingInstance b) =>
@@ -2254,7 +2246,8 @@ namespace EbiHakoniwa.Simulation
             return true;
         }
 
-        private BuildingInstance FindNearestActiveBuilding(Vector2 fromPos, string defId = null, Func<BuildingInstance, bool> predicate = null)
+        private BuildingInstance FindNearestActiveBuilding(Vector2 fromPos, string defId = null,
+            Func<BuildingInstance, bool> predicate = null, string stock = null, bool includeReserved = false)
         {
             BuildingInstance best = null;
             float bestDist = float.MaxValue;
@@ -2264,6 +2257,7 @@ namespace EbiHakoniwa.Simulation
                 if (b.State != BuildingState.Active || !b.IsEnabled) continue;
                 if (defId != null && b.DefId != defId) continue;
                 if (predicate != null && !predicate(b)) continue;
+                if (stock != null && b.GetStored(stock) <= (includeReserved ? 0 : Reservations.GetReservedStock(b.InstanceId, stock))) continue;
                 float d = (b.FootprintCenterGrid - fromPos).sqrMagnitude;
                 if (d < bestDist && CanAccessBuilding(fromPos, b))
                 {
@@ -2285,7 +2279,7 @@ namespace EbiHakoniwa.Simulation
             if (!string.IsNullOrEmpty(foodId))
             {
                 var dining = FindNearestActiveBuilding(s.GridPos, "dining");
-                var wh = FindNearestActiveBuilding(s.GridPos, "warehouse", w => w.GetStored(foodId) - Reservations.GetReservedStock(w.InstanceId, foodId) >= 1);
+                var wh = FindNearestActiveBuilding(s.GridPos, "warehouse", stock: foodId);
                 var target = dining ?? wh;
                 if (target != null && wh != null && Reservations.TryReserveStock(wh.InstanceId, foodId, s.Id, 1, wh.GetStored(foodId)))
                 {
@@ -2324,7 +2318,7 @@ namespace EbiHakoniwa.Simulation
             }
 
             int whId = s.PendingAmount;
-            var wh = GetBuilding(whId) ?? FindNearestActiveBuilding(s.GridPos, "warehouse", w => w.GetStored(foodId) > 0);
+            var wh = GetBuilding(whId) ?? FindNearestActiveBuilding(s.GridPos, "warehouse", stock: foodId, includeReserved: true);
             if (wh != null && wh.RemoveStored(foodId, 1) > 0)
             {
                 RecordFlow(foodId, 0, 0, 1);
@@ -2337,7 +2331,7 @@ namespace EbiHakoniwa.Simulation
                 s.Dissatisfaction = Mathf.Max(minDis, s.Dissatisfaction - disRelief);
                 s.Happiness = s.Satisfaction;
                 if (s.Personality == ShrimpPersonality.Foodie && foodId == "koromo_flour" && s.Memories.Count < 6)
-                    s.AddMemory(Day, "おいしいころも粉をお腹いっぱい食べた");
+                    s.AddMemory(DisplayDays, "おいしいころも粉をお腹いっぱい食べた");
 
                 var mealVenue = GetBuilding(s.TargetBuildingId);
                 if (mealVenue != null && mealVenue.DefId == "dining")
@@ -2489,10 +2483,7 @@ namespace EbiHakoniwa.Simulation
                     int remaining = missing - IncomingAmount(b.InstanceId, needed.resourceId);
                     if (remaining <= 0) continue;
                     int amount = Math.Min(GetCarryCapacity(s), remaining);
-                    var wh = FindNearestActiveBuilding(
-                        s.GridPos,
-                        "warehouse",
-                        w => w.GetStored(needed.resourceId) - Reservations.GetReservedStock(w.InstanceId, needed.resourceId) >= 1);
+                    var wh = FindNearestActiveBuilding(s.GridPos, "warehouse", stock: needed.resourceId);
                     if (wh != null)
                     {
                         int available = wh.GetStored(needed.resourceId) - Reservations.GetReservedStock(wh.InstanceId, needed.resourceId);
@@ -2669,7 +2660,7 @@ namespace EbiHakoniwa.Simulation
             if (b.BuildProgress >= b.BuildTimeSec)
             {
                 CompleteBuilding(b, def);
-                s.AddMemory(Day, $"{def.name}を建てた");
+                s.AddMemory(DisplayDays, $"{def.name}を建てた");
                 RecordFirstJobMilestone(s, $"{def.name}の建築");
                 s.WorkSkill = Mathf.Min(2.0f, s.WorkSkill + 0.02f);
                 ResetToIdle(s, $"{def.name}が完成！");
@@ -2702,10 +2693,7 @@ namespace EbiHakoniwa.Simulation
 
                     int need = def.inputAmount * 2 - b.InputBufferCount - IncomingAmount(b.InstanceId, def.inputResource);
                     if (need <= 0) continue;
-                    var wh = FindNearestActiveBuilding(
-                        s.GridPos,
-                        "warehouse",
-                        w => w.GetStored(def.inputResource) - Reservations.GetReservedStock(w.InstanceId, def.inputResource) >= 1);
+                    var wh = FindNearestActiveBuilding(s.GridPos, "warehouse", stock: def.inputResource);
                     if (wh == null) continue;
 
                     bestRatio = ratio;
@@ -3245,6 +3233,7 @@ namespace EbiHakoniwa.Simulation
                 mapSeed = Map.Seed,
                 totalSimSeconds = TotalSimSeconds,
                 villageSeconds = VillageSeconds,
+                hasVillageDates = true,
                 missionStep = (int)Mission,
                 settlementSeconds = SettlementSeconds,
                 villageNews = VillageNews,
@@ -3253,6 +3242,9 @@ namespace EbiHakoniwa.Simulation
                 friendMovesCount = FriendMovesCount,
                 driftBottlesFoundCount = DriftBottlesFoundCount,
                 shrimpTrainsFormedCount = ShrimpTrainsFormedCount,
+                activeEventKind = ActiveEventKind,
+                eventResidentId = EventResidentId,
+                eventFriendId = EventFriendId,
                 activeEventHeadline = ActiveEventHeadline,
                 activeEventTimer = ActiveEventTimer,
                 dramaEventCooldown = _dramaEventCooldown,
@@ -3270,6 +3262,7 @@ namespace EbiHakoniwa.Simulation
                 aiStartCursor = _aiStartCursor,
                 rngState = _rngState,
                 colonyWaste = Ecosystem.ColonyWaste,
+                routeSampleRemaining = Map.Waterways.RouteSampleRemaining,
                 waterFlowAccum = WaterFlow.AccumSec,
                 ecosystemEvalAccum = Ecosystem.EvalAccum,
                 compostDeliveriesCount = Ecosystem.CompostDeliveriesCount,
@@ -3312,6 +3305,7 @@ namespace EbiHakoniwa.Simulation
                                 x = x,
                                 y = y,
                                 layer = (int)layer,
+                                routeOverflow = Map.Waterways.RouteOverflow(x, y, layer),
                                 hasGate = wc.HasGate,
                                 flowX = wc.FlowDirX,
                                 flowY = wc.FlowDirY,
@@ -3561,6 +3555,7 @@ namespace EbiHakoniwa.Simulation
                     }
                 }
             }
+            Map.Waterways.RestoreRouteSample(data.routeSampleRemaining, data.waterways);
             WaterwayVersion++;
 
             Upgrades.RestoreUnlocked(data.unlockedUpgrades, Config);
@@ -3669,7 +3664,7 @@ namespace EbiHakoniwa.Simulation
                 if (ss.memories != null)
                 {
                     for (int m = 0; m < ss.memories.Count; m++)
-                        agent.Memories.Add(ss.memories[m]);
+                        agent.Memories.Add(VillageDate(ss.memories[m], data));
                 }
                 if (ss.milestoneEntries != null && ss.milestoneEntries.Count > 0)
                 {
@@ -3677,13 +3672,13 @@ namespace EbiHakoniwa.Simulation
                     {
                         var me = ss.milestoneEntries[m];
                         if (me != null)
-                            agent.RestoreMilestoneEntry(me.key, me.text);
+                            agent.RestoreMilestoneEntry(me.key, VillageDate(me.text, data));
                     }
                 }
                 else if (ss.milestoneMemories != null)
                 {
                     for (int m = 0; m < ss.milestoneMemories.Count; m++)
-                        agent.RestoreMilestoneMemory(ss.milestoneMemories[m]);
+                        agent.RestoreMilestoneMemory(VillageDate(ss.milestoneMemories[m], data));
                 }
                 if (ss.friendships != null)
                 {
@@ -3753,14 +3748,14 @@ namespace EbiHakoniwa.Simulation
             SettlementSeconds = data.hasTickSnapshot || data.settlementSeconds > 0 ? data.settlementSeconds : VillageSeconds;
             if (StandardGrowth && data.villageSeconds <= 0 && data.settlementSeconds <= 0)
                 SettlementSeconds = Math.Max(SettlementSeconds, TimeForPopulation(Shrimp.Count + Factory.Queue.Count));
-            VillageNews = data.villageNews ?? "";
+            VillageNews = RestoreNews(data);
             GardenStory = data.villageGarden ?? "";
             NaturalPathsFormedCount = Math.Max(0, data.naturalPathsFormedCount);
             FriendMovesCount = Math.Max(0, data.friendMovesCount);
             DriftBottlesFoundCount = Math.Max(0, data.driftBottlesFoundCount);
             ShrimpTrainsFormedCount = Math.Max(0, data.shrimpTrainsFormedCount);
-            ActiveEventHeadline = data.activeEventHeadline ?? string.Empty;
-            ActiveEventTimer = Math.Max(0f, data.activeEventTimer);
+            Announce(data.activeEventKind ?? "", data.activeEventHeadline ?? "", Math.Max(0f, data.activeEventTimer),
+                data.eventResidentId, data.eventFriendId);
             _dramaEventCooldown = data.dramaEventCooldown > 0f ? data.dramaEventCooldown : 240f;
             _dramaAccum = Mathf.Max(0f, data.dramaAccum);
             _friendMoveAccum = Mathf.Max(0f, data.friendMoveAccum);
@@ -3780,7 +3775,7 @@ namespace EbiHakoniwa.Simulation
             if (data.eventLog != null)
             {
                 for (int i = 0; i < data.eventLog.Count; i++)
-                    EventLog.Add(data.eventLog[i]);
+                    EventLog.Add(VillageDate(data.eventLog[i], data));
             }
 
             Ecosystem.ColonyWaste = data.colonyWaste;
@@ -3804,7 +3799,7 @@ namespace EbiHakoniwa.Simulation
             {
                 for (int i = 0; i < data.expeditionHistory.Count; i++)
                     if (!string.IsNullOrEmpty(data.expeditionHistory[i]))
-                        Expeditions.History.Add(data.expeditionHistory[i]);
+                        Expeditions.History.Add(VillageDate(data.expeditionHistory[i], data));
             }
             WaterFlow.AccumSec = data.waterFlowAccum;
             WaterFlow.RestoreDerivedState(this);

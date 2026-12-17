@@ -931,7 +931,7 @@ namespace EbiHakoniwa.Presentation
                 $"えびたちが水郷の村で元気に暮らせるようになりました！\n\n" +
                 $"・到達人口: {_sim.Shrimp.Count}体（目標 {_sim.CurrentStage.clearTargetPopulation}体）\n" +
                 $"・平均満足度: {_sim.AverageSatisfaction:F1}%（目標 {_sim.CurrentStage.clearTargetSatisfaction:F0}%）\n" +
-                $"・経過日数: {_sim.DisplayDays}日（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
+                $"・達成日: {SimulationEngine.ElapsedDays(_sim.ClearedAtSimSeconds)+1}日目（{_sim.ClearedAtSimSeconds:F0}秒）\n" +
                 $"高架・地下貨物水路と水門を解放！ 水路敷設から層を切り替えられます。";
             _clearModal.SetActive(true);
         }
@@ -966,10 +966,13 @@ namespace EbiHakoniwa.Presentation
             tickHlg.padding = new RectOffset(8, 8, 2, 2);
             tickHlg.childControlWidth = true;
             tickHlg.childControlHeight = true;
-            _taskbarHighlightText = CreateText(topTicker.transform, "HighlightTxt", "季節:春 | 仲良し:0組", 12, new Color(1f, 0.94f, 0.68f), 400, 20f);
+            _taskbarHighlightText = CreateText(topTicker.transform, "HighlightTxt", "", 12, new Color(1f, 0.94f, 0.68f), 400, 20f);
             _taskbarHighlightText.font = VillageSkin.Display;
             _taskbarHighlightText.fontSize = 14;
-            _taskbarHighlightText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _taskbarHighlightText.resizeTextForBestFit = true;
+            _taskbarHighlightText.resizeTextMinSize = 12;
+            _taskbarHighlightText.resizeTextMaxSize = 14;
+            _taskbarHighlightText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _taskbarHighlightText.verticalOverflow = VerticalWrapMode.Truncate;
             _taskbarHighlightText.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
@@ -987,17 +990,17 @@ namespace EbiHakoniwa.Presentation
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
 
-            _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "3体 満85% 木24 3/20 1x", 12, Color.white, 190, 28f);
+            _taskbarMiniText = CreateText(bottomBar.transform, "MiniTxt", "", 12, Color.white, 190, 28f);
             _taskbarMiniText.font = VillageSkin.Display;
             _taskbarMiniText.resizeTextForBestFit = true;
             _taskbarMiniText.resizeTextMinSize = 12;
             _taskbarMiniText.resizeTextMaxSize = 16;
             _taskbarMiniText.alignment = TextAnchor.MiddleCenter;
-            _taskbarMiniText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _taskbarMiniText.horizontalOverflow = HorizontalWrapMode.Wrap;
             _taskbarMiniText.verticalOverflow = VerticalWrapMode.Truncate;
             _taskbarMiniText.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
-            var btnSpot = CreateButton(bottomBar.transform, "注目", new Color(0.46f, 0.36f, 0.22f), 46, () =>
+            var btnSpot = CreateButton(bottomBar.transform, "@dock.spot", new Color(0.46f, 0.36f, 0.22f), 46, () =>
             {
                 int nextId = _sim.PickNextSpotlightShrimpId(_cameraCtrl.FollowShrimpId);
                 if (nextId >= 0)
@@ -1014,7 +1017,7 @@ namespace EbiHakoniwa.Presentation
             }, 28f);
             btnSpeed.GetComponentInChildren<Text>().fontSize = 12;
 
-            var btnAuto = CreateButton(bottomBar.transform, "自動", new Color(0.28f, 0.50f, 0.62f), 70, () =>
+            var btnAuto = CreateButton(bottomBar.transform, "", new Color(0.28f, 0.50f, 0.62f), 70, () =>
             {
                 bool next = !(_sim.Policy.AllowAutoBuild && _sim.Policy.AllowAutoWaterway && _sim.Policy.AllowAutoProduce);
                 _sim.Policy.AllowAutoBuild = next;
@@ -1025,11 +1028,11 @@ namespace EbiHakoniwa.Presentation
             _autoLabel = btnAuto.GetComponentInChildren<Text>();
             _autoLabel.fontSize = 12;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-            CreateButton(bottomBar.transform, "幅", new Color(0.2f,.4f,.55f), 38,
+            CreateButton(bottomBar.transform, "@dock.width", new Color(0.2f,.4f,.55f), 46,
                 () => _taskbar.CycleDockSize(), 28f);
 #endif
 
-            var btnNormal = CreateButton(bottomBar.transform, "通常", new Color(0.58f, 0.34f, 0.42f), 60, () =>
+            var btnNormal = CreateButton(bottomBar.transform, "@dock.normal", new Color(0.58f, 0.34f, 0.42f), 60, () =>
             {
                 if (_taskbar != null) _taskbar.SetTaskbarMode(false, applyOsWindowChange: true);
             }, 28f);
@@ -1955,8 +1958,8 @@ namespace EbiHakoniwa.Presentation
                 _summaryKey = summary;
                 var (count,beds,cap,mood,day,season,hour,weather) = _summaryKey;
                 _topSummaryText.text = English
-                    ? $"Shrimp {count}/{beds}   Happy {mood}%\n{day}d   {(_sim.IsNight?"Night":"Daytime")}   Cap {cap}"
-                    : $"えび{count}/{beds}  枠{cap}  満足{mood}%\n経過{day}日　{season}・{hour}/{weather}";
+                    ? $"Shrimp {count}/{beds}   Happy {mood}%\nDay {day}   {(_sim.IsNight?"Night":"Daytime")}   Cap {cap}"
+                    : $"えび{count}/{beds}  枠{cap}  満足{mood}%\n{day}日目　{season}・{hour}/{weather}";
             }
             for (int i=0; i<_stock.Length; i++)
             {
@@ -1983,19 +1986,12 @@ namespace EbiHakoniwa.Presentation
                 _speedButtons[i].GetComponentInChildren<Text>().color = active ? new Color(.2f,.12f,.15f) : Color.white;
             }
 
-            if (_taskbarMiniText != null && _taskbarMiniHud.activeSelf)
-            {
-                string speedLabel = _sim.SimSpeed <= 0f ? "停止" : $"{_sim.SimSpeed:F0}x";
-                string clr = _sim.IsStageCleared ? "★クリア" : $"目標{_sim.CurrentStage.clearTargetPopulation}";
-                _taskbarMiniText.text = $"{_sim.Shrimp.Count}体 満{_sim.AverageSatisfaction:F0}% 木{_sim.GetTotalStock("lumber")} {clr} {speedLabel}";
-            }
             if (_taskbarMiniHud.activeSelf)
             {
+                _taskbarMiniText.text = DockMessages.Summary(_sim, _taskbarMiniText.rectTransform.rect.width < 300);
                 bool auto = _sim.Policy.AllowAutoBuild && _sim.Policy.AllowAutoWaterway && _sim.Policy.AllowAutoProduce;
-                _autoLabel.text = auto ? "自動 ON" : "自動 OFF";
-                var sh = _sim.GetShrimp(_cameraCtrl.FollowShrimpId);
-                _taskbarHighlightText.text = sh == null || sh.ActivityState == ShrimpActivityState.OnExpedition ? _sim.GetTaskbarHighlightLine() :
-                    $"{sh.Name}　{sh.StatusText}　満足 {sh.Satisfaction:F0}%";
+                _autoLabel.text = string.Format(T("dock.auto"),auto ? "ON" : "OFF");
+                _taskbarHighlightText.text = DockMessages.Highlight(_sim,_cameraCtrl.FollowShrimpId);
             }
 
             RefreshGuide();

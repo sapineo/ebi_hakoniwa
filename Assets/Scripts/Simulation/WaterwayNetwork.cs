@@ -27,6 +27,30 @@ namespace EbiHakoniwa.Simulation
         public const int LayerCount = 3; // 0: Underground(-1), 1: Surface(0), 2: Elevated(+1)
 
         public ulong CongestionKey { get; private set; }
+        private readonly int[,] _routeOverflow;
+        private bool _sampling = true;
+        internal float RouteSampleRemaining { get; private set; }
+
+        internal int RouteOverflow(int x, int y, WaterwayLayer layer) =>
+            _routeOverflow[LayerToIndex(layer), y * Width + x];
+
+        private void AddRouteOverflow(int li, int index, int amount)
+        {
+            _routeOverflow[li,index] += amount;
+            ulong seed = (ulong)(li * Width * Height + index + 1);
+            CongestionKey = unchecked(CongestionKey + (ulong)amount *
+                ((seed * 11400714819323198485UL) ^ (seed * seed * 14029467366897019727UL)));
+        }
+
+        internal void RestoreRouteSample(float remaining, System.Collections.Generic.List<SavedWaterwayTile> tiles)
+        {
+            if (remaining <= 0 || remaining > 1 || tiles == null) return;
+            RouteSampleRemaining = remaining;
+            foreach (var tile in tiles)
+                if (tile.routeOverflow > 0 && InBounds(tile.x, tile.y))
+                    AddRouteOverflow(tile.layer + 1, tile.y * Width + tile.x, Mathf.Min(10000,tile.routeOverflow));
+        }
+
         public int RoutingVersion { get; private set; }
         private int _gateCount;
         private int _elevatedCount;
@@ -53,6 +77,7 @@ namespace EbiHakoniwa.Simulation
             int total = width * height;
             _cells = new WaterwayCell[LayerCount, total];
             _occupancy = new int[LayerCount, total];
+            _routeOverflow = new int[LayerCount, total];
             _surfaceOffRoadHeat = new float[total];
             _surfaceFootsteps = new int[total];
         }
@@ -88,6 +113,7 @@ namespace EbiHakoniwa.Simulation
             if (wasActive != active)
             {
                 RoutingVersion++;
+                RouteSampleRemaining = 0f;
                 if (layer == WaterwayLayer.Elevated) _elevatedCount += active ? 1 : -1;
                 if (layer == WaterwayLayer.Underground) _freightCount += active ? 1 : -1;
                 if (!active && _cells[li, idx].HasGate) _gateCount--;
@@ -124,6 +150,7 @@ namespace EbiHakoniwa.Simulation
             cell.HasGate = enabled;
             _gateCount += enabled ? 1 : -1;
             RoutingVersion++;
+            RouteSampleRemaining = 0f;
         }
 
         public void SetFlowDirection(int x, int y, sbyte dx, sbyte dy, WaterwayLayer layer = WaterwayLayer.Surface)
@@ -133,7 +160,10 @@ namespace EbiHakoniwa.Simulation
             int idx = y * Width + x;
             if (!_cells[li, idx].HasWaterway) return;
             if (_cells[li, idx].HasGate && (_cells[li, idx].FlowDirX != dx || _cells[li, idx].FlowDirY != dy))
+            {
                 RoutingVersion++;
+                RouteSampleRemaining = 0f;
+            }
             _cells[li, idx].FlowDirX = dx;
             _cells[li, idx].FlowDirY = dy;
         }
@@ -170,7 +200,15 @@ namespace EbiHakoniwa.Simulation
 
         public void BeginOccupancyFrame(float decayDt)
         {
-            CongestionKey=0;
+            // Routing costs and the cache key must refer to the same sample.
+            RouteSampleRemaining -= decayDt;
+            _sampling = decayDt <= 0 || RouteSampleRemaining <= .00001f;
+            if (_sampling)
+            {
+                RouteSampleRemaining = decayDt > 0 ? 1f : 0f;
+                CongestionKey = 0;
+                Array.Clear(_routeOverflow, 0, _routeOverflow.Length);
+            }
             Array.Clear(_occupancy, 0, _occupancy.Length);
             float decay = Mathf.Max(0f, 1f - decayDt * 0.25f);
             for (int i = 0; i < _surfaceOffRoadHeat.Length; i++)
@@ -189,11 +227,8 @@ namespace EbiHakoniwa.Simulation
             int idx = y * Width + x;
             int count=++_occupancy[li, idx];
             var cell=_cells[li,idx];
-            if (cell.HasWaterway && count>(cell.HasGate?4:2))
-            {
-                ulong seed=(ulong)(li*Width*Height+idx+1);
-                CongestionKey=unchecked(CongestionKey+((seed*11400714819323198485UL)^(seed*seed*14029467366897019727UL)));
-            }
+            if (_sampling && cell.HasWaterway && count > (cell.HasGate ? 4 : 2))
+                AddRouteOverflow(li, idx, 1);
             if (isMoving && layer == WaterwayLayer.Surface && !_cells[li, idx].HasWaterway)
             {
                 _surfaceOffRoadHeat[idx] = Mathf.Min(20f, _surfaceOffRoadHeat[idx] + dt * 2.5f);

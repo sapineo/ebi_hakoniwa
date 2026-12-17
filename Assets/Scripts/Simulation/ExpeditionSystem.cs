@@ -334,12 +334,12 @@ namespace EbiHakoniwa.Simulation
                 s.Dissatisfaction = Mathf.Max(0f, s.Dissatisfaction - 10f);
                 s.Happiness = s.Satisfaction;
                 s.StatusText = "遠征から無事帰還！";
-                s.AddMemory(sim.Day, $"{GetDirectionLabel(dir)}の遠征から「{souvenir}」を持ち帰った");
-                s.AddMilestoneMemory(sim.Day, "first_expedition", "マップ外への遠征から無事帰還した");
+                s.AddMemory(sim.DisplayDays, $"{GetDirectionLabel(dir)}の遠征から「{souvenir}」を持ち帰った");
+                s.AddMilestoneMemory(sim.DisplayDays, "first_expedition", "マップ外への遠征から無事帰還した");
             }
 
             string who = s != null ? s.Name : $"えび#{exp.ShrimpId}";
-            string histLine = $"{sim.Day}日目 {who}: {GetDirectionLabel(dir)} [{souvenir}] ({rewardText})";
+            string histLine = $"{sim.DisplayDays}日目 {who}: {GetDirectionLabel(dir)} [{souvenir}] ({rewardText})";
             History.Add(histLine);
             if (History.Count > 20)
                 History.RemoveAt(0);

@@ -17,6 +17,7 @@ namespace EbiHakoniwa.Presentation
         private readonly List<Image> _emotes = new List<Image>();
         private readonly List<Image> _cargo = new List<Image>();
         private readonly List<Text> _names = new List<Text>();
+        private readonly List<(string name, bool favorite, bool english)> _nameKeys = new();
         private readonly List<ShrimpAgent> _visible = new List<ShrimpAgent>();
         private readonly System.Action<int> _select;
         private int _start;
@@ -173,6 +174,7 @@ namespace EbiHakoniwa.Presentation
                 name.resizeTextMaxSize = 12;
                 name.raycastTarget = false;
                 _names.Add(name);
+                _nameKeys.Add(default);
                 _residents.Add(img);
             }
             for (int i=0;i<_residents.Count;i++)
@@ -199,7 +201,9 @@ namespace EbiHakoniwa.Presentation
                     float y = Mathf.Min(h-21-bob-size,img.rectTransform.sizeDelta.y*.72f);
                     Place(mood,img.rectTransform.sizeDelta.x*.75f,y,size,_catalog.GetStaticSprite(symbol));
                 }
+                img.color = Color.Lerp(light,Color.white,.35f);
                 var cargo = _cargo[i];
+                cargo.color = img.color;
                 cargo.enabled = s.IsCarrying && s.ActivityState != ShrimpActivityState.Eating;
                 if (cargo.enabled)
                 {
@@ -211,7 +215,13 @@ namespace EbiHakoniwa.Presentation
                     cargo.sprite = _catalog.GetItem(s.CarriedResourceId);
                 }
                 var name = _names[i];
-                name.text = s.IsFavorite ? "★"+s.Name : s.Name;
+                var key = (s.Name, s.IsFavorite, VillageStrings.English);
+                if (_nameKeys[i] != key)
+                {
+                    _nameKeys[i] = key;
+                    string resident = HakoniwaUIManager.ResidentName(s);
+                    name.text = s.IsFavorite ? "★"+resident : resident;
+                }
                 name.color = s.Id == _focus ? new Color(1,.83f,.43f) : Color.white;
                 // Counter both axes after Place rounds the sprite position to whole pixels.
                 ((RectTransform)name.transform.parent).anchoredPosition =

@@ -6,7 +6,7 @@ namespace EbiHakoniwa.Presentation
 {
     public partial class HakoniwaUIManager
     {
-        static string ResidentName(ShrimpAgent s)
+        internal static string ResidentName(ShrimpAgent s)
         {
             if (!English) return s.Name;
             string name=s.Name;

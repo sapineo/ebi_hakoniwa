@@ -548,22 +548,99 @@ namespace EbiHakoniwa.Presentation
             {
                 if (OffscreenCapture)
                 {
+                    if (Array.IndexOf(Environment.GetCommandLineArgs(), "-checkSelection") >= 0)
+                    {
+                        _cameraCtrl.enabled=false;
+                        _renderer.RefreshAfterWorldReset();
+                        _cameraCtrl.CenterOnGrid(26,26,3);
+                        foreach(var resident in Sim.Shrimp) resident.GridPos = new Vector2(26,26);
+                        Sim.Shrimp[2].CurrentLayer=WaterwayLayer.Elevated;
+                        for(int i=0;i<30;i++) { _renderer.SyncVisuals(); yield return null; }
+                        for (int turn=0;turn<4;turn++)
+                        {
+                            foreach (var resident in Sim.Shrimp)
+                            {
+                                _renderer.SelectedShrimpId=-1;
+                                var view=_renderer.transform.Find("ShrimpRoot/ShrimpView_"+Sim.Shrimp.IndexOf(resident));
+                                var world=view.position;
+                                _cameraCtrl.HandleWorldTap(_cam.WorldToScreenPoint(world));
+                                if (_renderer.SelectedShrimpId!=resident.Id)
+                                {
+                                    UnityEngine.Debug.LogError($"Selection drift: turn={turn} wanted={resident.Id} got={_renderer.SelectedShrimpId}");
+                                    Application.Quit(2);
+                                    yield break;
+                                }
+                            }
+                            _renderer.Rotate(1);
+                            _cameraCtrl.CenterOnGrid(26,26,3);
+                            _renderer.SyncVisuals();
+                        }
+                        UnityEngine.Debug.Log("[Selection] 3 residents x 4 views passed");
+                        _ui.OpenCaptureView("normal");
+                        _cameraCtrl.HandleWorldTap(_cam.WorldToScreenPoint(_renderer.Projection.GridToWorld(23,24)));
+                        _cameraCtrl.CenterOnGrid(11,12,11f);
+                        _cameraCtrl.Rotate(1);
+                        for (int i=0;i<3;i++)
+                        {
+                            if(i>0) _cameraCtrl.AdvanceRotation(CameraController.TurnSeconds*.5f);
+                            _renderer.SyncVisuals();
+                            yield return null;
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"coast"+(45*i)+".png"));
+                        }
+                        Application.Quit();
+                        yield break;
+                    }
                     if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dockCycle") >= 0)
                     {
-                        _ui.OpenCaptureView("taskbar");
-                        var sample = Sim.CaptureSaveData();
-                        foreach (bool night in new[] {false, true})
+                        var dock = _ui.GetComponent<TaskbarOverlayController>();
+                        bool compact = Screen.width == 540;
+                        // Unity ignores small command-line heights. Use the same borderless preset as the player.
+                        if (compact)
                         {
-                            sample.timeOfDay = night ? .03f : .5f;
-                            Sim.RestoreFromSaveData(sample);
-                            Sim.Shrimp[0].ActivityState = ShrimpActivityState.Sleeping;
-                            Sim.Shrimp[0].Motion = ShrimpMotion.Sleep;
-                            Sim.Shrimp[1].Hunger = 80;
-                            Sim.Shrimp[2].ActivityState = ShrimpActivityState.MovingToSocial;
-                            Sim.Shrimp[2].CurrentSocialKind = SocialActivityKind.CaretakerHelp;
-                            yield return new WaitForSecondsRealtime(.4f);
-                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir, night ? "night.png" : "day.png"));
+                            yield return new WaitForSecondsRealtime(.65f);
+                            dock.SetTaskbarMode(true);
+                            yield return new WaitForSecondsRealtime(.5f);
+                            dock.CycleDockSize();
+                            yield return new WaitForSecondsRealtime(.5f);
+                            dock.CycleDockSize();
+                            yield return new WaitForSecondsRealtime(.5f);
                         }
+                        else _ui.OpenCaptureView("taskbar");
+                        try
+                        {
+                            UnityEngine.Debug.Log($"[Dock] {Screen.width}x{Screen.height}");
+                            if (compact && (Screen.width != 540 || Screen.height != 180)) { Application.Quit(3); yield break; }
+                            var sample = Sim.CaptureSaveData();
+                            foreach (bool english in new[]{false,true})
+                            foreach (bool night in new[] {false, true})
+                            {
+                                VillageStrings.SetLanguage(english);
+                                sample.timeOfDay = night ? .03f : .5f;
+                                Sim.RestoreFromSaveData(sample);
+                                Sim.Shrimp[0].ActivityState = ShrimpActivityState.Sleeping;
+                                Sim.Shrimp[0].Motion = ShrimpMotion.Sleep;
+                                Sim.Shrimp[1].Hunger = 80;
+                                Sim.Shrimp[2].ActivityState = ShrimpActivityState.MovingToSocial;
+                                Sim.Shrimp[2].CurrentSocialKind = SocialActivityKind.CaretakerHelp;
+                                yield return new WaitForSecondsRealtime(.4f);
+                                if (!_ui.ValidateDock()) { Application.Quit(2); yield break; }
+                                string file=(night ? "night" : "day")+(english ? "-en" : "")+".png";
+                                yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,file));
+                            }
+                            _cameraCtrl.SetFollowShrimp(Sim.Shrimp[0].Id);
+                            yield return new WaitForSecondsRealtime(.35f);
+                            if (!_ui.ValidateDock()) { Application.Quit(2); yield break; }
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"follow-en.png"));
+                            Sim.SetPopulationForBenchmark(100);
+                            Sim.SimSpeed = 0;
+                            Sim.Buildings.Find(b=>b.DefId=="warehouse").AddStored("lumber",1200);
+                            yield return new WaitForSecondsRealtime(.45f);
+                            bool valid=_ui.ValidateDock();
+                            yield return SaveFramePng(Path.Combine(_captureMilestone3Dir,"hundred-en.png"));
+                            if (!valid) { Application.Quit(2); yield break; }
+                        }
+                        finally { if (compact) dock.SetTaskbarMode(false); }
+                        if (compact) yield return new WaitForSecondsRealtime(.45f);
                         Application.Quit();
                         yield break;
                     }
@@ -750,7 +827,11 @@ namespace EbiHakoniwa.Presentation
                 yield return new WaitForSecondsRealtime(1);
             }
 #endif
-            if (mature) Application.targetFrameRate = -1;
+            if (mature)
+            {
+                Application.targetFrameRate = -1;
+                _cameraCtrl.enabled = false;
+            }
             bool audio=Array.IndexOf(Environment.GetCommandLineArgs(),"-audioBench")>=0;
             var sound=_ui.GetComponent<VillageAudio>();
             int[] populations = live ? new[] { 100 } : new[] { 3, 10, 30, 50, 100, 300, 500 };
@@ -797,6 +878,11 @@ namespace EbiHakoniwa.Presentation
                 var times = new double[mature ? 65536 : 360];
                 double previous = 0;
                 bool profile=Array.IndexOf(Environment.GetCommandLineArgs(),"-sampleHeap")>=0;
+                bool trace=mature && Array.IndexOf(Environment.GetCommandLineArgs(),"-traceFrames")>=0;
+                var timing=new FrameTiming[1];
+                FrameTiming peakCpu=default, peakGpu=default;
+                int nativeCount=0, peakFrame=-1, overBudget=0;
+                double worst=0, peakSim=0, peakDraw=0, simAtWorst=0, drawAtWorst=0, yieldAtWorst=0, probesAtWorst=0;
                 long Used() => profile ? UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() : 0;
                 long simBytes=0, drawBytes=0, otherBytes=0;
                 int firstCollection=-1;
@@ -812,8 +898,9 @@ namespace EbiHakoniwa.Presentation
                 for (int f = 0; mature ? wallClock.Elapsed.TotalSeconds < 10 : f < measuredFrames; f++)
                 {
                     if (mature) measuredFrames++;
-                    _tickWatch.Restart();
+                    if (trace) FrameTimingManager.CaptureFrameTimings();
                     long startHeap=Used();
+                    _tickWatch.Restart();
                     bool advanced = !live;
                     if (live)
                     {
@@ -832,9 +919,13 @@ namespace EbiHakoniwa.Presentation
                     if (advanced) sumPathMs += Sim.Pathfinder.LastSearchMs;
 
                     long simulated=Used();
+                    double renderStart=wallClock.Elapsed.TotalMilliseconds;
                     _renderer.SyncVisuals(live ? accumulator / GameBootstrap.FixedSimStep : 1);
+                    double drawDuration=wallClock.Elapsed.TotalMilliseconds-renderStart;
                     long drawn=Used();
+                    double yieldStart=wallClock.Elapsed.TotalMilliseconds;
                     yield return null;
+                    double yielded=wallClock.Elapsed.TotalMilliseconds-yieldStart;
                     if(profile)
                     {
                         long endHeap=Used();
@@ -844,6 +935,30 @@ namespace EbiHakoniwa.Presentation
                         if(firstCollection<0 && GC.CollectionCount(0)!=gcBefore) firstCollection=f;
                     }
                     double now = wallClock.Elapsed.TotalMilliseconds;
+                    if (trace)
+                    {
+                        double elapsed=now-previous;
+                        double simMs=_tickWatch.Elapsed.TotalMilliseconds;
+                        if (elapsed>1000.0/60) overBudget++;
+                        peakSim=Math.Max(peakSim,simMs);
+                        peakDraw=Math.Max(peakDraw,drawDuration);
+                        if (elapsed>worst)
+                        {
+                            worst=elapsed;
+                            peakFrame=f;
+                            simAtWorst=simMs;
+                            drawAtWorst=drawDuration;
+                            yieldAtWorst=yielded;
+                            probesAtWorst=elapsed-simMs-drawDuration-yielded;
+                        }
+                        // Native timing arrives several frames later. Report its peaks independently.
+                        if (FrameTimingManager.GetLatestTimings(1,timing)>0 && f>6)
+                        {
+                            nativeCount++;
+                            if(timing[0].cpuFrameTime>peakCpu.cpuFrameTime) peakCpu=timing[0];
+                            if(timing[0].gpuFrameTime>peakGpu.gpuFrameTime) peakGpu=timing[0];
+                        }
+                    }
                     if (f < times.Length) times[f] = now - previous;
                     previous = now;
 
@@ -854,6 +969,11 @@ namespace EbiHakoniwa.Presentation
 
                 wallClock.Stop();
                 int gcDelta = GC.CollectionCount(0) - gcBefore;
+                if (trace)
+                {
+                    UnityEngine.Debug.Log($"[Worst] frame={peakFrame} total={worst:F3} sim={simAtWorst:F3} sync={drawAtWorst:F3} yield={yieldAtWorst:F3} overhead={probesAtWorst:F3} peakSim={peakSim:F3} peakSync={peakDraw:F3} overBudget={overBudget}");
+                    UnityEngine.Debug.Log($"[Native] samples={nativeCount} cpu={peakCpu.cpuFrameTime:F3} main={peakCpu.cpuMainThreadFrameTime:F3} presentWait={peakCpu.cpuMainThreadPresentWaitTime:F3} render={peakCpu.cpuRenderThreadFrameTime:F3} gpu={peakCpu.gpuFrameTime:F3} peakGpu={peakGpu.gpuFrameTime:F3}");
+                }
                 if(profile) UnityEngine.Debug.Log($"[Heap] sim={simBytes} render={drawBytes} other={otherBytes} collectionFrame={firstCollection}");
                 if (live)
                 {

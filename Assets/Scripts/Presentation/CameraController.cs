@@ -341,10 +341,9 @@ namespace EbiHakoniwa.Presentation
             }
         }
 
-        private void HandleWorldTap(Vector2 screenPos)
+        internal void HandleWorldTap(Vector2 screenPos)
         {
             Vector3 wp = _cam.ScreenToWorldPoint(screenPos);
-            Vector2 gridFloat = _renderer.Projection.WorldToGrid(wp);
             Vector2Int tile = _renderer.Projection.WorldToGridTile(wp);
 
             if (IsWaterwayMode)
@@ -363,13 +362,15 @@ namespace EbiHakoniwa.Presentation
                 return;
             }
 
-            // First check shrimp proximity (tap target radius 0.85 grid units)
+            // Compare against the same world-space anchors as the sprites and selection ring.
             ShrimpAgent closestShrimp = null;
-            float bestD2 = 0.85f * 0.85f;
+            const float radius = .44f;
+            float bestD2 = radius * radius;
             for (int i = 0; i < _sim.Shrimp.Count; i++)
             {
-                if (_sim.SleepingAtHome(_sim.Shrimp[i])) continue;
-                float d2 = (_renderer.DisplayGrid(_sim.Shrimp[i]) - gridFloat).sqrMagnitude;
+                var resident = _sim.Shrimp[i];
+                if (resident.ActivityState == ShrimpActivityState.OnExpedition || _sim.SleepingAtHome(resident)) continue;
+                float d2 = (_renderer.ResidentWorldPosition(resident) - (Vector2)wp).sqrMagnitude;
                 if (d2 < bestD2)
                 {
                     bestD2 = d2;

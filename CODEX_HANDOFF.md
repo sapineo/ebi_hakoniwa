@@ -1,15 +1,25 @@
 # CODEX_HANDOFF.md — Codex 並行開発ハンドオフガイド
 
-最終更新: 2026-12-16
+最終更新: 2026-12-17
 対象リポジトリ: `c:\Users\PLAYER10\Projects\Ebi_hakoniwa` (`master` ブランチ)  
 Unity バージョン: **Unity 6.3 LTS (`6000.3.28f1`)**
 
 ---
 
+## VillageTuning（2026-12-17）
+
+- 村の表示日は全モードで `DisplayDays = ElapsedDays(VillageSeconds) + 1`。内部の Day は180秒の昼夜周期に使う。Save v3 に hasVillageDates を追加。旧形式の履歴は先頭の周期番号を480周期で1日として読み替え、保存日の範囲内に収める。秒単位の時刻が記録されていないため旧履歴の日付は推定値。
+- 常駐の表示文は DockMessages と i18n の dock.* / event.* / season.* で組み立てる。Save v3 の activeEventKind、eventResidentId、eventFriendId で復帰時も訳文を再構築する。種類が不明な旧イベントは日本語だけ旧見出しを利用し、英語は他の近況を表示する。
+- 新しい退避名は `<save>.<UTC ticks 19桁>-<GUID 32桁>.archive` と同名の .bak。従来の GUID 形式だけ更新日時順。InspectArchive と RestoreLatest は新しい世代から本体・予備の順に検証し、ゲームが対応する版より新しいセーブを検出したら停止する。復元には検証用エンジンと確認済みの Header を渡す。プレビューは LastLoadedSavedAtIso を変更しない。
+- WaterwayNetwork は経路コストと CongestionKey を同じ1秒間隔の記録から生成。Save v3 へ routeSampleRemaining と waterways[].routeOverflow を追加した。移動・表示用の人数は毎 Tick 更新。Pathfinder は最大2,048経路かつ32,768歩までを循環バッファで保持する。
+- Windows試遊版の `-captureOffscreen -captureMilestone3Dir <出力先>` に `-checkSelection` を足すと同じマスの3体を4方向からタップし、海岸を0・45・90度で撮影する。`-dockCycle` では日英の昼夜と英語の追跡中を検査する。幅540で起動した時は常駐の幅切替を使う。100体・木材4桁・一時停止の英語表示も検査する。
+- Windowsで通常ウィンドウと常駐を往復する際は SetWindowPos によるサイズ変更を Unity が検知する。全画面との切替だけ Screen.SetResolution を併用する。試遊版の -probeDock で client と screen の値が各段階で一致することを確認する。
+- 成熟村計測の `-runPerfSuite <出力先.csv> -matureVillage <セーブ.json> -afterDock -audioBench -sampleHeap -traceFrames` はカメラ操作を止めて10秒測定する。ログの [Worst] は最長フレームの内訳、[Native] は遅れて届く FrameTimingManager のCPUピークで、同じフレームとは限らない。フレーム計測は試遊版ビルド中だけ有効にする。
+
 ## VillageRefine（2026-12-16）
 
-- 本番の上部バーと保存枠は村の経過日数を表示。SimulationEngine.DisplayDays は VillageSeconds の満日数を使い、旧セーブのヘッダーは totalSimSeconds で補う。Day は昼夜や天候処理用に維持。セーブ形式は v3 のまま。
-- VillageSlots.RestoreLatest に新しい検証用エンジンを渡す。データの読込と検証は既存枠の退避より先に行う。現在の村を復元した場合は自動保存を抑えてシーンを読み直す。退避ファイルの世代順は退避時の更新日時順。
+- 本番の上部バーと保存枠は村の経過日数を表示。当時の SimulationEngine.DisplayDays は VillageSeconds の満日数を使い、旧セーブのヘッダーは totalSimSeconds で補う。Day は昼夜や天候処理用に維持。セーブ形式は v3 のまま。
+- VillageSlots.RestoreLatest に新しい検証用エンジンを渡す。データの読込と検証は既存枠の退避より先に行う。現在の村を復元した場合は自動保存を抑えてシーンを読み直す。当時の退避ファイルの世代順は退避時の更新日時順。
 - AutomationStatus は表示用のキー、数値2つと対象ID。AutomationPanel が日英の auto.* と種族・施設・資材名で文を組み立てる。LastCommanderNote などのログ値はキー。読み込み時に経路の混雑判定を変えないよう Pathfinder は経路のバッファだけを再利用する。
 - 縦画面は Tools/check_portrait.ps1 で上部速度切替、出航フッターと航路行の高さも検査。常駐の昼夜比較は Windows 試遊版に -captureOffscreen -dockCycle -captureMilestone3Dir 出力先 を渡す。撮影用の3体に睡眠・空腹・交流を設定。配布版は撮影コードなし。
 - 月間試験は人口・満足度に加え経過30日、水質90%以上と知恵10件以上、介入試験は終了時の水質90%以上も検査する。

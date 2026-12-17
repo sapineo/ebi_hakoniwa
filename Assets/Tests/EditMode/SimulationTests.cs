@@ -58,8 +58,47 @@ namespace EbiHakoniwa.Tests
                 Assert.True(SaveManager.SaveAtomic(sim,path));
                 var original=File.ReadAllText(path);
                 File.WriteAllText(path+"."+System.Guid.NewGuid().ToString("N")+".archive","{}");
+                Assert.False(VillageSlots.CanRestore(1,dir));
                 Assert.False(VillageSlots.RestoreLatest(1,sim,dir));
                 Assert.AreEqual(original, File.ReadAllText(path));
+            }
+            finally { foreach(var file in Directory.GetFiles(dir)) File.Delete(file); Directory.Delete(dir); }
+        }
+
+        [Test]
+        public void Slots_ArchiveOrderAndPreviewFollowValidatedGenerations()
+        {
+            var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ebi-order-"+System.Guid.NewGuid().ToString("N"))).FullName;
+            try
+            {
+                string path=SaveManager.SlotPath(1,dir);
+                var sim=new SimulationEngine(_config,1001,true);
+                Assert.True(SaveManager.SaveAtomic(sim,path));
+                string legacy=path+"."+System.Guid.NewGuid().ToString("N")+".archive";
+                File.Move(path,legacy);
+                File.SetLastWriteTimeUtc(legacy,System.DateTime.UtcNow.AddDays(-1));
+                sim.CreateShrimp("ebifly",new Vector2(31,31));
+                Assert.True(SaveManager.SaveAtomic(sim,path));
+                Assert.True(SaveManager.SaveAtomic(sim,path));
+                File.SetLastWriteTimeUtc(path,System.DateTime.UtcNow.AddYears(-3));
+                Assert.True(VillageSlots.Archive(1,null,dir));
+                string recent=Directory.GetFiles(dir,"*-*.archive")[0];
+                File.SetLastWriteTimeUtc(recent,System.DateTime.UtcNow.AddYears(-2));
+                var preview=VillageSlots.InspectArchive(1,dir);
+                Assert.AreEqual(4,preview.population);
+                Assert.AreEqual(1,preview.DisplayDays);
+                Assert.IsNotEmpty(preview.savedAtIso);
+                File.WriteAllText(recent,"{}");
+                Assert.True(VillageSlots.InspectArchive(1,dir).backup);
+                File.WriteAllText(recent+".bak","{}");
+                Assert.AreEqual(2,VillageSlots.InspectArchive(1,dir).generation);
+                Assert.AreEqual(3,VillageSlots.InspectArchive(1,dir).population);
+                Assert.True(VillageSlots.CanRestore(1,dir));
+                var candidate=new SimulationEngine(_config,1001,true);
+                Assert.False(VillageSlots.RestoreLatest(1,candidate,dir,preview));
+                Assert.False(File.Exists(path));
+                Assert.True(VillageSlots.RestoreLatest(1,candidate,dir));
+                Assert.AreEqual(3,VillageSlots.Inspect(1,dir).population);
             }
             finally { foreach(var file in Directory.GetFiles(dir)) File.Delete(file); Directory.Delete(dir); }
         }
@@ -69,10 +108,64 @@ namespace EbiHakoniwa.Tests
         {
             var header=new VillageSlots.Header { day=14401, villageSeconds=2592000 };
             Assert.AreEqual(30,header.ElapsedDays);
+            Assert.AreEqual(31,header.DisplayDays);
             Assert.AreEqual(0,SimulationEngine.ElapsedDays(86399));
             header.villageSeconds=0;
             header.totalSimSeconds=86400;
             Assert.AreEqual(1,header.ElapsedDays);
+        }
+
+        [Test]
+        public void VillageDays_ConvertLegacyHistoryOnceAndKeepTheCycleClock()
+        {
+            var sim=new SimulationEngine(_config,1001,true);
+            Assert.AreEqual(1,sim.DisplayDays);
+            var data=sim.CaptureSaveData();
+            data.day=481;
+            data.villageSeconds=86400;
+            data.hasVillageDates=false;
+            data.shrimp[0].memories.Add("21日目: first");
+            data.shrimp[0].milestoneEntries.Add(new SavedMilestoneEntry { key="trip",text="481日目: visit" });
+            data.expeditionHistory.Add("481日目 return");
+            data.villageNews="Latest\n481日目 return";
+            data.eventLog.Add("[21日] early");
+            sim.RestoreFromSaveData(data);
+            Assert.AreEqual(481,sim.Day);
+            Assert.AreEqual(2,sim.DisplayDays);
+            CollectionAssert.Contains(sim.Shrimp[0].Memories,"1日目: first");
+            CollectionAssert.Contains(sim.Shrimp[0].MilestoneMemories,"2日目: visit");
+            CollectionAssert.Contains(sim.EventLog,"[1日目] early");
+            StringAssert.Contains("2日目 return",sim.Newspaper());
+            sim.AddEventLog("today");
+            sim.RestoreFromSaveData(sim.CaptureSaveData());
+            CollectionAssert.Contains(sim.EventLog,"[2日目] today");
+            CollectionAssert.Contains(sim.Expeditions.History,"2日目 return");
+            sim.InitializeNewWorld(1001);
+            StringAssert.StartsWith("[1日目]",sim.EventLog[0]);
+        }
+
+        [Test]
+        public void Routing_SamplesOncePerSecondAndSurvivesReload()
+        {
+            var sim=new SimulationEngine(_config,1001,true);
+            var net=sim.Map.Waterways;
+            net.SetWaterway(23,23,WaterwayLayer.Surface,true);
+            net.BeginOccupancyFrame(.1f);
+            for(int i=0;i<4;i++) net.RecordAgentPresence(23,23,WaterwayLayer.Surface,.1f);
+            ulong key=net.CongestionKey;
+            Assert.AreNotEqual(0UL,key);
+            net.BeginOccupancyFrame(.4f);
+            Assert.Zero(net.GetOccupancy(23,23,WaterwayLayer.Surface));
+            Assert.AreEqual(key,net.CongestionKey);
+            var copy=new SimulationEngine(_config,1001,true);
+            copy.RestoreFromSaveData(sim.CaptureSaveData());
+            foreach (var n in new[]{net,copy.Map.Waterways})
+            {
+                n.BeginOccupancyFrame(.5f);
+                Assert.AreEqual(key,n.CongestionKey);
+                n.BeginOccupancyFrame(.1f);
+                Assert.Zero(n.CongestionKey);
+            }
         }
 
         [Test]
@@ -152,6 +245,29 @@ namespace EbiHakoniwa.Tests
             loaded.RestoreFromSaveData(JsonUtility.FromJson<SaveDataV1>(JsonUtility.ToJson(sim.CaptureSaveData())));
             Assert.True(loaded.Reservations.OwnsSlot(mill.InstanceId,worker.Id));
             Assert.True(loaded.Reservations.OwnsSlot(mill.InstanceId,hauler.Id));
+        }
+
+        [Test]
+        public void RouteCache_WrapsAndEvictsWithoutChangingPaths()
+        {
+            var map = new WorldMap(64,64,1001);
+            for (int y=0;y<64;y++)
+            for (int x=0;x<64;x++)
+                map.GetTileRef(x,y).Terrain = TerrainType.Grass;
+            var finder = new Pathfinder(map);
+            var fresh = new List<Vector2Int>();
+            var cached = new List<Vector2Int>();
+            for (int i=0;i<1100;i++)
+            {
+                var start = new Vector2Int(0,i%64);
+                var goal = new Vector2Int(63,i/64);
+                Assert.True(finder.FindPath(start,goal,fresh,ignoreBudget:true));
+                Assert.True(finder.FindPath(start,goal,cached));
+                CollectionAssert.AreEqual(fresh,cached);
+            }
+            Assert.AreEqual(1100,finder.CacheHitsThisTick);
+            Assert.True(finder.FindPath(Vector2Int.zero,new Vector2Int(63,0),cached,ignoreBudget:true));
+            Assert.AreEqual(1101,finder.SearchesThisTick);
         }
 
         [Test]
@@ -2567,7 +2683,7 @@ namespace EbiHakoniwa.Tests
             File.WriteAllText("Logs/month-village.json",JsonUtility.ToJson(sim.CaptureSaveData()));
             Assert.GreaterOrEqual(sim.WaterFlow.AverageWaterQuality, 90f);
             Assert.GreaterOrEqual(sim.Ecosystem.DiscoveredCodex.Count, 10);
-            Assert.AreEqual(30,sim.DisplayDays);
+            Assert.AreEqual(31,sim.DisplayDays);
         }
 
         [Test]
@@ -3243,14 +3359,39 @@ namespace EbiHakoniwa.Tests
             Assert.AreEqual(1, sim.DriftBottlesFoundCount);
             Assert.IsFalse(string.IsNullOrEmpty(sim.ActiveEventHeadline));
             Assert.Greater(sim.ActiveEventTimer, 0f);
-            Assert.IsFalse(string.IsNullOrEmpty(sim.GetTaskbarHighlightLine()));
+            Assert.IsFalse(string.IsNullOrEmpty(sim.ActiveEventKind));
             Assert.GreaterOrEqual(sim.PickNextSpotlightShrimpId(-1), 0);
 
             var reloaded = new SimulationEngine(_config, 1001);
             reloaded.RestoreFromSaveData(sim.CaptureSaveData());
             Assert.AreEqual(sim.DriftBottlesFoundCount, reloaded.DriftBottlesFoundCount);
+            Assert.AreEqual(sim.ActiveEventKind, reloaded.ActiveEventKind);
             Assert.AreEqual(sim.ActiveEventHeadline, reloaded.ActiveEventHeadline);
             Assert.AreEqual(sim.ActiveEventTimer, reloaded.ActiveEventTimer, 0.01f);
+        }
+
+        [Test]
+        public void Dock_MessagesSwitchLanguagesAndKeepEventAfterReload()
+        {
+            var sim = new SimulationEngine(_config,1001,true);
+            sim.TriggerCozyVillageEvent();
+            sim.RestoreFromSaveData(sim.CaptureSaveData());
+            bool original = VillageStrings.English;
+            try
+            {
+                VillageStrings.SetLanguage(true);
+                StringAssert.Contains("shrimp", DockMessages.Summary(sim));
+                sim.SimSpeed = 0;
+                StringAssert.EndsWith("Paused", DockMessages.Summary(sim,true));
+                StringAssert.Contains("bottle", DockMessages.Highlight(sim));
+                string followed = DockMessages.Highlight(sim,sim.Shrimp[0].Id);
+                StringAssert.Contains("Happy", followed);
+                StringAssert.DoesNotMatch(@"[ぁ-ヿ一-鿿]", followed);
+                VillageStrings.SetLanguage(false);
+                StringAssert.Contains("漂流瓶", DockMessages.Highlight(sim));
+                StringAssert.Contains("体", DockMessages.Summary(sim));
+            }
+            finally { VillageStrings.SetLanguage(original); }
         }
 
         [Test]

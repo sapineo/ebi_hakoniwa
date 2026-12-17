@@ -54,6 +54,7 @@ namespace EbiHakoniwa.Simulation
         public int flowX;
         public int flowY;
         public bool hasWaterProps;
+        public int routeOverflow;
         public float waterQuality = 85f;
         public float waterTemp = 50f;
         public bool hasMist;
@@ -174,6 +175,7 @@ namespace EbiHakoniwa.Simulation
         public float totalSimSeconds;
         public double settlementSeconds;
         public double villageSeconds;
+        public bool hasVillageDates;
         public int missionStep;
         public string villageNews;
         public string villageGarden;
@@ -181,7 +183,8 @@ namespace EbiHakoniwa.Simulation
         public int friendMovesCount;
         public int driftBottlesFoundCount;
         public int shrimpTrainsFormedCount;
-        public string activeEventHeadline;
+        public string activeEventHeadline, activeEventKind;
+        public int eventResidentId, eventFriendId;
         public float activeEventTimer;
         public float dramaEventCooldown;
         public float dramaAccum;
@@ -198,6 +201,7 @@ namespace EbiHakoniwa.Simulation
         public int aiStartCursor;
         public uint rngState = 2026u;
         public float colonyWaste;
+        public float routeSampleRemaining;
         public float waterFlowAccum;
         public float ecosystemEvalAccum;
         public int compostDeliveriesCount;
@@ -298,6 +302,14 @@ namespace EbiHakoniwa.Simulation
 
         public static bool TryLoadWithStatus(SimulationEngine sim, string path, out SaveLoadStatus status, out string message)
         {
+            if (!TryLoadRecord(sim, path, out status, out message, out string savedAt)) return false;
+            LastLoadedSavedAtIso = savedAt;
+            return true;
+        }
+
+        internal static bool TryLoadRecord(SimulationEngine sim, string path, out SaveLoadStatus status, out string message, out string savedAt)
+        {
+            savedAt = null;
             string target = string.IsNullOrEmpty(path) ? DefaultSavePath : path;
             string bak = BackupPathFor(target);
             bool hasPrimary = File.Exists(target);
@@ -314,7 +326,7 @@ namespace EbiHakoniwa.Simulation
             SaveLoadStatus primaryErrStatus = SaveLoadStatus.NotFound;
             if (hasPrimary)
             {
-                if (TryLoadFile(sim, target, out primaryErrStatus, out message))
+                if (TryLoadFile(sim, target, out primaryErrStatus, out message, out savedAt))
                 {
                     status = SaveLoadStatus.Loaded;
                     return true;
@@ -329,7 +341,7 @@ namespace EbiHakoniwa.Simulation
 
             SaveLoadStatus bakErrStatus = SaveLoadStatus.NotFound;
             string bakMsg = string.Empty;
-            if (hasBak && TryLoadFile(sim, bak, out bakErrStatus, out bakMsg))
+            if (hasBak && TryLoadFile(sim, bak, out bakErrStatus, out bakMsg, out savedAt))
             {
                 status = SaveLoadStatus.LoadedFromBackup;
                 message = $"メインセーブの読込に失敗したためバックアップから復元しました ({bakMsg})";
@@ -375,8 +387,9 @@ namespace EbiHakoniwa.Simulation
             return dest;
         }
 
-        private static bool TryLoadFile(SimulationEngine sim, string filePath, out SaveLoadStatus status, out string message)
+        private static bool TryLoadFile(SimulationEngine sim, string filePath, out SaveLoadStatus status, out string message, out string savedAt)
         {
+            savedAt = null;
             message = string.Empty;
             if (!File.Exists(filePath))
             {
@@ -466,10 +479,10 @@ namespace EbiHakoniwa.Simulation
                     return false;
                 }
 
-                LastLoadedSavedAtIso = data.savedAtIso;
                 sim.RestoreFromSaveData(data);
+                savedAt = data.savedAtIso;
                 status = SaveLoadStatus.Loaded;
-                message = $"ロード成功 (v{data.schemaVersion}, Day {data.day})";
+                message = $"ロード成功 (v{data.schemaVersion}, {sim.DisplayDays}日目)";
                 return true;
             }
             catch (Exception ex)

@@ -33,7 +33,7 @@ namespace EbiHakoniwa.Presentation
         private VillageSea _sea;
         private readonly Dictionary<ShrimpAgent, Vector2> _spacing = new Dictionary<ShrimpAgent, Vector2>(128);
         private readonly Dictionary<Vector3Int,int> _occupancy = new Dictionary<Vector3Int,int>(128);
-        private Color[] _grass;
+        private Color[] _groundColors;
 
         private void OnDestroy() => _sea?.Dispose();
 
@@ -58,6 +58,11 @@ namespace EbiHakoniwa.Presentation
         private int _lastBuildingCount = -1;
         private int _lastWaterwayVersion = -1;
         private int _lastMapVersion = -1;
+        private double _terrainTime = -1;
+        private Vector4 _terrainBounds;
+        private bool _showCongestion;
+        private Color _terrainTint, _natureTint;
+        private readonly List<int> _shakingNodes = new List<int>(32);
 
         public int SelectedBuildingId { get; set; } = -1;
         public int SelectedShrimpId { get; set; } = -1;
@@ -79,8 +84,7 @@ namespace EbiHakoniwa.Presentation
             Projection = new VillageProjection(sim.Map.Width,sim.Map.Height);
             _catalog = catalog;
             _cam = cam;
-            _sea = new VillageSea(transform);
-            _grass = new Color[sim.Map.Width * sim.Map.Height];
+            _groundColors = new Color[sim.Map.Width * sim.Map.Height];
 
             _terrainRoot = new GameObject("TerrainRoot").transform;
             _terrainRoot.SetParent(transform, false);
@@ -100,6 +104,7 @@ namespace EbiHakoniwa.Presentation
             plane.localScale = new Vector3(1,.5f,1);
             _groundRotor = new GameObject("GroundRotation").transform;
             _groundRotor.SetParent(plane,false);
+            _sea = new VillageSea(_groundRotor,sim.Map.Width,sim.Map.Height);
             _terrainRoot.SetParent(_groundRotor,true);
             _waterwayRoot.SetParent(_groundRotor,true);
             BuildTileRenderers();
@@ -160,6 +165,7 @@ namespace EbiHakoniwa.Presentation
         public bool SeeThrough { get; set; }
         public void SetTurnOffset(float degrees)
         {
+            _terrainTime = -1;
             Projection.SetTurnOffset(degrees);
             _groundRotor.localRotation = Quaternion.Euler(0,0,-degrees);
         }
@@ -168,6 +174,7 @@ namespace EbiHakoniwa.Presentation
         {
             _groundRotor.localRotation = Quaternion.identity;
             Projection.Rotate(delta);
+            _sea.SetQuarterTurn(Projection.Turns);
             int width = _sim.Map.Width;
             for (int i=0;i<_tileRenderers.Length;i++)
             {
@@ -190,6 +197,7 @@ namespace EbiHakoniwa.Presentation
 
         public void RefreshWaterwaySprites()
         {
+            _terrainTime = -1;
             if (_sim == null || _waterwayRenderers == null) return;
             int w = _sim.Map.Width;
             int h = _sim.Map.Height;
@@ -212,6 +220,8 @@ namespace EbiHakoniwa.Presentation
 
         public void RefreshRoadNetwork()
         {
+            _terrainTime = -1;
+            _terrainTint = default;
             if (_sim == null || _tileRenderers == null) return;
             int w = _sim.Map.Width;
             int h = _sim.Map.Height;
@@ -274,7 +284,8 @@ namespace EbiHakoniwa.Presentation
                         wsr.sprite = _catalog.GetStaticSprite($"tile_waterway_mask_{Projection.Mask(IsoAutoTiler.ComputeWaterwayMask(_sim.Map,x,y,VisibleLayer(x,y))):00}");
                     wgo.SetActive(hasWw);
 
-                    if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock || tile.Terrain == TerrainType.Water)
+                    if (tile.Terrain == TerrainType.Forest || tile.Terrain == TerrainType.Rock ||
+                        (tile.Terrain == TerrainType.Water && _sim.Map.EdgeDistance(x,y) >= WorldMap.CoastWidth))
                     {
                         var ngo = new GameObject($"N_{x}_{y}");
                         ngo.transform.SetParent(_buildingRoot, false);
@@ -357,13 +368,9 @@ namespace EbiHakoniwa.Presentation
             if (_phase == 1f && _previous.Count > 0) _previous.Clear();
             if (_sim == null || _cam == null) return;
 
-            if (_lastBuildingCount != _sim.Buildings.Count)
+            if (_lastBuildingCount != _sim.Buildings.Count || _lastMapVersion != _sim.Map.MapVersion)
             {
                 _lastBuildingCount = _sim.Buildings.Count;
-                RefreshRoadNetwork();
-            }
-            if (_lastMapVersion != _sim.Map.MapVersion)
-            {
                 _lastMapVersion = _sim.Map.MapVersion;
                 RefreshRoadNetwork();
             }
@@ -486,30 +493,44 @@ namespace EbiHakoniwa.Presentation
             _cam.backgroundColor = skyColor;
             _sea.Sync(_cam,terrainTint);
 
-            if (_tileRenderers != null)
+            // Tint hidden tiles too so moving the camera does not require a second color pass.
+            if (!_terrainTint.Equals(terrainTint))
             {
+                _terrainTint = terrainTint;
                 for (int i = 0; i < _tileRenderers.Length; i++)
-                {
-                    var tr = _tileRenderers[i];
-                    if (tr != null && tr.enabled) tr.color = terrainTint * _grass[i];
-                }
+                    _tileRenderers[i].color = terrainTint * _groundColors[i];
             }
-            if (_natureRenderers != null)
+            if (!_natureTint.Equals(natureTint))
             {
-                for (int i = 0; i < _natureRenderers.Length; i++)
-                {
-                    var nr = _natureRenderers[i];
-                    if (nr != null && nr.enabled) nr.color = natureTint;
-                }
+                _natureTint = natureTint;
+                foreach (var node in _natureRenderers)
+                    if (node != null) node.color = natureTint;
             }
         }
 
         private void SyncTerrainCullingAndNature(float minX, float maxX, float minY, float maxY)
         {
-            int visTiles = 0;
             int w = _sim.Map.Width;
-            int h = _sim.Map.Height;
             float tNow = Time.unscaledTime;
+            var bounds = new Vector4(minX, maxX, minY, maxY);
+            // Gathering is the only terrain animation between ticks when the view is stationary.
+            if (_terrainTime == _sim.VillageSeconds && _terrainBounds.Equals(bounds) &&
+                _showCongestion == ShowWaterwayCongestion)
+            {
+                foreach (int idx in _shakingNodes)
+                {
+                    var p = _tileRenderers[idx].transform.position;
+                    p.x += Mathf.Sin(tNow * 22f + idx % w + idx / w) * 0.03f;
+                    _natureRenderers[idx].transform.position = p;
+                }
+                return;
+            }
+            _terrainTime = _sim.VillageSeconds;
+            _showCongestion = ShowWaterwayCongestion;
+            _terrainBounds = bounds;
+            _shakingNodes.Clear();
+            int visTiles = 0;
+            int h = _sim.Map.Height;
 
             for (int y = 0; y < h; y++)
             {
@@ -588,6 +609,7 @@ namespace EbiHakoniwa.Presentation
                             nsr.sprite = GetNatureSprite(tile.Terrain, tile.ResourceRemaining, maxCap, beingGathered);
                             if (beingGathered)
                             {
+                                _shakingNodes.Add(idx);
                                 float shake = Mathf.Sin(tNow * 22f + x + y) * 0.03f;
                                 nsr.transform.position = new Vector3(p.x + shake, p.y, 0f);
                             }
@@ -990,18 +1012,14 @@ namespace EbiHakoniwa.Presentation
                     offset = Vector2.Lerp(prior, CrowdOffset(rank), ease);
                 }
                 _spacing[agent] = offset;
-                Vector2 wp = Projection.GridToWorld(grid) + offset;
+                Vector2 wp = ResidentAnchor(agent, grid, offset);
                 bool vis = wp.x >= minX && wp.x <= maxX && wp.y >= minY && wp.y <= maxY;
                 if (sv.Body.gameObject.activeSelf != vis) sv.Body.gameObject.SetActive(vis);
                 if (!vis) continue;
 
                 visCount++;
 
-                float eatBounce = agent.ActivityState == ShrimpActivityState.Eating
-                    ? Mathf.Abs(Mathf.Sin(agent.AnimTime * 8f)) * 0.04f
-                    : 0f;
-                float lift = (int)agent.CurrentLayer * 0.10f;
-                sv.Body.transform.position = new Vector3(wp.x, wp.y + eatBounce + lift, 0f);
+                sv.Body.transform.position = wp;
                 sv.Body.transform.localScale = new Vector3(ShrimpVisualScale, ShrimpVisualScale, 1f);
                 sv.Body.sprite = _catalog.GetShrimpFrame(agent.SpeciesId, Projection.Facing(agent.Facing), agent.Motion, agent.AnimTime, 7f);
                 sv.Body.sortingOrder = Projection.GetSortingOrder(grid.x, grid.y, SeeThrough ? 16000 : 20);
@@ -1153,12 +1171,20 @@ namespace EbiHakoniwa.Presentation
             return new Vector2(Mathf.Cos(angle)*radius, Mathf.Sin(angle)*radius*.56f);
         }
 
+        private Vector2 ResidentAnchor(ShrimpAgent agent, Vector2 grid, Vector2 spacing)
+        {
+            float lift = (int)agent.CurrentLayer * .10f;
+            if (agent.ActivityState == ShrimpActivityState.Eating)
+                lift += Mathf.Abs(Mathf.Sin(agent.AnimTime * 8f)) * .04f;
+            return Projection.GridToWorld(grid) + spacing + new Vector2(0,lift);
+        }
+
         public Vector2 ResidentWorldPosition(ShrimpAgent s)
         {
             var home = _sim.SleepingAtHome(s) ? _sim.GetBuilding(s.HomeBuildingId) : null;
             if (home != null) return Projection.GridToWorld(home.FootprintCenterGrid);
             _spacing.TryGetValue(s, out var offset);
-            return Projection.GridToWorld(DisplayGrid(s)) + offset;
+            return ResidentAnchor(s, DisplayGrid(s), offset);
         }
 
         private void SyncSelectionHighlight()
@@ -1239,13 +1265,19 @@ namespace EbiHakoniwa.Presentation
         {
             var ground = _sim.Map.GetTile(x,y).Terrain;
             int patch = unchecked(((x/3)*73856093 ^ (y/3)*19349663 ^ (x+y)*17) >> 2) & 3;
-            _grass[y*_sim.Map.Width+x] = ground != TerrainType.Grass ? Color.white : patch switch
+            _groundColors[y*_sim.Map.Width+x] = ground != TerrainType.Grass ? Color.white : patch switch
             {
                 0 => new Color(.92f,.97f,1f),
                 1 => new Color(1f,.98f,.88f),
                 2 => new Color(.96f,1f,.94f),
                 _ => Color.white
             };
+            if (ground == TerrainType.Water)
+            {
+                int depth = _sim.Map.EdgeDistance(x,y);
+                if (depth < WorldMap.CoastWidth)
+                    _groundColors[y*_sim.Map.Width+x].a = .12f + depth * .18f;
+            }
             string lid = ground == TerrainType.Road ? $"tile_road_mask_{Projection.Mask(IsoAutoTiler.ComputeRoadMask(_sim.Map,x,y)):00}" : IsoAutoTiler.ResolveTerrainSpriteId(_sim.Map, x, y);
             return _catalog.GetStaticSprite(lid);
         }

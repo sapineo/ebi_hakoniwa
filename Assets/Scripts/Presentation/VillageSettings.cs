@@ -18,6 +18,8 @@ namespace EbiHakoniwa.Presentation
         readonly Text[] _levels = new Text[3];
         readonly Button[] _slots = new Button[SaveManager.SlotCount];
         readonly Button _confirm;
+        readonly Text _restoreSummary;
+        readonly VillageSlots.Header[] _archives=new VillageSlots.Header[SaveManager.SlotCount];
         readonly Button[] _restore=new Button[SaveManager.SlotCount];
         bool _restoring;
         readonly Button[] _reset=new Button[SaveManager.SlotCount];
@@ -89,6 +91,9 @@ namespace EbiHakoniwa.Presentation
                 _reset[i]=ButtonAt("",(i-1)*178-44,-186,84,()=>Warn(slot,false),false,34);
                 _restore[i]=ButtonAt("@restore",(i-1)*178+44,-186,84,()=>Warn(slot,true),false,34);
             }
+            _restoreSummary=CreateText(Panel,"ArchiveSummary","",18,Color.white,516,108);
+            _restoreSummary.alignment=TextAnchor.MiddleCenter;
+            _restoreSummary.rectTransform.anchoredPosition=new Vector2(0,-143);
             _confirm=ButtonAt("",-125,-231,240,Confirm,true);
             _back=ButtonAt("",125,-231,240,Close,true).GetComponentInChildren<Text>();
             _shade.SetActive(false);
@@ -122,8 +127,8 @@ namespace EbiHakoniwa.Presentation
             for(int i=0;i<_headers.Length;i++)
             {
                 _headers[i]=_preview ? null : VillageSlots.Inspect(i+1);
-                bool hasArchive=_preview ? i==0 : VillageSlots.CanRestore(i+1);
-                _restore[i].gameObject.SetActive(hasArchive);
+                _archives[i]=_preview ? null : VillageSlots.InspectArchive(i+1);
+                bool hasArchive=_preview ? i==0 : _archives[i]!=null;
                 var reset=(RectTransform)_reset[i].transform;
                 reset.sizeDelta=new Vector2(hasArchive?84:172,34);
                 reset.anchoredPosition=new Vector2((i-1)*178-(hasArchive?44:0),-186);
@@ -153,7 +158,7 @@ namespace EbiHakoniwa.Presentation
             if (_warning==2)
             {
                 _warning=0;
-                if (_restoring ? _game.RestoreSlot(_slot) : _game.ResetSlot(_slot))
+                if (_restoring ? _game.RestoreSlot(_slot,_archives[_slot-1]) : _game.ResetSlot(_slot))
                 {
                     _slot=0;
                     Inspect();
@@ -163,6 +168,7 @@ namespace EbiHakoniwa.Presentation
             }
             else if (_game.SwitchSlot(_slot,_create)) return;
             _slot=0;
+            Inspect();
             Refresh();
             _prompt.text=Get("failure");
         }
@@ -205,13 +211,27 @@ namespace EbiHakoniwa.Presentation
             _language.text=Get("langToggle");
             _display.text=Get("window")+"  "+Get(_fullscreen?"full":"windowed");
             _frames.text=Get("frames")+"  "+(_preview?60:FrameLimit);
+            bool restoring=_warning>0 && _restoring;
+            _restoreSummary.gameObject.SetActive(restoring);
+            if (restoring)
+            {
+                var archive=_archives[_slot-1];
+                string date=DateTimeOffset.TryParse(archive.savedAtIso,out var saved)
+                    ? saved.LocalDateTime.ToString("yyyy/MM/dd HH:mm") : Get("unknownSave");
+                string source=string.Format(Get("archiveSource"),archive.generation);
+                if (archive.backup) source+="  "+Get("backupCopy");
+                _restoreSummary.text=source+"\n"+string.Format(Get("stats"),archive.DisplayDays,archive.population)+
+                    "\n"+string.Format(Get("archiveDate"),date);
+            }
             for(int i=0;i<_slots.Length;i++)
             {
                 int slot=i+1;
+                _slots[i].gameObject.SetActive(!restoring);
+                _restore[i].gameObject.SetActive(!restoring && (_preview ? i==0 : _archives[i]!=null));
                 bool current=slot==SaveManager.ActiveSlot;
                 bool exists=!_preview && SaveManager.SlotExists(slot);
                 _slots[i].interactable=!current && !_preview && _warning==0;
-                _reset[i].gameObject.SetActive(exists || current);
+                _reset[i].gameObject.SetActive(!restoring && (exists || current));
                 _restore[i].interactable=!_preview && _warning==0;
                 _reset[i].interactable=!_preview && _warning==0;
                 _reset[i].GetComponentInChildren<Text>().text=Get(current?"restart":"delete");
@@ -219,7 +239,7 @@ namespace EbiHakoniwa.Presentation
                 string details=exists ? "\n"+Get("unknownSave") : "";
                 if (info!=null || current)
                 {
-                    int day=current?_game.Sim.DisplayDays:info.ElapsedDays;
+                    int day=current?_game.Sim.DisplayDays:info.DisplayDays;
                     int pop=current?_game.Sim.Shrimp.Count:info.population;
                     details="\n"+string.Format(Get("stats"),day,pop);
                     if (DateTimeOffset.TryParse(info?.savedAtIso,out var stamp))

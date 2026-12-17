@@ -350,7 +350,7 @@
     },
     {
       "key": "stats",
-      "text": "{0}d • {1} shrimp"
+      "text": "Day {0} • {1} shrimp"
     },
     {
       "key": "unknownSave",
@@ -1194,7 +1194,7 @@
     },
     {
       "key": "restorePrompt",
-      "text": "Restore the latest archive for slot {0}?"
+      "text": "Restore this archive to slot {0}?"
     },
     {
       "key": "auto.waiting",
@@ -1299,6 +1299,126 @@
     {
       "key": "auto.mood",
       "text": "Waiting for happiness ({0}% < 70%)"
+    },
+    {
+      "key": "archiveSource",
+      "text": "Archive • {0} back"
+    },
+    {
+      "key": "archiveDate",
+      "text": "Saved {0}"
+    },
+    {
+      "key": "backupCopy",
+      "text": "Backup copy"
+    },
+    {
+      "key": "dock.summary",
+      "text": "{0} shrimp  {1}%  Wood {2}  {3}  {4}"
+    },
+    {
+      "key": "dock.cleared",
+      "text": "★ Clear"
+    },
+    {
+      "key": "dock.goal",
+      "text": "Goal {0}"
+    },
+    {
+      "key": "dock.pause",
+      "text": "Paused"
+    },
+    {
+      "key": "dock.auto",
+      "text": "Auto {0}"
+    },
+    {
+      "key": "dock.width",
+      "text": "Size"
+    },
+    {
+      "key": "dock.spot",
+      "text": "Focus"
+    },
+    {
+      "key": "dock.normal",
+      "text": "Return"
+    },
+    {
+      "key": "dock.friend",
+      "text": "★ {0} • {1}"
+    },
+    {
+      "key": "dock.tracked",
+      "text": "{0} • {1} • Happy {2}%"
+    },
+    {
+      "key": "dock.train",
+      "text": "A shrimp train is cruising down the canal!"
+    },
+    {
+      "key": "dock.voyage",
+      "text": "At sea • {0} crews"
+    },
+    {
+      "key": "dock.village",
+      "text": "{0}  •  Friendships {1}  •  Lore {2}/12"
+    },
+    {
+      "key": "season.Spring",
+      "text": "Spring"
+    },
+    {
+      "key": "season.Summer",
+      "text": "Summer"
+    },
+    {
+      "key": "season.Autumn",
+      "text": "Autumn"
+    },
+    {
+      "key": "season.Winter",
+      "text": "Winter"
+    },
+    {
+      "key": "event.path",
+      "text": "Tiny footsteps have worn a new path!"
+    },
+    {
+      "key": "event.move",
+      "text": "{0} moved in with {1}!"
+    },
+    {
+      "key": "event.train",
+      "text": "A new shrimp train has formed!"
+    },
+    {
+      "key": "event.bottle",
+      "text": "A message in a bottle washed up in the canal!"
+    },
+    {
+      "key": "event.tide",
+      "text": "The high tide gave everyone a boost!"
+    },
+    {
+      "key": "event.music",
+      "text": "A tiny concert is underway in the square!"
+    },
+    {
+      "key": "event.giant",
+      "text": "The legendary giant shrimp was spotted offshore!"
+    },
+    {
+      "key": "dock.small",
+      "text": "{0} shrimp {1}% Wood {2} {3} {4}"
+    },
+    {
+      "key": "dock.smallGoal",
+      "text": "→{0}"
+    },
+    {
+      "key": "dock.smallClear",
+      "text": "★"
     }
   ]
 }

@@ -11,6 +11,9 @@ namespace EbiHakoniwa.Simulation
         public int DriftBottlesFoundCount { get; private set; }
         public int ShrimpTrainsFormedCount { get; private set; }
         public string ActiveEventHeadline { get; private set; } = string.Empty;
+        public string ActiveEventKind { get; private set; }
+        public int EventResidentId { get; private set; }
+        public int EventFriendId { get; private set; }
         public float ActiveEventTimer { get; private set; }
 
         private float _dramaAccum;
@@ -49,8 +52,7 @@ namespace EbiHakoniwa.Simulation
             FriendMovesCount = 0;
             DriftBottlesFoundCount = 0;
             ShrimpTrainsFormedCount = 0;
-            ActiveEventHeadline = string.Empty;
-            ActiveEventTimer = 0f;
+            Announce("", string.Empty, 0f);
             _dramaAccum = 0f;
             _friendMoveAccum = 0f;
             _dramaEventCooldown = 240f;
@@ -64,8 +66,7 @@ namespace EbiHakoniwa.Simulation
                 ActiveEventTimer -= dt;
                 if (ActiveEventTimer <= 0f)
                 {
-                    ActiveEventTimer = 0f;
-                    ActiveEventHeadline = string.Empty;
+                    Announce("", string.Empty, 0f);
                 }
             }
 
@@ -129,8 +130,7 @@ namespace EbiHakoniwa.Simulation
             if (NaturalPathsFormedCount == 1)
             {
                 AddEventLog("えびたちの足跡が自然な小道になりました！");
-                ActiveEventHeadline = "えびたちの足跡が自然な小道になりました！";
-                ActiveEventTimer = 18f;
+                Announce("path", "えびたちの足跡が自然な小道になりました！", 18f);
             }
             return true;
         }
@@ -167,11 +167,10 @@ namespace EbiHakoniwa.Simulation
 
                 s.HomeBuildingId = partnerHome.InstanceId;
                 FriendMovesCount++;
-                s.AddMemory(Day, $"{partner.Name}と同じ家へ引っ越した！");
-                s.AddMilestoneMemory(Day, $"moved_friend_{partner.Id}", $"{partner.Name}とルームシェアを始めた");
+                s.AddMemory(DisplayDays, $"{partner.Name}と同じ家へ引っ越した！");
+                s.AddMilestoneMemory(DisplayDays, $"moved_friend_{partner.Id}", $"{partner.Name}とルームシェアを始めた");
                 AddEventLog($"🏠 {s.Name} が親友 {partner.Name} の家へ引っ越しました！");
-                ActiveEventHeadline = $"🏠 {s.Name}が{partner.Name}の家へ引っ越し！";
-                ActiveEventTimer = 20f;
+                Announce("move", $"🏠 {s.Name}が{partner.Name}の家へ引っ越し！", 20f, s.Id, partner.Id);
                 return true;
             }
             return false;
@@ -249,8 +248,7 @@ namespace EbiHakoniwa.Simulation
                 if (ShrimpTrainsFormedCount == 1)
                 {
                     AddEventLog("🚃 水路でえび列車が誕生しました！");
-                    ActiveEventHeadline = "🚃 水路でえび列車が誕生しました！";
-                    ActiveEventTimer = 18f;
+                    Announce("train", "🚃 水路でえび列車が誕生しました！", 18f);
                 }
             }
         }
@@ -298,8 +296,7 @@ namespace EbiHakoniwa.Simulation
                         AddToAnyWarehouse("sea_salt", 1);
                     DriftBottlesFoundCount++;
                     AddEventLog("🍾 水路に漂流瓶が流れ着きました！お土産と手紙を発見！");
-                    ActiveEventHeadline = "🍾 水路に漂流瓶が流れ着きました！";
-                    ActiveEventTimer = 22f;
+                    Announce("bottle", "🍾 水路に漂流瓶が流れ着きました！", 22f);
                     break;
 
                 case 1:
@@ -310,8 +307,7 @@ namespace EbiHakoniwa.Simulation
                             sh.Stamina = Mathf.Min(100f, sh.Stamina + 10f);
                     }
                     AddEventLog("🌊 爽やかな潮風が吹き、村のえびたちが元気になりました！");
-                    ActiveEventHeadline = "🌊 大潮の恵み！えびたちが元気に！";
-                    ActiveEventTimer = 20f;
+                    Announce("tide", "🌊 大潮の恵み！えびたちが元気に！", 20f);
                     break;
 
                 case 2:
@@ -325,8 +321,7 @@ namespace EbiHakoniwa.Simulation
                         }
                     }
                     AddEventLog("🎵 広場でえびたちの小さな演奏会が開かれました！");
-                    ActiveEventHeadline = "🎵 広場でえびたちの小さな演奏会！";
-                    ActiveEventTimer = 20f;
+                    Announce("music", "🎵 広場でえびたちの小さな演奏会！", 20f);
                     break;
 
                 case 3:
@@ -337,39 +332,23 @@ namespace EbiHakoniwa.Simulation
                         var sh = Shrimp[i];
                         if (sh.ActivityState != ShrimpActivityState.OnExpedition)
                         {
-                            sh.AddMilestoneMemory(Day, "saw_giant_shrimp", "沖合で伝説の巨大えびを目撃した");
+                            sh.AddMilestoneMemory(DisplayDays, "saw_giant_shrimp", "沖合で伝説の巨大えびを目撃した");
                             witnesses++;
                         }
                     }
                     AddEventLog("🦐 沖合に伝説の巨大えびが姿を見せました！");
-                    ActiveEventHeadline = "🦐 沖合に伝説の巨大えびが出現！";
-                    ActiveEventTimer = 22f;
+                    Announce("giant", "🦐 沖合に伝説の巨大えびが出現！", 22f);
                     break;
             }
         }
 
-        public string GetTaskbarHighlightLine()
+        private void Announce(string kind, string headline, float seconds, int resident=0, int friend=0)
         {
-            if (ActiveEventTimer > 0f && !string.IsNullOrEmpty(ActiveEventHeadline))
-                return ActiveEventHeadline;
-
-            int trainCount = 0;
-            ShrimpAgent fav = null;
-            for (int i = 0; i < Shrimp.Count; i++)
-            {
-                var sh = Shrimp[i];
-                if (sh.IsInShrimpTrain) trainCount++;
-                if (fav == null && sh.IsFavorite) fav = sh;
-            }
-
-            if (trainCount >= 2)
-                return "🚃 水路でえび列車が進行中！";
-            if (fav != null)
-                return $"★{fav.Name}: {fav.StatusText}";
-            if (Expeditions.ActiveExpeditions.Count > 0)
-                return $"⛵ 遠征中 {Expeditions.ActiveExpeditions.Count}組";
-
-            return $"季節:{GetSeasonLabel()} | 仲良し:{CountCloseFriendPairs()}組 | 知恵:{Ecosystem.DiscoveredCodex.Count}/12";
+            ActiveEventKind = kind;
+            ActiveEventHeadline = headline;
+            ActiveEventTimer = seconds;
+            EventResidentId = resident;
+            EventFriendId = friend;
         }
 
         public int PickNextSpotlightShrimpId(int currentFollowId)

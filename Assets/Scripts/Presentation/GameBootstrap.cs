@@ -45,13 +45,13 @@ namespace EbiHakoniwa.Presentation
 
         private const string SlotPreference = "Village.Slot";
         private VillageAudio _audio;
-        internal bool RestoreSlot(int slot)
+        internal bool RestoreSlot(int slot, VillageSlots.Header expected)
         {
             if (_isCaptureMode || Sim.IsOfflineProgressRunning) return false;
             bool current = slot == SaveManager.ActiveSlot;
             if (current && !_autoSaveSuppressed && !SaveManager.SaveAtomic(Sim)) return false;
             var candidate = new SimulationEngine(GameConfigDatabase.LoadFromResources(),1001,true);
-            if (!VillageSlots.RestoreLatest(slot, candidate)) return false;
+            if (expected == null || !VillageSlots.RestoreLatest(slot, candidate, expected:expected)) return false;
             if (current)
             {
                 _autoSaveSuppressed = true;

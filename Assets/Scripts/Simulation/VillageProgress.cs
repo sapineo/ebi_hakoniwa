@@ -13,7 +13,29 @@ namespace EbiHakoniwa.Simulation
         public string GardenStory { get; private set; }
         private const double DaySeconds = 86400;
         public static int ElapsedDays(double seconds) => Math.Max(0, (int)(seconds / DaySeconds));
-        public int DisplayDays => StandardGrowth ? ElapsedDays(VillageSeconds) : Day;
+        public int DisplayDays => ElapsedDays(VillageSeconds) + 1;
+
+        // Legacy text only stored a cycle number. Bound the estimate by the save's own date.
+        private static string VillageDate(string line, SaveDataV1 data)
+        {
+            if (data.hasVillageDates || string.IsNullOrEmpty(line)) return line;
+            bool log = line[0] == '[';
+            int start = log ? 1 : 0;
+            int marker = line.IndexOf('日');
+            if (marker <= start || marker + 1 >= line.Length || line[marker+1] != (log ? ']' : '目') ||
+                !int.TryParse(line.Substring(start, marker-start), out int cycle) || cycle < 1) return line;
+            int last = ElapsedDays(data.villageSeconds > 0 ? data.villageSeconds : data.totalSimSeconds) + 1;
+            int day = Math.Min(last, (cycle - 1) / 480 + 1);
+            return (log ? "[" : "") + day + "日目" + line.Substring(marker + (log ? 1 : 2));
+        }
+
+        private static string RestoreNews(SaveDataV1 data)
+        {
+            if (data.hasVillageDates || string.IsNullOrEmpty(data.villageNews)) return data.villageNews ?? "";
+            string[] lines = data.villageNews.Split('\n');
+            for (int i = 0; i < lines.Length; i++) lines[i] = VillageDate(lines[i], data);
+            return string.Join("\n", lines);
+        }
         private static readonly double[] Days = { 0, 1.0 / 24, 1, 3, 10, 21, 29.5 };
         private static readonly int[] Residents = { 10, 12, 15, 25, 50, 80, 100 };
 
@@ -125,7 +147,7 @@ namespace EbiHakoniwa.Simulation
             }
             if (compact)
                 return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　詳しくはガイドへ\n{reason}";
-            return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　季節 {GetSeasonLabel()}　経過 {VillageSeconds / DaySeconds:0.0}日\n" +
+            return $"定住枠 {Shrimp.Count}/{limit}体　村の成長 ×{SettlementRate():0.0}　季節 {GetSeasonLabel()}　{DisplayDays}日目\n" +
                 $"{reason}\n遠征帰還＋0.5　改築1件＋0.5（3件まで）\n改築後は温室・水車と堆肥循環でさらに加速\n水質 {WaterFlow.AverageWaterQuality:F0}%　満足度 {AverageSatisfaction:F0}%";
         }
 
@@ -152,8 +174,8 @@ namespace EbiHakoniwa.Simulation
                     TryPlacePlannedBuilding(flower, x, y, out _, out _))
                 {
                     GardenStory = $"{sh.Name}と{partner.Name}が花壇を計画しました（{x}, {y}）";
-                    sh.AddMemory(Day, GardenStory);
-                    partner.AddMemory(Day, GardenStory);
+                    sh.AddMemory(DisplayDays, GardenStory);
+                    partner.AddMemory(DisplayDays, GardenStory);
                     AddEventLog(GardenStory);
                 }
                 return;
@@ -183,7 +205,7 @@ namespace EbiHakoniwa.Simulation
         public string Newspaper()
         {
             var text = new StringBuilder();
-            text.AppendLine($"【{GetSeasonLabel()}・{Day}日目】");
+            text.AppendLine($"【{GetSeasonLabel()}・{DisplayDays}日目】");
             text.AppendLine(string.IsNullOrEmpty(VillageNews) ? "次のお留守番から、村で起きたことをお届けします。" : VillageNews);
             text.AppendLine(StandardGrowth ? GrowthReport() : GetPopulationCapBreakdownText());
             if (NaturalPathsFormedCount > 0 || FriendMovesCount > 0 || DriftBottlesFoundCount > 0 || ShrimpTrainsFormedCount > 0)

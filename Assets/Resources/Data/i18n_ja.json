@@ -350,7 +350,7 @@
     },
     {
       "key": "stats",
-      "text": "経過{0}日　{1}体"
+      "text": "{0}日目　{1}体"
     },
     {
       "key": "unknownSave",
@@ -1194,7 +1194,7 @@
     },
     {
       "key": "restorePrompt",
-      "text": "枠{0}を直前の退避データに戻しますか？"
+      "text": "枠{0}をこの退避データに戻しますか？"
     },
     {
       "key": "auto.waiting",
@@ -1299,6 +1299,126 @@
     {
       "key": "auto.mood",
       "text": "生活満足度回復待ち ({0}% < 70%)"
+    },
+    {
+      "key": "archiveSource",
+      "text": "退避データ（{0}世代前）"
+    },
+    {
+      "key": "archiveDate",
+      "text": "保存日時　{0}"
+    },
+    {
+      "key": "backupCopy",
+      "text": "予備ファイル"
+    },
+    {
+      "key": "dock.summary",
+      "text": "{0}体  満{1}%  木{2}  {3}  {4}"
+    },
+    {
+      "key": "dock.cleared",
+      "text": "★クリア"
+    },
+    {
+      "key": "dock.goal",
+      "text": "目標{0}"
+    },
+    {
+      "key": "dock.pause",
+      "text": "停止"
+    },
+    {
+      "key": "dock.auto",
+      "text": "自動 {0}"
+    },
+    {
+      "key": "dock.width",
+      "text": "幅"
+    },
+    {
+      "key": "dock.spot",
+      "text": "注目"
+    },
+    {
+      "key": "dock.normal",
+      "text": "通常"
+    },
+    {
+      "key": "dock.friend",
+      "text": "★{0}　{1}"
+    },
+    {
+      "key": "dock.tracked",
+      "text": "{0}　{1}　満足 {2}%"
+    },
+    {
+      "key": "dock.train",
+      "text": "水路でえび列車が進行中！"
+    },
+    {
+      "key": "dock.voyage",
+      "text": "遠征中 {0}組"
+    },
+    {
+      "key": "dock.village",
+      "text": "季節 {0}　仲良し {1}組　知恵 {2}/12"
+    },
+    {
+      "key": "season.Spring",
+      "text": "春"
+    },
+    {
+      "key": "season.Summer",
+      "text": "夏"
+    },
+    {
+      "key": "season.Autumn",
+      "text": "秋"
+    },
+    {
+      "key": "season.Winter",
+      "text": "冬"
+    },
+    {
+      "key": "event.path",
+      "text": "えびたちの足跡が自然な小道になりました！"
+    },
+    {
+      "key": "event.move",
+      "text": "{0}が{1}の家へ引っ越し！"
+    },
+    {
+      "key": "event.train",
+      "text": "水路でえび列車が誕生しました！"
+    },
+    {
+      "key": "event.bottle",
+      "text": "水路に漂流瓶が流れ着きました！"
+    },
+    {
+      "key": "event.tide",
+      "text": "大潮の恵み！えびたちが元気に！"
+    },
+    {
+      "key": "event.music",
+      "text": "広場でえびたちの小さな演奏会！"
+    },
+    {
+      "key": "event.giant",
+      "text": "沖合に伝説の巨大えびが出現！"
+    },
+    {
+      "key": "dock.small",
+      "text": "{0}体 満{1}% 木{2} {3} {4}"
+    },
+    {
+      "key": "dock.smallGoal",
+      "text": "目標{0}"
+    },
+    {
+      "key": "dock.smallClear",
+      "text": "★達成"
     }
   ]
 }

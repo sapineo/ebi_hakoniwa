@@ -190,7 +190,7 @@ namespace EbiHakoniwa.Simulation
             {
                 sim.AddEventLog($"💡 知恵ぶくろ発見「{found.Title}」: {found.Description}");
                 for (int i = 0; i < sim.Shrimp.Count; i++)
-                    sim.Shrimp[i].AddMilestoneMemory(sim.Day, $"codex_{id}", $"知恵「{found.Title}」を発見した");
+                    sim.Shrimp[i].AddMilestoneMemory(sim.DisplayDays, $"codex_{id}", $"知恵「{found.Title}」を発見した");
             }
             return true;
         }

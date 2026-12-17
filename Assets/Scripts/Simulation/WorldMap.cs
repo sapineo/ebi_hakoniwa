@@ -128,6 +128,9 @@ namespace EbiHakoniwa.Simulation
             return false;
         }
 
+        public const int CoastWidth = 4;
+        public int EdgeDistance(int x, int y) => Math.Min(Math.Min(x,Width-1-x), Math.Min(y,Height-1-y));
+
         public bool CanPlaceWaterway(int gx, int gy, WaterwayLayer layer = WaterwayLayer.Surface)
         {
             if (!InBounds(gx, gy)) return false;
@@ -145,7 +148,7 @@ namespace EbiHakoniwa.Simulation
 
                 // Allow extending Surface coastal canal piers/locks across outer-border Water tiles
                 // when cardinally linked to walkable shore or an existing Surface waterway.
-                bool isOuterCoast = gx <= 3 || gy <= 3 || gx >= Width - 4 || gy >= Height - 4;
+                bool isOuterCoast = EdgeDistance(gx,gy) < CoastWidth;
                 if (isOuterCoast && t.Terrain == TerrainType.Water)
                 {
                     int[] dx4 = { 1, -1, 0, 0 };
@@ -266,7 +269,7 @@ namespace EbiHakoniwa.Simulation
                         t.Terrain = TerrainType.Rock;
                         t.ResourceRemaining = 12;
                     }
-                    else if (x <= 3 || y <= 3 || x >= Width - 4 || y >= Height - 4)
+                    else if (EdgeDistance(x,y) < CoastWidth)
                     {
                         t.Terrain = TerrainType.Water;
                         t.ResourceRemaining = 20;

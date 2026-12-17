@@ -237,10 +237,10 @@ namespace EbiHakoniwa.Presentation
         private void ResizeDock(IntPtr hwnd, RectInt work)
         {
             _dockBounds = DockBounds(work, _preset);
-            var size = _dockBounds.size;
-            // Let Unity compute the client size from the original window style on every switch.
-            SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
-            Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+            // In windowed mode WM_SIZE already resizes the back buffer. A second Unity resize
+            // can reject a work-area-wide client while the window still has a frame.
+            if (Screen.fullScreen)
+                Screen.SetResolution(MinWidth, MinHeight, FullScreenMode.Windowed);
             _settleFrames = 5;
             PositionDock(hwnd);
         }
@@ -332,7 +332,8 @@ namespace EbiHakoniwa.Presentation
                 PlayerPrefs.Save();
                 _nextSizeCheck = Time.unscaledTime + .4f;
                 SetWindowLong(hwnd, GWL_STYLE, _savedStyle);
-                if (!_wasMaximized) Screen.SetResolution(_savedResW, _savedResH, _savedMode);
+                if (_savedMode != FullScreenMode.Windowed)
+                    Screen.SetResolution(_savedResW, _savedResH, _savedMode);
                 _settleFrames = 5;
                 RestoreBounds(hwnd);
             }
@@ -366,7 +367,7 @@ namespace EbiHakoniwa.Presentation
                 TryGetWorkArea(hwnd,out var work);
                 bool top = (GetWindowLong(hwnd,-20) & 8) != 0;
                 System.IO.File.AppendAllText(System.IO.Path.Combine(directory,"window.txt"),
-                    $"{phase} {Screen.fullScreenMode} zoom={IsZoomed(hwnd)} top={top} dpi={GetDpiForWindow(hwnd)} rect={r.Left},{r.Top},{r.Right-r.Left},{r.Bottom-r.Top} client={client.Right}x{client.Bottom} work={work}\n");
+                    $"{phase} {Screen.fullScreenMode} zoom={IsZoomed(hwnd)} top={top} dpi={GetDpiForWindow(hwnd)} rect={r.Left},{r.Top},{r.Right-r.Left},{r.Bottom-r.Top} client={client.Right}x{client.Bottom} screen={Screen.width}x{Screen.height} work={work}\n");
             }
             Log("startup");
             if (Array.IndexOf(args,"-checkRestore") >= 0)

@@ -64,7 +64,17 @@ namespace EbiHakoniwa.Editor
                 extraScriptingDefines = capture ? new[] { "EBI_CAPTURE" } : new string[0],
                 options = options
             };
-            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            bool timing = PlayerSettings.enableFrameTimingStats;
+            BuildReport report;
+            try
+            {
+                if (capture) PlayerSettings.enableFrameTimingStats = true;
+                report = BuildPipeline.BuildPlayer(opts);
+            }
+            finally
+            {
+                if (capture) PlayerSettings.enableFrameTimingStats = timing;
+            }
             if (report.summary.result == BuildResult.Succeeded)
                 File.Copy("Assets/Resources/Fonts/OFL.txt", Path.Combine(folder, "DotGothic16-OFL.txt"), true);
             Debug.Log($"[BuildAndTestRunner] Windows build result: {report.summary.result}, errors: {report.summary.totalErrors}");

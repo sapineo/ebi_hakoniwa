@@ -22,6 +22,26 @@ namespace EbiHakoniwa.Presentation
             _toastText.transform.parent.gameObject.SetActive(false);
         }
 
+        internal bool ValidateDock()
+        {
+            RefreshTopBar();
+            Canvas.ForceUpdateCanvases();
+            foreach (var label in _taskbarMiniHud.GetComponentsInChildren<UnityEngine.UI.Text>())
+            {
+                if (!English || !System.Text.RegularExpressions.Regex.IsMatch(label.text,@"[ぁ-ヿ一-鿿]")) continue;
+                Debug.LogError("Japanese in English dock: "+label.text);
+                return false;
+            }
+            bool Fits(UnityEngine.UI.Text text)
+            {
+                var generator=text.cachedTextGenerator;
+                if (generator.lineCount == 1 && generator.characterCountVisible >= text.text.Length) return true;
+                Debug.LogError($"Dock text clipped ({generator.characterCountVisible}/{text.text.Length}): {text.text}");
+                return false;
+            }
+            return Fits(_taskbarMiniText) && Fits(_taskbarHighlightText);
+        }
+
         internal string CheckPortrait(string mode)
         {
             if (mode=="follow")

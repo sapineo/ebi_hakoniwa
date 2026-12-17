@@ -33,10 +33,12 @@ namespace EbiHakoniwa.Simulation
                 ((StartIdx * 397) ^ GoalIdx) * 397 ^ MapVersion ^ Congestion.GetHashCode();
         }
 
-        private readonly Dictionary<CacheKey, List<Vector2Int>> _cache = new(MaxCacheEntries);
-        private readonly Stack<List<Vector2Int>> _pool = new(MaxCacheEntries);
+        // FIFO paths share a circular step buffer. Count -1 caches an unreachable goal.
+        private readonly Dictionary<CacheKey, (int Start, int Count)> _cache = new(MaxCacheEntries);
+        private readonly Vector2Int[] _steps;
+        private int _writeIndex, _usedSteps;
         private readonly List<Vector2Int> _path3D = new(32);
-        private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(2048);
+        private readonly Queue<CacheKey> _cacheOrder = new Queue<CacheKey>(MaxCacheEntries);
         private const int MaxCacheEntries = 2048;
 
         private static readonly Vector2Int[] CardinalDirs =
@@ -63,7 +65,7 @@ namespace EbiHakoniwa.Simulation
             if (_routingVersion == _map.Waterways.RoutingVersion) return;
             _routingVersion = _map.Waterways.RoutingVersion;
             _regionVersion = -1;
-            foreach (var value in _cache.Values) Recycle(value);
+            _writeIndex = _usedSteps = 0;
             _cache.Clear();
             _cacheOrder.Clear();
         }
@@ -72,6 +74,7 @@ namespace EbiHakoniwa.Simulation
         {
             _map = map;
             int total = map.Width * map.Height;
+            _steps = new Vector2Int[Math.Min(32768, total * 8)];
             _regions = new int[total];
             _floodQueue = new int[total];
             _gScore = new int[total];
@@ -212,8 +215,9 @@ namespace EbiHakoniwa.Simulation
             if (_cache.TryGetValue(key, out var cached))
             {
                 CacheHitsThisTick++;
-                if (cached == null) return false;
-                outPath.AddRange(cached);
+                if (cached.Count < 0) return false;
+                for (int i = 0; i < cached.Count; i++)
+                    outPath.Add(_steps[(cached.Start + i) % _steps.Length]);
                 return true;
             }
 
@@ -273,13 +277,10 @@ namespace EbiHakoniwa.Simulation
                     var layer = _map.Waterways.TravelLayer(nx, ny, carrying);
                     if (_map.Waterways.HasWaterway(nx, ny, layer))
                     {
-                        int occ = _map.Waterways.GetOccupancy(nx, ny, layer);
-                        var cell = _map.Waterways.GetCell(nx, ny, layer);
-                        int cap = cell.HasGate ? 4 : 2;
                         stepCost = layer == WaterwayLayer.Underground ? 3 : layer == WaterwayLayer.Elevated ? 4 : 5;
                         var from = _map.Waterways.GetCell(cx, cy, _map.Waterways.TravelLayer(cx, cy, carrying));
                         if (from.HasGate && from.FlowDirX == nx - cx && from.FlowDirY == ny - cy) stepCost--;
-                        stepCost += Math.Max(0, occ - cap) * 9;
+                        stepCost += _map.Waterways.RouteOverflow(nx, ny, layer) * 9;
                     }
                     else
                     {
@@ -335,30 +336,24 @@ namespace EbiHakoniwa.Simulation
             outPath.Reverse();
         }
 
-        private void Recycle(List<Vector2Int> value)
-        {
-            if (value == null || value.Capacity > 256 || _pool.Count >= MaxCacheEntries) return;
-            value.Clear();
-            _pool.Push(value);
-        }
-
         private void StoreCache(CacheKey key, List<Vector2Int> path)
         {
-            if (_cache.ContainsKey(key)) return;
-            if (_cacheOrder.Count >= MaxCacheEntries)
+            int count = path?.Count ?? -1;
+            if (count > _steps.Length || _cache.ContainsKey(key)) return;
+            while (_cacheOrder.Count >= MaxCacheEntries || _usedSteps + count > _steps.Length)
             {
                 var old = _cacheOrder.Dequeue();
-                Recycle(_cache[old]);
+                _usedSteps -= Math.Max(0, _cache[old].Count);
                 _cache.Remove(old);
             }
-            List<Vector2Int> copy = null;
-            if (path != null)
-            {
-                copy = _pool.Count > 0 ? _pool.Pop() : new List<Vector2Int>(Math.Max(16,path.Count));
-                copy.AddRange(path);
-            }
-            _cache[key] = copy;
+            _cache[key] = (_writeIndex, count);
             _cacheOrder.Enqueue(key);
+            if (count <= 0) return;
+            int first = Math.Min(count, _steps.Length - _writeIndex);
+            path.CopyTo(0, _steps, _writeIndex, first);
+            if (count > first) path.CopyTo(first, _steps, 0, count - first);
+            _writeIndex = (_writeIndex + count) % _steps.Length;
+            _usedSteps += count;
         }
 
         private void HeapPush(int node, int fScore)
